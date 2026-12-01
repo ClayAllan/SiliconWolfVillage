@@ -52,6 +52,29 @@ class SpectatorTests(unittest.TestCase):
         self.assertNotIn("SECRET", json.dumps(view))
         self.assertEqual(list(view["skill_states"]), [str(wolf)])
 
+    def test_display_capture_projects_public_logs_once_per_audience_class(self):
+        from storage.replay_frames import _project_public_log
+
+        self.engine._log_player(1, "公开发言")
+        self.engine._log_god("仅全知视角可见的法官记录")
+        replay = DisplayReplay(self.engine.game_id)
+
+        with patch(
+            "storage.replay_frames._project_public_log",
+            wraps=_project_public_log,
+        ) as project_log:
+            replay.capture(self.engine)
+
+        self.assertEqual(project_log.call_count, 2)
+        public_ref = replay.timelines["public"][-1]["ref"]
+        seat_ref = replay.timelines["seat:1"][-1]["ref"]
+        god_ref = replay.timelines["omniscient"][-1]["ref"]
+        public_tail = replay.items[public_ref]["public_log"]
+        seat_tail = replay.items[seat_ref]["public_log"]
+        god_tail = replay.items[god_ref]["public_log"]
+        self.assertEqual(public_tail, seat_tail)
+        self.assertNotEqual(public_tail, god_tail)
+
     def test_dead_wolf_loses_shared_team_view_after_last_stand(self):
         wolf, mate = self.engine.wolves[:2]
         self.engine.players[wolf]["alive"] = False
