@@ -6,7 +6,7 @@ from pathlib import Path
 import secrets
 import threading
 
-from service.room_view import project_room
+from service.room_view import _project_public_log, project_room
 
 
 def canonical(value):
@@ -62,10 +62,12 @@ class DisplayReplay:
         return key
 
     def _pack(self, view, audience, engine):
-        view = copy.deepcopy(view)
-        view["public_log"] = self._pack_rows(
-            view["public_log"], (audience, "public"), engine.public_log
-        )
+        public_rows = view["public_log"]
+        # All non-omniscient audiences receive the same public-log prefix. Store
+        # that immutable chain once instead of rebuilding it for every seat.
+        public_key = ("shared", "omniscient" if audience == "omniscient" else "public")
+        view = copy.deepcopy({key: value for key, value in view.items() if key != "public_log"})
+        view["public_log"] = self._pack_rows(public_rows, public_key, engine.public_log)
         reasoning_sources = getattr(engine, "reasoning_log", {}) or {}
         view["reasoning_log"] = {
             seat: self._pack_rows(
@@ -117,7 +119,18 @@ class DisplayReplay:
         if self.frames >= self.MAX_FRAMES:
             raise OSError("展示帧达到容量上限")
         if self._pending is None:
-            self._pending = {key: project_room(engine, *(["seat", int(key.split(":")[1])] if key.startswith("seat:") else [key])) for key in self.timelines}
+            public_rows = _project_public_log(engine)
+            omniscient_rows = _project_public_log(engine, omniscient=True)
+            self._pending = {}
+            for key in self.timelines:
+                if key.startswith("seat:"):
+                    view, seat = "seat", int(key.split(":")[1])
+                else:
+                    view, seat = key, None
+                rows = omniscient_rows if view == "omniscient" else public_rows
+                self._pending[key] = project_room(
+                    engine, view, seat, public_log_rows=rows
+                )
         changes = {}
         for audience, view in self._pending.items():
             ref = self._pack(view, audience, engine)
