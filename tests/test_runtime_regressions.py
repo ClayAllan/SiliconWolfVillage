@@ -641,7 +641,17 @@ class EngineRegressionTests(unittest.TestCase):
         self.assertEqual(dreamer.dream_history[-1], second)
         self.assertEqual(engine.night["dream_target"], first)
 
-    def test_magician_swap_maps_seer_check_before_ghost_rider_reflection(self):
+    def test_magician_swap_is_applied_to_wolf_beauty_charm_history(self):
+        engine = GameEngine(MemoryOnlyManager())
+        engine.setup(config.GAME_BOARDS["12人狼美骑士"])
+        beauty = engine.roles[engine._seat_with_role("狼美人")]
+        first, second = [seat for seat in engine.alive_seats() if seat != beauty.seat][:2]
+        engine.night = {"magician_swap": (first, second)}
+        beauty.parse_night_response(engine, {"vote_target": first, "speech": f"魅惑{first}号"})
+        self.assertEqual(beauty.charm_target, second)
+        self.assertEqual(engine.charm_target, second)
+
+    def test_magician_swap_maps_seer_check_before_ghost_rider_reflection):
         engine = GameEngine(MemoryOnlyManager())
         engine.setup(config.GAME_BOARDS["12人摄梦人恶灵骑士"])
         seer_seat = engine._seat_with_role("预言家")

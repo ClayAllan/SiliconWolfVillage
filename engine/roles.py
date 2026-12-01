@@ -618,13 +618,14 @@ class WolfBeauty(Werewolf):
         return (prompt, "charm", f"D{engine.day} 夜晚")
 
     def parse_night_response(self, engine, resp):
-        cands = set(engine.alive_seats()) - {self.seat}
-        if self.charm_target in cands:
-            cands.discard(self.charm_target)   # 不能连魅同一人
-        target = _parse_action_seat(resp, cands)   # ★speech 优先
-        self.charm_target = target
-        engine.charm_target = target           # ★引擎维护当前魅惑链(殉情结算用)
-        engine._log_god(f"💋 狼美人（{self.seat}号）魅惑了 {target}号")
+        cands = {candidate for candidate in engine.alive_seats()
+                 if engine.map_night_target(candidate) != self.seat
+                 and engine.map_night_target(candidate) != self.charm_target}
+        target = _parse_action_seat(resp, cands)   # 先解析号码牌，再映射到实际玩家
+        effective_target = engine.map_night_target(target) if target is not None else None
+        self.charm_target = effective_target
+        engine.charm_target = effective_target   # 引擎保存实际被魅惑玩家，供殉情结算
+        engine._log_god(f"💋 狼美人（{self.seat}号）魅惑实际玩家 {effective_target}号")
 
     def skill_state(self):
         return {"charm_target": self.charm_target}
