@@ -183,7 +183,7 @@ class SpectatorTests(unittest.TestCase):
         replay = self.service.display_replay
         self.engine._log_player(1, "第一条记录")
         self.service._publish_display()
-        cache_key = ("public", "public")
+        cache_key = ("shared", "public")
         first = dict(replay._row_chain_cache[cache_key])
         self.engine._log_player(1, "第二条记录")
         self.service._publish_display()
