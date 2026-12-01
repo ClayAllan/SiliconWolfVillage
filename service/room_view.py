@@ -1,6 +1,8 @@
 """White-listed spectator data. No engine/client/configuration crosses this boundary."""
 from copy import deepcopy
 
+from service.view_projection import has_wolf_private_view
+
 
 def audience_key(view, seat=None):
     if view not in {"public", "seat", "omniscient"}:
@@ -18,7 +20,7 @@ def project_room(engine, view="public", seat=None):
     """Capture knowledge at this publication boundary, never reconstruct it from a final state."""
     audience_key(view, seat)
     god = view == "omniscient"
-    wolf = view == "seat" and seat in engine.wolves
+    wolf = view == "seat" and has_wolf_private_view(engine, seat)
     visible = set(engine.players) if god else ({seat} | set(engine.wolves) if wolf else {seat})
     published = getattr(engine, "published_alive", {})
     players = {}

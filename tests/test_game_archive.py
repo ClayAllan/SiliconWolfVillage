@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from storage.game_archive import _usage_totals, archive_game, game_statistics, should_archive
+from storage.game_archive import _source_snapshot, _usage_totals, archive_game, game_statistics, should_archive
 
 
 class FakeManager:
@@ -51,6 +51,12 @@ class FakeEngine:
 
 
 class ArchiveTests(unittest.TestCase):
+    def test_source_snapshot_hashes_files_from_repository_root(self):
+        snapshot = _source_snapshot()
+        for name in ("config.py", "game_engine.py", "ai_agent.py", "app.py", "view_projection.py"):
+            with self.subTest(name=name):
+                self.assertRegex(snapshot["files"][name], r"^[0-9a-f]{64}$")
+
     def test_zero_vote_accuracy_keeps_its_actual_denominator(self):
         engine = FakeEngine()
         engine.players[3] = {"role": "平民", "alive": True}

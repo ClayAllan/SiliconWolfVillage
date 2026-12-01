@@ -10,6 +10,8 @@ import time
 import uuid
 from pathlib import Path
 
+from storage.replay_recorder import validate_archive_basename, validate_game_id
+
 MAX_SAVE_PACKAGE_BYTES = 16 * 1024 * 1024
 _FORBIDDEN_KEYS = {
     "api_key", "apikey", "authorization", "access_token", "refresh_token",
@@ -48,6 +50,13 @@ def validate_save_payload(raw: bytes) -> dict:
                 check_keys(child)
 
     check_keys(payload)
+    engine_state = payload["engine"]
+    game_id = engine_state.get("game_id")
+    if game_id not in (None, ""):
+        validate_game_id(game_id)
+    archive_basename = engine_state.get("archive_basename")
+    if archive_basename not in (None, ""):
+        validate_archive_basename(archive_basename)
     return payload
 
 

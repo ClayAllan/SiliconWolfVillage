@@ -254,16 +254,20 @@ class Seer(BaseRole):
         return (prompt, "check", f"D{engine.day} 夜晚")
 
     def parse_night_response(self, engine, resp):
-        cands = set(engine.alive_seats()) - {self.seat}
-        target = _parse_action_seat(resp, cands)   # ★speech 优先，避免 reasoning 噪声号
-        # ★V6.4：查验返回【阵营】，按 camp 判定——白狼王(camp=狼人)必须验出"狼人"。
+        cands = {candidate for candidate in engine.alive_seats()
+                 if engine.map_night_target(candidate) != self.seat}
+        target = _parse_action_seat(resp, cands)
         if target is None:
             return
-        result = "狼人" if engine.roles[target].camp == "狼人" else "好人"
-        self.checks.append((target, result))
+        effective_target = engine.map_night_target(target)
+        result = "狼人" if engine.roles[effective_target].camp == "狼人" else "好人"
+        self.checks.append((effective_target, result))
         engine.night["seer_check"] = (target, result)
-        engine.manager.inject(self.seat, f"【查验结果】你昨晚查验了 {target}号，真实身份是【{result}】，请牢记用于白天发言。")
-        engine._log_god(f"🔮 预言家（{self.seat}号）查验 {target}号 → 【{result}】")
+        engine.manager.inject(
+            self.seat,
+            f"【查验结果】你选择的号码牌对应实际玩家为 {effective_target}号，真实阵营是【{result}】。"
+        )
+        engine._log_god(f"🔮 预言家（{self.seat}号）查验实际玩家 {effective_target}号 → 【{result}】")
 
     def skill_state(self):
         return {"checks": [list(c) for c in self.checks]}
@@ -306,7 +310,7 @@ class Witch(BaseRole):
         self._pending = None
 
     def get_night_prompt(self, engine):
-        kill = engine.night.get("wolf_kill")
+        kill = engine.map_night_target(engine.night.get("wolf_kill"))
         # —— 子步骤①：解药（有解药 且 今晚有人被刀 且 非“首夜后被刀自救”禁用）——
         if not self._asked_anti:
             self._asked_anti = True
@@ -335,25 +339,30 @@ class Witch(BaseRole):
     def parse_night_response(self, engine, resp):
         sp = (resp or {}).get("speech", "")
         if self._pending == "antidote":
-            kill = engine.night.get("wolf_kill")
+            kill_label = engine.night.get("wolf_kill")
+            kill = engine.map_night_target(kill_label)
             if (not resp.get("_is_fallback") and self.antidote_available and not self._used_tonight
                     and kill in engine.alive_seats() and (kill != self.seat or engine.day == 1)
                     and (resp["use_antidote"] if "use_antidote" in resp else parse_yes_save(sp))):
-                engine.night["witch_save"] = kill
+                engine.night["witch_save"] = kill_label
                 self.antidote_available = False
                 self._used_tonight = True
                 self.medicine_history.append((engine.day, "解药", kill))
-                engine._log_god(f"🧪 女巫（{self.seat}号）使用【解药】救了 {kill}号")
+                engine._log_god(f"🧪 女巫（{self.seat}号）使用【解药】救了实际玩家 {kill}号")
             else:
                 engine._log_god(f"🧪 女巫（{self.seat}号）放弃使用解药")
         elif self._pending == "poison":
-            target = (_parse_action_seat(resp, set(engine.alive_seats()) - {self.seat})
-                      if "vote_target" in resp else parse_poison(sp, engine.alive_seats()))
-            if target is not None and target != self.seat and self.poison_available and not self._used_tonight and not resp.get("_is_fallback"):
+            candidates = {candidate for candidate in engine.alive_seats()
+                          if engine.map_night_target(candidate) != self.seat}
+            target = (_parse_action_seat(resp, candidates)
+                      if "vote_target" in resp else parse_poison(sp, list(candidates)))
+            effective_target = engine.map_night_target(target) if target is not None else None
+            if (target is not None and effective_target != self.seat and self.poison_available
+                    and not self._used_tonight and not resp.get("_is_fallback")):
                 engine.night["witch_poison"] = target
                 self.poison_available = False
-                self.medicine_history.append((engine.day, "毒药", target))
-                engine._log_god(f"🧪 女巫（{self.seat}号）使用【毒药】毒了 {target}号")
+                self.medicine_history.append((engine.day, "毒药", effective_target))
+                engine._log_god(f"🧪 女巫（{self.seat}号）使用【毒药】毒了实际玩家 {effective_target}号")
             else:
                 engine._log_god(f"🧪 女巫（{self.seat}号）放弃使用毒药")
 
@@ -465,13 +474,16 @@ class Guard(BaseRole):
         return (prompt, "guard", f"D{engine.day} 夜晚")
 
     def parse_night_response(self, engine, resp):
-        cands = set(engine.alive_seats()) - {self.last_guarded}
+        cands = {candidate for candidate in engine.alive_seats()
+                 if engine.map_night_target(candidate) != self.last_guarded}
         target = _parse_action_seat(resp, cands)
+        effective_target = engine.map_night_target(target) if target is not None else None
         engine.night["guard_target"] = target
-        self.last_guarded = target
-        self.guard_history.append((engine.day, target))
+        self.last_guarded = effective_target
+        self.guard_history.append((engine.day, effective_target))
         engine._log_god(f"🛡️ 守卫（{self.seat}号）"
-                        + ("选择了【空守】(谁都不守)" if target is None else f"守护了 {target}号"))
+                        + ("选择了【空守】(谁都不守)" if target is None
+                           else f"守护号码牌对应的实际玩家 {effective_target}号"))
 
     def skill_state(self):
         return {"last": self.last_guarded, "history": [list(item) for item in self.guard_history]}
@@ -717,13 +729,15 @@ class Dreamer(BaseRole):
         return (prompt, "dream", f"D{engine.day} 夜晚")
 
     def parse_night_response(self, engine, resp):
-        cands = set(engine.alive_seats()) - {self.seat}
+        cands = {candidate for candidate in engine.alive_seats()
+                 if engine.map_night_target(candidate) != self.seat}
         target = _parse_action_seat(resp, cands)
-        self.dream_history.append(target)
-        self.dream_target = target
+        effective_target = engine.map_night_target(target) if target is not None else None
+        self.dream_history.append(effective_target)
+        self.dream_target = effective_target
         engine.night["dream_target"] = target
-        engine.manager.inject(self.seat, f"【摄梦结果】你今晚摄梦了 {target}号 玩家。")
-        engine._log_god(f"🌙 摄梦人（{self.seat}号）摄梦了 {target}号")
+        engine.manager.inject(self.seat, f"【摄梦结果】你今晚摄梦的号码牌对应实际玩家为 {effective_target}号。")
+        engine._log_god(f"🌙 摄梦人（{self.seat}号）摄梦实际玩家 {effective_target}号")
 
     def skill_state(self):
         return {"dream_target": self.dream_target, "history": list(self.dream_history)}

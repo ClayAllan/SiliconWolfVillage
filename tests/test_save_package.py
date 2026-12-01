@@ -47,6 +47,17 @@ class PortableSaveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "16 MiB"):
             validate_save_payload(b"x" * (MAX_SAVE_PACKAGE_BYTES + 1))
 
+    def test_rejects_path_metadata_in_uploaded_save(self):
+        for field, value in (
+            ("archive_basename", "../outside"),
+            ("archive_basename", r"..\\outside"),
+            ("game_id", "../outside"),
+        ):
+            payload = valid_payload()
+            payload["engine"][field] = value
+            with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                validate_save_payload(json.dumps(payload).encode("utf-8"))
+
     def test_failed_import_does_not_create_partial_file(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):

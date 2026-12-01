@@ -68,6 +68,22 @@ class SpectatorView:
         return self.viewer_seat is not None
 
 
+def is_last_stand_wolf(engine, viewer_seat):
+    if viewer_seat is None:
+        return False
+    pending = set(getattr(engine, "pending_wolf_night_seats", []) or [])
+    active = set(getattr(engine, "active_last_stand_wolves", []) or [])
+    return viewer_seat in pending or viewer_seat in active
+
+
+def has_wolf_private_view(engine, viewer_seat):
+    if viewer_seat is None or viewer_seat not in engine.players or viewer_seat not in engine.roles:
+        return False
+    is_wolf = getattr(engine.roles[viewer_seat], "camp", "") == "狼人"
+    alive = bool(engine.players[viewer_seat].get("alive", False))
+    return is_wolf and (alive or is_last_stand_wolf(engine, viewer_seat))
+
+
 def project_view(engine, viewer_seat=None):
     if viewer_seat is not None and viewer_seat not in engine.players:
         raise ValueError("无效的代入席位")
@@ -81,15 +97,8 @@ def project_view(engine, viewer_seat=None):
         and not viewer_is_alive
         and not getattr(engine, "published_alive", {}).get(viewer_seat, viewer_is_alive)
     )
-    last_stand_wolves = set(getattr(engine, "pending_wolf_night_seats", []) or [])
-    last_stand_wolves.update(getattr(engine, "active_last_stand_wolves", []) or [])
-    viewer_is_last_stand_wolf = viewer_seat is not None and viewer_seat in last_stand_wolves
-    is_wolf_viewer = (
-        viewer_seat is not None
-        and viewer_seat in engine.roles
-        and getattr(engine.roles[viewer_seat], "camp", "") == "狼人"
-        and (viewer_is_alive or viewer_is_last_stand_wolf)
-    )
+    viewer_is_last_stand_wolf = is_last_stand_wolf(engine, viewer_seat)
+    is_wolf_viewer = has_wolf_private_view(engine, viewer_seat)
     # 终局或真人玩家已出局后公开身份；白天自爆狼在最后一次狼队行动完成前仍保留狼队视角。
     reveal_all_roles = (
         viewer_seat is None

@@ -52,6 +52,27 @@ class SpectatorTests(unittest.TestCase):
         self.assertNotIn("SECRET", json.dumps(view))
         self.assertEqual(list(view["skill_states"]), [str(wolf)])
 
+    def test_dead_wolf_loses_shared_team_view_after_last_stand(self):
+        wolf, mate = self.engine.wolves[:2]
+        self.engine.players[wolf]["alive"] = False
+        self.engine.war_board_recipients = [wolf]
+        self.engine.war_board = {"day": 1, "discussion": [(wolf, "private")], "kill": mate}
+        self.engine.active_last_stand_wolves = [wolf]
+
+        during_last_stand = project_room(self.engine, "seat", wolf)
+        self.assertEqual(during_last_stand["players"][str(mate)]["role"], self.engine.players[mate]["role"])
+        self.assertIsNotNone(during_last_stand["war_board"])
+
+        self.engine.active_last_stand_wolves = []
+        after_last_stand = project_room(self.engine, "seat", wolf)
+        self.assertEqual(after_last_stand["players"][str(mate)]["role"], "未知")
+        self.assertIsNone(after_last_stand["war_board"])
+
+    def test_archived_replay_room_can_be_released_without_service(self):
+        replay_room, replay_owner = self.registry.register(replay=self.service.display_replay)
+        self.registry.release(replay_room, replay_owner)
+        self.assertNotIn(replay_room, self.registry._rooms)
+
     def test_seven_boards_role_projection(self):
         for board in config.GAME_BOARDS.values():
             e = GameEngine(ServiceManager())

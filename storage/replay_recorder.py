@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 import uuid
 from datetime import datetime
@@ -11,6 +12,23 @@ from pathlib import Path
 
 
 SCHEMA_VERSION = 2
+_SAFE_COMPONENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
+_SAFE_GAME_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+
+
+def validate_game_id(value: str) -> str:
+    """Validate the opaque game identifier before it is persisted or used in paths."""
+    if not isinstance(value, str) or not _SAFE_GAME_ID.fullmatch(value):
+        raise ValueError("存档中的对局编号无效，已拒绝恢复")
+    return value
+
+
+def validate_archive_basename(value: str) -> str:
+    """Accept one plain path component only; separators and traversal are never valid."""
+    if (not isinstance(value, str) or value in {".", ".."}
+            or not _SAFE_COMPONENT.fullmatch(value)):
+        raise ValueError("存档中的归档目录名无效，已拒绝写入")
+    return value
 
 
 def now_iso() -> str:
@@ -34,13 +52,27 @@ class GameRecorder:
     def __init__(self, root, game_id: str, started_at: str, basename: str | None = None):
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
-        self.game_id = str(game_id)
+        self.root = self.root.resolve()
+        self.game_id = validate_game_id(game_id)
         self.started_at = str(started_at)
-        self.basename = basename or f"{safe_stamp(started_at)}_{game_id}"
-        self.directory = self.root / self.basename
-        self.directory.mkdir(parents=True, exist_ok=True)
+        requested_basename = basename or f"{safe_stamp(started_at)}_{self.game_id}"
+        self.basename = validate_archive_basename(requested_basename)
+        candidate = self.root / self.basename
+        if candidate.is_symlink() or candidate.resolve(strict=False).parent != self.root:
+            raise ValueError("归档目录必须是指定存储根目录的直接子目录")
+        candidate.mkdir(parents=True, exist_ok=True)
+        if candidate.is_symlink() or candidate.resolve().parent != self.root:
+            raise ValueError("归档目录解析后超出指定存储根目录")
+        self.directory = candidate.resolve()
         self._lock = threading.RLock()
         self._seq = {name: self._recover_seq(filename) for name, filename in self.STREAMS.items()}
+
+    def _safe_file_path(self, filename: str) -> Path:
+        name = validate_archive_basename(filename)
+        path = self.directory / name
+        if path.is_symlink() or path.resolve(strict=False).parent != self.directory:
+            raise ValueError("归档文件必须位于本局目录内")
+        return path
 
     def _recover_seq(self, filename: str) -> int:
         path = self.directory / filename
@@ -107,7 +139,7 @@ class GameRecorder:
         return rows
 
     def write_json(self, filename: str, payload: dict) -> Path:
-        path = self.directory / filename
+        path = self._safe_file_path(filename)
         tmp = path.with_name(path.name + f".{uuid.uuid4().hex}.tmp")
         with self._lock:
             with tmp.open("w", encoding="utf-8", newline="\n") as handle:
@@ -117,7 +149,7 @@ class GameRecorder:
         return path
 
     def write_text(self, filename: str, text: str) -> Path:
-        path = self.directory / filename
+        path = self._safe_file_path(filename)
         tmp = path.with_name(path.name + f".{uuid.uuid4().hex}.tmp")
         with self._lock:
             tmp.write_text(text, encoding="utf-8")

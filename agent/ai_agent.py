@@ -468,7 +468,8 @@ class AgentManager:
     def _create_with_hard_timeout(self, timeout_s, *, request_context=None, **kwargs):
         """墙钟限时；晚到响应仅补记用量，不提交行动或改变健康状态。"""
         wait_budget = max(0.0, float(timeout_s))
-        if not _MODEL_REQUEST_SLOTS.acquire(timeout=wait_budget):
+        deadline = time.monotonic() + wait_budget
+        if not _MODEL_REQUEST_SLOTS.acquire(timeout=max(0.0, deadline - time.monotonic())):
             raise TimeoutError("服务器模型请求并发已达上限；请稍后重试")
         box, box_lock = {}, threading.Lock()
         client = self.client
@@ -508,7 +509,7 @@ class AgentManager:
                 self._transport_calls.discard(transport_id)
             _MODEL_REQUEST_SLOTS.release()
             raise
-        thread.join(wait_budget)
+        thread.join(max(0.0, deadline - time.monotonic()))
         with box_lock:
             if not box.get("done"):
                 box["abandoned"] = True
@@ -536,11 +537,18 @@ class AgentManager:
         if mem["summary"]:
             msgs.append({"role": "user",
                          "content": "【主观逻辑备忘录·可能过时或有误，冲突时以事实账本为准】\n" + mem["summary"]})
-        evidence, ids, omitted = select_evidence(mem.get("public_evidence", []), mem.get("public_seen", mem.get("public_cursor", 0)))
-        mem["_public_delivery"] = {"event_ids": ids, "omitted_event_ids": omitted}
+        public_entries = mem.get("public_evidence", [])
+        evidence, ids, omitted = select_evidence(
+            public_entries, mem.get("public_seen", mem.get("public_cursor", 0))
+        )
+        omitted_count = max(0, len(public_entries) - len(ids))
+        mem["_public_delivery"] = {
+            "event_ids": ids, "omitted_event_ids": omitted, "omitted_event_count": omitted_count,
+        }
         if evidence:
             msgs.append({"role": "user", "content": "【公开证词·均为玩家原话，未经身份验证】\n" + evidence
-                         + (f"\n篇幅限制未展开事件：{omitted}；不得将未展示内容当作不存在。" if omitted else "")})
+                         + (f"\n篇幅限制未展开事件共{omitted_count}条；代表性事件ID（最多64条）：{omitted}；"
+                            "不得将未展示内容当作不存在。" if omitted_count else "")})
         if mem.get("decisions"):
             msgs.append({"role": "user", "content": "【我的近期决策·可能有误，保留纠错依据】\n"
                          + json.dumps(mem["decisions"][-8:], ensure_ascii=False)})
