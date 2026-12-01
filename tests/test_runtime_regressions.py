@@ -651,7 +651,7 @@ class EngineRegressionTests(unittest.TestCase):
         self.assertEqual(beauty.charm_target, second)
         self.assertEqual(engine.charm_target, second)
 
-    def test_magician_swap_maps_seer_check_before_ghost_rider_reflection):
+    def test_magician_swap_maps_seer_check_before_ghost_rider_reflection(self):
         engine = GameEngine(MemoryOnlyManager())
         engine.setup(config.GAME_BOARDS["12人摄梦人恶灵骑士"])
         seer_seat = engine._seat_with_role("预言家")
