@@ -54,6 +54,14 @@ class RecorderTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 recorder.write_text("redirect.txt", "no")
 
+            events_link = Path(recorder.directory) / "events.jsonl"
+            try:
+                events_link.symlink_to(Path(outside) / "events.jsonl")
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks are unavailable on this platform")
+            with self.assertRaises(ValueError):
+                recorder.record_event("must-not-follow-symlink")
+
     def test_recording_before_setup_preserves_prompts_without_api_key(self):
         with tempfile.TemporaryDirectory() as directory:
             manager = AgentManager(

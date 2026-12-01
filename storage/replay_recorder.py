@@ -75,7 +75,7 @@ class GameRecorder:
         return path
 
     def _recover_seq(self, filename: str) -> int:
-        path = self.directory / filename
+        path = self._safe_file_path(filename)
         if not path.exists():
             return 0
         last = 0
@@ -101,7 +101,7 @@ class GameRecorder:
                 "game_id": self.game_id,
             }
             row.update(payload)
-            path = self.directory / self.STREAMS[stream]
+            path = self._safe_file_path(self.STREAMS[stream])
             with path.open("a", encoding="utf-8", newline="\n") as handle:
                 handle.write(json.dumps(row, ensure_ascii=False, separators=(",", ":"), default=str))
                 handle.write("\n")
@@ -120,12 +120,12 @@ class GameRecorder:
     def log(self, level: str, message: str) -> None:
         line = f"{now_iso()} [{level.upper()}] game={self.game_id} {message}\n"
         with self._lock:
-            with (self.directory / "runtime.log").open("a", encoding="utf-8", newline="\n") as handle:
+            with self._safe_file_path("runtime.log").open("a", encoding="utf-8", newline="\n") as handle:
                 handle.write(line)
                 handle.flush()
 
     def read_jsonl(self, stream: str) -> list[dict]:
-        path = self.directory / self.STREAMS[stream]
+        path = self._safe_file_path(self.STREAMS[stream])
         rows = []
         if not path.exists():
             return rows
