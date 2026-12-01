@@ -545,7 +545,7 @@ class GameEngine:
             + json.dumps(role.skill_state(), ensure_ascii=False, sort_keys=True),
         ]
         if seat in third_party:
-            lines.append("- 本局动态胜利条件：你属于情侣第三方；必须与情侣方共同存活至其他阵营全部出局，不能把标准好人/狼人屠边条件当作你的胜利条件。")
+            lines.append("- 本局动态胜利条件：跨阵营情侣的两名成员必须共同存活，直至其他非情侣玩家全部出局；丘比特若不在情侣对中，其本人无需存活，若自连则按情侣成员处理。")
         if role.camp == "狼人":
             lines.append("- 你的真实狼队友：" + "、".join(f"{s}号" for s in self.wolves) + "。")
         if self.lovers and (seat in self.lovers or role.role_name == "丘比特"):

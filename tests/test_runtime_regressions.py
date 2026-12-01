@@ -675,6 +675,10 @@ class EngineRegressionTests(unittest.TestCase):
         self.assertEqual(engine._third_party_set(), {cupid, wolf, villager})
         self.assertIn("本局胜利目标阵营=情侣第三方", engine._hard_facts_for(cupid))
         self.assertIn("本局动态胜利条件", engine._hard_facts_for(wolf))
+        self.assertIn("丘比特若不在情侣对中，其本人无需存活", engine._hard_facts_for(cupid))
+        for seat, player in engine.players.items():
+            player["alive"] = seat in {wolf, villager}
+        self.assertEqual(engine.check_winner(), "情侣")
 
     def test_unmeasured_tactical_scores_are_not_invented(self):
         from storage.game_archive import _strategic_analysis
