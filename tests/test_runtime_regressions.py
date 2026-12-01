@@ -599,6 +599,43 @@ class EngineRegressionTests(unittest.TestCase):
         self.assertNotIn(5, deaths)
         self.assertEqual(deaths.get(8), "wolf")
 
+    def test_magician_swap_resolves_wolf_self_kill_and_replay_by_effective_player(self):
+        engine = GameEngine(MemoryOnlyManager())
+        engine.setup(config.GAME_BOARDS["12人魔术师白狼王"])
+        wolf = engine.wolves[0]
+        guard = engine._seat_with_role("守卫")
+        label = next(
+            seat for seat in engine.alive_seats()
+            if seat not in {wolf, guard} and engine.roles[seat].camp != "狼人"
+        )
+        engine.night = {"magician_swap": (label, wolf)}
+
+        def fake_ask(seat, prompt, action_label, public=False, response_kind="speech", allowed_targets=None):
+            if response_kind == "vote":
+                engine._last_resp = {"vote_target": label, "speech": ""}
+            else:
+                engine._last_resp = {"speech": f"{seat}号按局势完成战术讨论"}
+            if False:
+                yield None
+
+        engine._ask = fake_ask
+        list(engine._run_wolf_pack_night("D1 夜晚"))
+
+        self.assertEqual(engine.night["wolf_kill"], label)
+        self.assertEqual(engine.map_night_target(label), wolf)
+        self.assertIn("自刀", engine.war_board["note"])
+        self.assertEqual(engine.war_board["kill"], wolf)
+        self.assertEqual(engine.war_board["declared_kill"], label)
+
+        engine.night["guard_target"] = label
+        guard_line = engine._guard_replay_line()
+        self.assertIn(f"号码牌{label}号", guard_line)
+        self.assertIn(f"实际玩家{wolf}号", guard_line)
+        self.assertEqual(
+            engine._night_target_replay(label),
+            f"号码牌{label}号 → 实际玩家{wolf}号",
+        )
+
     def test_magician_swap_is_applied_to_guard_and_witch_history(self):
         engine = GameEngine(MemoryOnlyManager())
         engine.setup(config.GAME_BOARDS["12人魔术师白狼王"])
