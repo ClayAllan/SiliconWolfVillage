@@ -58,7 +58,7 @@ A request to "continue" authorizes progress within already-approved scope. It do
 
 At the end of each meaningful task:
 
-- Update `docs/PROJECT_STATUS.md` if the current state, open work, deployment, or next action changed. Set its snapshot SHA to the exact `main` commit the file describes; if the status update itself is in a PR, state that it is a pre-merge snapshot and refresh after merge.
+- Update `docs/PROJECT_STATUS.md` if the current state, open work, deployment, or next action changed. Set its snapshot SHA to the exact `main` commit verified when the status content was prepared. If a PR exists solely to synchronize `PROJECT_STATUS.md` / `WORKLOG.md`, do not create an endless recursive status-only PR after it merges: record that merge SHA in `WORKLOG.md` and rely on every new session's mandatory live GitHub check. Refresh the snapshot at the next substantive state change.
 - Append a concise, dated entry to `docs/WORKLOG.md` for significant milestones. Include exact SHAs, PR/Issue links, test run IDs, and deployment evidence.
 - Add or update an entry in `docs/decisions/OWNER_DECISIONS.md` only for an actual Owner decision; never rewrite history to make a proposal look approved.
 - Update the relevant Issue acceptance checklist and link evidence. Keep unfinished human/manual acceptance open.
