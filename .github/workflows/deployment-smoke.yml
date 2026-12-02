@@ -29,7 +29,7 @@ jobs:
       - name: Wait for Streamlit Cloud to serve the expected build
         env:
           APP_URL: https://siliconwolfvillage.streamlit.app/
-          EXPECTED_MARKER: SWV-20261202-PR46-SAVE-READY-V1
+          EXPECTED_MARKER: SWV-20261202-PR48-SAVE-READY-V1
         run: |
           python - <<'PY'
           import os
@@ -91,11 +91,7 @@ jobs:
                       last_error = f"{type(error).__name__}: {error}"
                       snapshots = frame_diagnostics(page)
                       body = " | ".join(item["body_preview"] for item in snapshots)
-                      if "SWV-20261202-PR46-SAVE-DEGRADED-V1" in body:
-                          diagnostic_prefix = "存档加载诊断（临时）："
-                          diagnostic = "not exposed"
-                          if diagnostic_prefix in body:
-                              diagnostic = body.split(diagnostic_prefix, 1)[1].split("]", 1)[0].lstrip("[")[:400]
+                      if "SWV-20261202-PR48-SAVE-DEGRADED-V1" in body:
                           try:
                               page.screenshot(
                                   path="streamlit-deployment-smoke-failure.png", full_page=True
@@ -103,13 +99,13 @@ jobs:
                           except Exception as screenshot_error:
                               print(f"Could not capture degraded-mode screenshot: {screenshot_error}")
                           print(
-                              "Streamlit served the exact PR44 build in DEGRADED mode; "
-                              f"sanitized save-loader diagnostic: {diagnostic}"
+                              "Streamlit served the exact PR48 build in DEGRADED mode; "
+                              "private save operations remain disabled."
                           )
                           browser.close()
                           raise SystemExit(
                               "Streamlit app started, but the private save validation API is unavailable; "
-                              f"deployment is not accepted in degraded mode. Diagnostic: {diagnostic}"
+                              "deployment is not accepted in degraded mode."
                           )
                       if attempt == 1 or attempt % 3 == 0:
                           print(
