@@ -35,6 +35,7 @@ jobs:
         run: python -m build --wheel
 
   browser-download:
+    if: github.event_name == 'pull_request'
     name: Browser ZIP download
     runs-on: ubuntu-latest
     timeout-minutes: 15
