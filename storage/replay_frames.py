@@ -6,7 +6,9 @@ from pathlib import Path
 import secrets
 import threading
 
-from service.room_view import _project_public_log, _project_public_log_row, project_room
+from service.room_view import (
+    _project_public_log, _project_public_log_row, _project_reasoning_row, project_room,
+)
 from storage.immutable_log import FrozenDict
 
 
@@ -74,6 +76,11 @@ class DisplayReplay:
             and cached["game_id"] == engine.game_id
             and cached["winner"] == winner
             and cached["length"] <= len(source)
+            and len(cached["source_prefix"]) == cached["length"]
+            and all(
+                previous is current
+                for previous, current in zip(cached["source_prefix"], source)
+            )
         ):
             appended = source[cached["length"]:]
             if all(isinstance(row, FrozenDict) for row in appended):
@@ -90,6 +97,7 @@ class DisplayReplay:
                     )
                     if omniscient_row is not None:
                         cached["omniscient_rows"].append(omniscient_row)
+                cached["source_prefix"].extend(appended)
                 cached["length"] = len(source)
                 return (
                     cached["public_rows"], cached["omniscient_rows"],
@@ -104,6 +112,7 @@ class DisplayReplay:
                 "game_id": engine.game_id,
                 "winner": winner,
                 "length": len(source),
+                "source_prefix": list(source),
                 "public_rows": public_rows,
                 "omniscient_rows": omniscient_rows,
                 "public_token": object(),
@@ -132,32 +141,62 @@ class DisplayReplay:
         })
         view["public_log"] = self._pack_rows(public_rows, public_key, public_source)
         reasoning_sources = getattr(engine, "reasoning_log", {}) or {}
-        view["reasoning_log"] = {
-            seat: self._pack_rows(
-                rows, (audience, "reasoning", seat), reasoning_sources.get(int(seat), [])
+        if audience == "omniscient":
+            reasoning_seats = list(engine.players)
+        elif audience.startswith("seat:"):
+            reasoning_seats = [int(audience.split(":", 1)[1])]
+        else:
+            reasoning_seats = []
+        view["reasoning_log"] = {}
+        for seat in reasoning_seats:
+            source_rows = reasoning_sources.get(seat, [])
+            view["reasoning_log"][str(seat)] = self._pack_rows(
+                source_rows,
+                (audience, "reasoning", seat),
+                source_rows,
+                projector=_project_reasoning_row,
+                cacheable=all(isinstance(row, FrozenDict) for row in source_rows),
             )
-            for seat, rows in reasoning_rows.items()
-        }
         return self._intern(view)
 
-    def _pack_rows(self, rows, cache_key=None, source_id=None):
-        # Reuse an immutable prefix for append-only engine logs. A replacement list
-        # (for example after load_state) invalidates the cache and rebuilds safely.
+    def _pack_rows(self, rows, cache_key=None, source_id=None, *, projector=None,
+                   cacheable=True):
+        # Reuse an immutable prefix for append-only engine logs. The identity
+        # prefix check catches in-place replacement within the outer list.
         cached = self._row_chain_cache.get(cache_key) if cache_key is not None else None
-        if cached and cached["source"] is source_id and cached["length"] <= len(rows):
+        prefix_valid = (
+            cacheable
+            and cached is not None
+            and cached["source"] is source_id
+            and cached["length"] <= len(rows)
+            and len(cached["prefix"]) == cached["length"]
+            and all(
+                previous is current
+                for previous, current in zip(cached["prefix"], rows)
+            )
+        )
+        if prefix_valid:
             start, tail = cached["length"], cached["tail"]
+            prefix = cached["prefix"]
         else:
             start, tail = 0, None
+            prefix = []
         for row in rows[start:]:
-            entry = self._intern(row)
+            value = projector(row) if projector is not None else row
+            entry = self._intern(value)
             pair = (tail, entry)
             if pair not in self._sequence_nodes:
                 self._sequence_nodes[pair] = self._intern({"previous": tail, "entry": entry})
             tail = self._sequence_nodes[pair]
         if cache_key is not None:
-            self._row_chain_cache[cache_key] = {
-                "source": source_id, "length": len(rows), "tail": tail,
-            }
+            if cacheable:
+                prefix.extend(rows[start:])
+                self._row_chain_cache[cache_key] = {
+                    "source": source_id, "length": len(rows), "tail": tail,
+                    "prefix": prefix,
+                }
+            else:
+                self._row_chain_cache.pop(cache_key, None)
         return tail
 
     def _unpack_rows(self, tail):
@@ -191,7 +230,7 @@ class DisplayReplay:
                     view, seat = key, None
                 rows = omniscient_rows if view == "omniscient" else public_rows
                 self._pending[key] = project_room(
-                    engine, view, seat, public_log_rows=rows
+                    engine, view, seat, public_log_rows=rows, include_reasoning=False
                 )
         changes = {}
         for audience, view in self._pending.items():
