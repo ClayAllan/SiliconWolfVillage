@@ -3,7 +3,7 @@
 - 基线分支：main @ 4c5d246afdf7603ef8eedff8ef23379e8d866e3e
 - 实施分支：perf/display-replay-incremental
 - 验证 HEAD：2a31c57c1aaeefdf8e5c2451554222c6f45407dd
-- CI：全量测试 run 46798615977；离线性能基准 run 46798616014
+- CI：全量测试 run 46798615977、46799108068；离线性能基准 run 46798573498、46798616014、46799108187
 - 数据：确定性合成日志；14 个受众（public、12 个 seat、omniscient）；无真实玩家数据、无模型 API 调用、无生产部署。
 
 ## 1. 实施内容
