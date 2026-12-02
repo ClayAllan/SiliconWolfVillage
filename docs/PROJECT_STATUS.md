@@ -56,7 +56,7 @@ SWV-AUD-010 is complete and is not pending work.
 
 ## 5. Next actions
 
-1. Continue SWV-AUD-013 by adding contribution and security disclosure guidance; keep the license decision explicitly pending Owner approval.
+1. Review and merge the SWV-AUD-013 contribution/security documentation after CI and exact-HEAD review; the license remains pending explicit Owner selection.
 2. Run human gameplay acceptance for wolf self-destruct and role-specific skills, including UI availability, authoritative state transition, replay/event evidence, and win-condition behavior.
 3. Complete manual save export/import/restore end-to-end acceptance; READY proves API load, not full workflow correctness.
 4. Keep this file updated when the deployment state or next actions materially change.
