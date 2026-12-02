@@ -116,3 +116,6 @@ The two shared path validators now live in the leaf module `storage/path_validat
 A regression test loads `save_package.py` while deliberately placing an incomplete stale `storage.replay_recorder` module in `sys.modules`; the save package must still load and expose the full validation API.
 
 The new deployment identity is `SWV-20261202-PR46-SAVE-READY-V1` / `SWV-20261202-PR46-SAVE-DEGRADED-V1`. This repair remains unaccepted for production until the exact PR #46 build is observed in READY mode. The temporary public diagnostic must be removed after the production recovery is confirmed.
+
+
+The CI matrix is expanded to Python 3.14 as well as 3.11 and 3.12 because the production diagnostic identified Streamlit Cloud's runtime as Python 3.14.
