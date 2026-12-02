@@ -3,6 +3,7 @@
 后台服务推进对局；圆桌、动态与玩家观察室只读取快照。"""
 
 import importlib
+from importlib.util import module_from_spec, spec_from_file_location
 import io
 import json
 import logging
@@ -31,12 +32,12 @@ def _load_save_package_api():
     try:
         importlib.invalidate_caches()
         module_path = Path(__file__).resolve().parent / "storage" / "save_package.py"
-        spec = importlib.util.spec_from_file_location("storage.save_package", module_path)
+        spec = spec_from_file_location("storage.save_package", module_path)
         if spec is None or spec.loader is None:
             raise ImportError("private save module source is unavailable")
         # Execute into a fresh namespace rather than reloading a retained sys.modules
         # object: reload preserves names that disappeared from a newer source file.
-        module = importlib.util.module_from_spec(spec)
+        module = module_from_spec(spec)
         spec.loader.exec_module(module)
         required = (
             "store_uploaded_save",
