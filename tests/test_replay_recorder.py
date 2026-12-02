@@ -16,6 +16,19 @@ from engine.game_engine import GameEngine
 
 
 class RecorderTests(unittest.TestCase):
+    def test_replay_recorder_reexports_shared_path_validators(self):
+        from storage.path_validation import (
+            validate_archive_basename as shared_archive_validator,
+            validate_game_id as shared_game_validator,
+        )
+        from storage.replay_recorder import (
+            validate_archive_basename as recorder_archive_validator,
+            validate_game_id as recorder_game_validator,
+        )
+
+        self.assertIs(recorder_archive_validator, shared_archive_validator)
+        self.assertIs(recorder_game_validator, shared_game_validator)
+
     def test_jsonl_is_immediately_readable_and_sequence_recovers(self):
         with tempfile.TemporaryDirectory() as directory:
             first = GameRecorder(directory, "g1", "2026-07-27T10:00:00+08:00")
