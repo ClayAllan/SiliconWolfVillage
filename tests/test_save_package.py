@@ -1,51 +1,198 @@
+import copy
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
 
-from storage.save_package import MAX_SAVE_PACKAGE_BYTES, store_uploaded_save, validate_save_payload
+from storage.save_package import (
+    MAX_SAVE_PACKAGE_BYTES,
+    load_save_file,
+    store_uploaded_save,
+    validate_save_payload,
+)
 
 
 def valid_payload():
+    roles = (
+        ["狼人"] * 4
+        + ["平民"] * 4
+        + ["预言家", "女巫", "猎人", "守卫"]
+    )
+    players = {
+        str(seat): {"role": role, "alive": True, "style": "冷静", "memory": ""}
+        for seat, role in enumerate(roles, start=1)
+    }
+    agent_memory = {
+        str(seat): {
+            "system": {"role": "system", "content": f"你是{role}"},
+            "role": role,
+            "hard_facts": "",
+            "summary": "",
+            "recent": [],
+            "public_evidence": [],
+            "public_cursor": 0,
+            "public_seen": [],
+            "decisions": [],
+            "_action_context": {},
+        }
+        for seat, role in enumerate(roles, start=1)
+    }
+    engine = {
+        "game_id": "game-0123456789ab",
+        "started_at": "2026-12-02T09:00:00+08:00",
+        "board_name": "",
+        "human_seat": None,
+        "human_private_messages": [],
+        "archive_basename": None,
+        "archive_complete": False,
+        "random_seed": 42,
+        "players": players,
+        "public_log": [],
+        "published_alive": {str(seat): True for seat in range(1, 13)},
+        "war_board_recipients": [],
+        "reasoning_log": {},
+        "phase": "准备中",
+        "day": 0,
+        "winner": None,
+        "sheriff": None,
+        "wolves": [1, 2, 3, 4],
+        "role_seats": {"平民": 8, "预言家": 9, "女巫": 10, "猎人": 11, "守卫": 12},
+        "role_skills": {str(seat): {} for seat in range(1, 13)},
+        "election_state": 0,
+        "war_board": None,
+        "election_speeches": [],
+        "replay_logs": [],
+        "objective_events": [],
+        "public_claims": [],
+        "confirmed_roles": {},
+        "badge_history": [],
+        "explosion_events": [],
+        "last_exiled_seat": None,
+        "last_exiled_camp": None,
+        "charm_target": None,
+        "charm_sprung": False,
+        "lovers": None,
+        "pending_night_deaths": {},
+        "pending_wolf_night_seats": [],
+        "pending_wolf_night_day": None,
+    }
+    manager = {
+        "agent_memory": agent_memory,
+        "truth": "",
+        "api_stats": {
+            "submitted": 0, "success": 0, "fallback": 0, "canceled": 0,
+            "attempt_errors": 0, "timeouts": 0, "circuit_breaks": 0,
+        },
+        "token_usage": {
+            "total_tokens": 0, "prompt_tokens": 0, "completion_tokens": 0,
+            "cache_hit_tokens": 0, "cache_miss_tokens": 0, "reasoning_tokens": 0,
+            "unmetered_returns": 0, "unknown_requests": 0,
+            "summary_requests": 0, "summary_total_tokens": 0,
+            "by_response_kind": {},
+        },
+        "consecutive_failures": 0,
+        "last_diagnostic": None,
+        "circuit_open": False,
+        "diagnostics": [],
+    }
     return {
         "version": "v6",
-        "saved_at": "20261029_030000",
-        "meta": {"day": 2},
-        "engine": {"players": {"1": {"alive": True}}, "roles": {"1": "平民"}},
-        "manager": {"agent_memory": {}},
+        "saved_at": "20261202_090000",
+        "meta": {"day": 0, "phase": "准备中", "winner": None, "alive": 12},
+        "engine": engine,
+        "manager": manager,
     }
+
+
+def encoded(payload):
+    return json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
 
 class PortableSaveTests(unittest.TestCase):
     def test_valid_v6_save_is_stored_with_server_generated_name(self):
-        raw = json.dumps(valid_payload(), ensure_ascii=False).encode("utf-8")
+        raw = encoded(valid_payload())
         with tempfile.TemporaryDirectory() as directory:
             name = store_uploaded_save(raw, directory)
-            self.assertTrue(name.startswith("portable_D2_"))
+            self.assertTrue(name.startswith("portable_D0_"))
             self.assertTrue(name.endswith(".json"))
             self.assertNotIn("/", name)
             saved = json.loads((Path(directory) / name).read_text(encoding="utf-8"))
             self.assertEqual(saved["version"], "v6")
-            self.assertEqual(saved["engine"]["roles"]["1"], "平民")
+            self.assertEqual(saved["engine"]["wolves"], [1, 2, 3, 4])
+            self.assertEqual(saved["engine"]["role_seats"]["守卫"], 12)
 
     def test_rejects_invalid_json_wrong_version_and_missing_state(self):
         cases = [
             (b"{bad", "JSON"),
-            (json.dumps({**valid_payload(), "version": "v5"}).encode(), "版本"),
-            (json.dumps({"version": "v6", "engine": [], "manager": {}}).encode(), "引擎状态"),
-            (json.dumps({"version": "v6", "engine": {}, "manager": {}}).encode(), "引擎状态"),
+            (encoded({**valid_payload(), "version": "v5"}), "版本"),
+            (encoded({"version": "v6", "engine": [], "manager": {}}), "engine"),
+            (encoded({"version": "v6", "engine": {}, "manager": {}}), "players"),
+            (encoded({"version": "v6", "engine": valid_payload()["engine"], "manager": []}), "manager"),
         ]
         for raw, message in cases:
             with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
                 validate_save_payload(raw)
 
-    def test_rejects_credential_fields_and_oversized_upload(self):
+    def test_rejects_invalid_player_roster_and_derived_role_mismatch(self):
+        mutations = []
+        missing_seat = valid_payload()
+        del missing_seat["engine"]["players"]["12"]
+        mutations.append((missing_seat, "完整包含"))
+        unknown_role = valid_payload()
+        unknown_role["engine"]["players"]["12"]["role"] = "未知身份"
+        mutations.append((unknown_role, "已注册角色"))
+        invalid_alive = valid_payload()
+        invalid_alive["engine"]["players"]["1"]["alive"] = "true"
+        mutations.append((invalid_alive, "布尔"))
+        wrong_wolves = valid_payload()
+        wrong_wolves["engine"]["wolves"] = [1, 2, 3]
+        mutations.append((wrong_wolves, "真实角色"))
+        wrong_role_seat = valid_payload()
+        wrong_role_seat["engine"]["role_seats"]["守卫"] = 11
+        mutations.append((wrong_role_seat, "真实身份分布"))
+        for payload, message in mutations:
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                validate_save_payload(encoded(payload))
+
+    def test_rejects_skill_memory_and_private_identity_corruption(self):
+        bad_skill = valid_payload()
+        bad_skill["engine"]["role_skills"]["10"] = {"antidote": "false"}
+        bad_memory = valid_payload()
+        bad_memory["manager"]["agent_memory"]["1"]["recent"] = ["not-a-message"]
+        wrong_identity = valid_payload()
+        wrong_identity["manager"]["agent_memory"]["1"]["role"] = "平民"
+        for payload, message in (
+            (bad_skill, "布尔"),
+            (bad_memory, "必须是对象"),
+            (wrong_identity, "真实身份不一致"),
+        ):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                validate_save_payload(encoded(payload))
+
+    def test_public_seen_uses_event_ids_not_player_seats(self):
+        payload = valid_payload()
+        payload["manager"]["agent_memory"]["1"]["public_seen"] = [17, 1024, 2048]
+        normalized = validate_save_payload(encoded(payload))
+        self.assertEqual(
+            normalized["manager"]["agent_memory"]["1"]["public_seen"],
+            [17, 1024, 2048],
+        )
+        payload["manager"]["agent_memory"]["1"]["public_seen"] = [17, "bad"]
+        with self.assertRaisesRegex(ValueError, "整数"):
+            validate_save_payload(encoded(payload))
+
+    def test_rejects_credentials_oversized_upload_duplicate_keys_and_nonfinite_numbers(self):
         payload = valid_payload()
         payload["manager"]["api_key"] = "must-not-import"
         with self.assertRaisesRegex(ValueError, "凭证"):
-            validate_save_payload(json.dumps(payload).encode())
+            validate_save_payload(encoded(payload))
         with self.assertRaisesRegex(ValueError, "16 MiB"):
             validate_save_payload(b"x" * (MAX_SAVE_PACKAGE_BYTES + 1))
+        with self.assertRaisesRegex(ValueError, "重复 JSON 字段"):
+            validate_save_payload(b'{"version":"v6","version":"v6"}')
+        with self.assertRaisesRegex(ValueError, "非有限数值"):
+            validate_save_payload(b'{"version":"v6","value":NaN}')
 
     def test_rejects_path_metadata_in_uploaded_save(self):
         for field, value in (
@@ -56,13 +203,65 @@ class PortableSaveTests(unittest.TestCase):
             payload = valid_payload()
             payload["engine"][field] = value
             with self.subTest(field=field, value=value), self.assertRaises(ValueError):
-                validate_save_payload(json.dumps(payload).encode("utf-8"))
+                validate_save_payload(encoded(payload))
+
+    def test_legacy_v6_defaults_are_migrated_without_losing_real_roles(self):
+        payload = valid_payload()
+        engine = payload["engine"]
+        for field in ("wolves", "role_seats", "published_alive", "war_board_recipients",
+                      "public_log", "reasoning_log", "role_skills"):
+            engine.pop(field, None)
+        payload["manager"].pop("agent_memory")
+        normalized = validate_save_payload(encoded(payload))
+        self.assertEqual(normalized["engine"]["wolves"], [1, 2, 3, 4])
+        self.assertEqual(normalized["engine"]["role_seats"]["守卫"], 12)
+        self.assertTrue(normalized["engine"]["published_alive"]["12"])
+        self.assertEqual(normalized["manager"]["agent_memory"], {})
+
+    def test_load_save_file_rejects_traversal_and_symlink(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "save_D0_20261202_090000_abcd1234.json"
+            path.write_bytes(encoded(valid_payload()))
+            self.assertEqual(load_save_file(path.name, directory)["version"], "v6")
+            with self.assertRaisesRegex(ValueError, "文件名无效"):
+                load_save_file("../outside.json", directory)
+            with self.assertRaisesRegex(ValueError, "文件名无效"):
+                load_save_file(r"..\\outside.json", directory)
+            outside = Path(directory).parent / (Path(directory).name + "-outside.json")
+            outside.write_bytes(encoded(valid_payload()))
+            link = Path(directory) / "save_D0_20261202_090001_deadbeef.json"
+            try:
+                os.symlink(outside, link)
+            except (OSError, NotImplementedError):
+                self.skipTest("当前平台不支持创建符号链接")
+            with self.assertRaisesRegex(ValueError, "符号链接"):
+                load_save_file(link.name, directory)
 
     def test_failed_import_does_not_create_partial_file(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):
                 store_uploaded_save(b'{"version":"v1"}', directory)
             self.assertEqual(list(Path(directory).iterdir()), [])
+
+    def test_legacy_null_collections_and_event_cursors_are_normalized(self):
+        payload = valid_payload()
+        payload["engine"]["public_log"] = None
+        payload["engine"]["reasoning_log"] = None
+        payload["engine"]["published_alive"] = {"1": True}
+        payload["engine"]["pending_night_deaths"] = None
+        payload["manager"]["agent_memory"]["1"]["recent"] = None
+        payload["manager"]["agent_memory"]["1"]["public_seen"] = None
+        payload["manager"]["agent_memory"]["1"]["public_cursor"] = None
+        payload["manager"]["truth"] = None
+        normalized = validate_save_payload(encoded(payload))
+        self.assertEqual(normalized["engine"]["public_log"], [])
+        self.assertEqual(normalized["engine"]["reasoning_log"], {})
+        self.assertEqual(len(normalized["engine"]["published_alive"]), 12)
+        self.assertEqual(normalized["engine"]["pending_night_deaths"], {})
+        self.assertEqual(normalized["manager"]["agent_memory"]["1"]["recent"], [])
+        self.assertEqual(normalized["manager"]["agent_memory"]["1"]["public_seen"], [])
+        self.assertEqual(normalized["manager"]["agent_memory"]["1"]["public_cursor"], 0)
+        self.assertEqual(normalized["manager"]["truth"], "")
 
 
 if __name__ == "__main__":
