@@ -123,6 +123,13 @@ def measure_disk_append(history_rows: int, repeats: int) -> dict:
         return measure(append_and_capture, repeats)
 
 
+def measure_append_peak(history_rows: int) -> float:
+    engine, replay = prepared_replay(history_rows)
+    replay.capture(engine)
+    append_event(engine, 1)
+    return peak_allocated_mib(lambda: replay.capture(engine))
+
+
 def projection_scan_counts(history_rows: int) -> dict:
     engine, replay = prepared_replay(history_rows)
     with patch("storage.replay_frames._project_public_log", wraps=_project_public_log) as projected:
@@ -146,9 +153,7 @@ def run_case(history_rows: int, repeats: int) -> dict:
         "first_capture": measure_first_capture(history_rows, repeats),
         "unchanged_capture": measure_noop_capture(history_rows, repeats),
         "append_one_capture": measure_append_capture(history_rows, repeats),
-        "append_peak_allocated_mib": peak_allocated_mib(
-            lambda: measure_append_capture(history_rows, 1)
-        ),
+        "append_peak_allocated_mib": measure_append_peak(history_rows),
         "projection_scan_counts": projection_scan_counts(history_rows),
         "items_after_initial_capture": len(replay.items),
         "frames_after_initial_capture": replay.frames,
