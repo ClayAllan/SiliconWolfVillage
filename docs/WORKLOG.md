@@ -17,7 +17,7 @@
 
 - **Merge commit / main SHA:** `5eb747930b59eb5d0d718e3d8d5d39b112cda146`.
 - **PR:** [#56 — Establish GitHub-backed project memory and agent workflow](https://github.com/ClayAllan/SiliconWolfVillage/pull/56), merged.
-- **Exact reviewed PR HEAD:** `06fa2b6b5ecb7c674bcd9ee75def94725ea12ddb). Codex final exact-HEAD review completed with no findings; the one P3 README-path finding was corrected and its review thread resolved.
+- **Exact reviewed PR HEAD:** `06fa2b6b5ecb7c674bcd9ee75def94725ea12ddb`. Codex final exact-HEAD review completed with no findings; the one P3 README-path finding was corrected and its review thread resolved.
 - **PR checks:** [Run #46822865142](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46822865142) — Python 3.11/3.12/3.14 and Browser ZIP download all passed.
 - **Post-merge main CI:** [Run #46823170626](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823170626) — 311 tests and wheel build passed on Python 3.11, 3.12, and 3.14.
 - **Post-merge deployment smoke:** [Run #46823301694](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823301694) — exact `SWV-20261202-PR48-SAVE-READY-V1` marker confirmed, HTTP 200.
