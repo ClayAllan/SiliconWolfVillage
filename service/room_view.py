@@ -16,28 +16,39 @@ def audience_key(view, seat=None):
     return view
 
 
+_PUBLIC_LOG_KINDS = frozenset({"judge", "player", "votechart", "win"})
+_OMNISCIENT_LOG_KINDS = _PUBLIC_LOG_KINDS | {"god"}
+
+
+def _project_public_log_row(engine, original, *, omniscient=False, event_seq):
+    """Project one immutable engine event into an audience-local public row."""
+    if original.get("game_id", engine.game_id) != engine.game_id:
+        return None
+    kind = original.get("kind")
+    if kind == "win" and not engine.winner:
+        return None
+    allowed = _OMNISCIENT_LOG_KINDS if omniscient else _PUBLIC_LOG_KINDS
+    if kind not in allowed:
+        return None
+    row = {k: deepcopy(original[k]) for k in (
+        "kind", "text", "seat", "phase", "title", "totals", "votes",
+        "winner", "sheriff", "decision_sources",
+    ) if k in original}
+    if kind == "judge" and "API 已暂停" in row.get("text", ""):
+        row["text"] = "对局已暂停，请等待房主处理。"
+    row["event_seq"] = event_seq
+    return row
+
+
 def _project_public_log(engine, *, omniscient=False):
-    """Build the audience-safe public-log projection once for a display publication."""
-    allowed = {"judge", "player", "votechart", "win"}
-    if omniscient:
-        allowed.add("god")
+    """Build a full audience-safe public-log projection for a standalone view."""
     rows = []
     for original in engine.public_log:
-        if original.get("game_id", engine.game_id) != engine.game_id:
-            continue
-        kind = original.get("kind")
-        if kind == "win" and not engine.winner:
-            continue
-        if kind not in allowed:
-            continue
-        row = {k: deepcopy(original[k]) for k in (
-            "kind", "text", "seat", "phase", "title", "totals", "votes",
-            "winner", "sheriff", "decision_sources",
-        ) if k in original}
-        if kind == "judge" and "API 已暂停" in row.get("text", ""):
-            row["text"] = "对局已暂停，请等待房主处理。"
-        row["event_seq"] = len(rows) + 1
-        rows.append(row)
+        row = _project_public_log_row(
+            engine, original, omniscient=omniscient, event_seq=len(rows) + 1
+        )
+        if row is not None:
+            rows.append(row)
     return rows
 
 
