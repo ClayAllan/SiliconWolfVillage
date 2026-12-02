@@ -67,3 +67,10 @@ No model API requests, real player data, game-rule changes, or production save-f
 The code-level startup guard and CI validation are complete. Production deployment is not yet accepted until a post-merge Streamlit smoke run confirms the READY marker.
 
 If the deployment shows the DEGRADED marker, private-save operations remain intentionally disabled. The next diagnostic step is to inspect Streamlit Cloud's server logs or restart the app from its Manage app controls, then rerun the deployment smoke. Do not mark deployment healthy solely because the page returns HTTP 200.
+
+
+## 6. Exact-build marker follow-up — 2026-12-02
+
+After PR #43 merged as `accfbc22697e8e12e3a273ed08a140ee2b02b9c0`, deployment smoke run `46808796004` still observed the PR #41 DEGRADED marker. PR #43 had not changed the marker, so that observation could not distinguish whether Streamlit Cloud was serving the PR #42 or PR #43 source tree. It is therefore not evidence that the PR #43 code itself was deployed and failed.
+
+The next verification uses a unique `SWV-20261202-PR44-SAVE-READY-V1` / `SWV-20261202-PR44-SAVE-DEGRADED-V1` pair. A READY result will prove the new build is serving with the complete save API; a DEGRADED result will prove the new build is serving but the save loader still fails; absence of both markers will indicate the expected build has not reached Streamlit Cloud within the smoke window.
