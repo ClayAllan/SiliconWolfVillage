@@ -148,3 +148,8 @@ python -m unittest discover -s tests -v
 历史验证记录：2026-10-25 的 139 项离线回归全部通过；2026-10-26 的观战与回放专项报告记录 159 项通过。两者是不同日期的历史结果，不代表本次安全、状态与性能修复已通过测试；当前修复以本分支 CI 结果为准。服务与归档核对的历史边界见 [接手核验与文档校准](docs/接手核验与文档校准.md)。
 
 历史对局、日志、本机秘密配置和个人项目记忆不应提交到仓库。
+
+
+## Contributing, security, and licensing
+
+Contribution workflow and development checks are documented in [CONTRIBUTING.md](CONTRIBUTING.md). Please report suspected vulnerabilities privately according to [SECURITY.md](SECURITY.md), not in public issues. A repository license has not yet been selected by the project owner; no open-source license is implied until an explicit LICENSE file is added.
