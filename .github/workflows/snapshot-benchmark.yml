@@ -11,8 +11,14 @@ on:
       - perf/snapshot-field-cost-profile
       - perf/immutable-log-snapshot-production
       - perf/project-view-immutable-rows
+      - perf/display-replay-incremental
     paths:
       - benchmarks/snapshot_baseline.py
+      - benchmarks/display_replay_baseline.py
+      - storage/replay_frames.py
+      - service/room_view.py
+      - tests/test_spectator_rooms.py
+      - docs/audits/2026-12-02-display-replay-performance.md
       - storage/immutable_log.py
       - engine/game_engine.py
       - tests/test_immutable_log.py
@@ -55,6 +61,9 @@ jobs:
       - name: Measure normal page refresh and snapshot lock costs
         run: |
           python benchmarks/page_refresh_profile.py --sizes 100,1000,5000,15000 --repeats 9 --contention-seconds 4.6 --poll-interval 1.5
+      - name: Measure multi-audience display replay capture
+        run: |
+          python benchmarks/display_replay_baseline.py --sizes 100,1000,5000,15000 --repeats 9 --disk-sizes 100,1000
       - name: Publish human-readable summary
         if: always()
         run: |
@@ -63,6 +72,9 @@ jobs:
           fi
           if [ -f benchmark-results/page-refresh-profile.md ]; then
             cat benchmark-results/page-refresh-profile.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f benchmark-results/display-replay-baseline.md ]; then
+            cat benchmark-results/display-replay-baseline.md >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Upload inspectable baseline
         if: always()

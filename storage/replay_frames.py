@@ -6,7 +6,10 @@ from pathlib import Path
 import secrets
 import threading
 
-from service.room_view import _project_public_log, project_room
+from service.room_view import (
+    _project_public_log, _project_public_log_row, _project_reasoning_row, project_room,
+)
+from storage.immutable_log import FrozenDict
 
 
 def canonical(value):
@@ -29,6 +32,7 @@ class DisplayReplay:
         self._pending = None
         self._sequence_nodes = {}
         self._row_chain_cache = {}
+        self._public_log_projection = None
         self._lock = threading.RLock()
         if self.directory:
             self.directory.mkdir(parents=True, exist_ok=True)
@@ -61,40 +65,136 @@ class DisplayReplay:
             self.items[key] = copy.deepcopy(value)
         return key
 
-    def _pack(self, view, audience, engine):
+    def _project_public_logs(self, engine):
+        """Project only appended immutable events; rebuild on replacement or winner changes."""
+        source = engine.public_log
+        winner = bool(engine.winner)
+        cached = self._public_log_projection
+        if (
+            cached is not None
+            and cached["source"] is source
+            and cached["game_id"] == engine.game_id
+            and cached["winner"] == winner
+            and cached["length"] <= len(source)
+            and len(cached["source_prefix"]) == cached["length"]
+            and all(
+                previous is current
+                for previous, current in zip(cached["source_prefix"], source)
+            )
+        ):
+            appended = source[cached["length"]:]
+            if all(isinstance(row, FrozenDict) for row in appended):
+                for original in appended:
+                    public_row = _project_public_log_row(
+                        engine, original, omniscient=False,
+                        event_seq=len(cached["public_rows"]) + 1,
+                    )
+                    if public_row is not None:
+                        cached["public_rows"].append(public_row)
+                    omniscient_row = _project_public_log_row(
+                        engine, original, omniscient=True,
+                        event_seq=len(cached["omniscient_rows"]) + 1,
+                    )
+                    if omniscient_row is not None:
+                        cached["omniscient_rows"].append(omniscient_row)
+                cached["source_prefix"].extend(appended)
+                cached["length"] = len(source)
+                return (
+                    cached["public_rows"], cached["omniscient_rows"],
+                    cached["public_token"], cached["omniscient_token"],
+                )
+
+        public_rows = _project_public_log(engine)
+        omniscient_rows = _project_public_log(engine, omniscient=True)
+        if all(isinstance(row, FrozenDict) for row in source):
+            cached = {
+                "source": source,
+                "game_id": engine.game_id,
+                "winner": winner,
+                "length": len(source),
+                "source_prefix": list(source),
+                "public_rows": public_rows,
+                "omniscient_rows": omniscient_rows,
+                "public_token": object(),
+                "omniscient_token": object(),
+            }
+            self._public_log_projection = cached
+            return public_rows, omniscient_rows, cached["public_token"], cached["omniscient_token"]
+
+        # Mutable legacy/test rows can be edited in place. Do not cache their
+        # projection or their row-chain identity; rebuild it on every publication.
+        self._public_log_projection = None
+        return public_rows, omniscient_rows, object(), object()
+
+    def _pack(self, view, audience, engine, public_source):
         public_rows = view["public_log"]
         # All non-omniscient audiences receive the same public-log prefix. Store
         # that immutable chain once instead of rebuilding it for every seat.
         public_key = ("shared", "omniscient" if audience == "omniscient" else "public")
-        view = copy.deepcopy({key: value for key, value in view.items() if key != "public_log"})
-        view["public_log"] = self._pack_rows(public_rows, public_key, engine.public_log)
+        # Reasoning is projected directly from immutable engine rows below;
+        # do not materialize or deep-copy per-audience history dictionaries here.
+        view = copy.deepcopy({
+            key: value for key, value in view.items()
+            if key not in {"public_log", "reasoning_log"}
+        })
+        view["public_log"] = self._pack_rows(public_rows, public_key, public_source)
         reasoning_sources = getattr(engine, "reasoning_log", {}) or {}
-        view["reasoning_log"] = {
-            seat: self._pack_rows(
-                rows, (audience, "reasoning", seat), reasoning_sources.get(int(seat), [])
+        if audience == "omniscient":
+            reasoning_seats = list(engine.players)
+        elif audience.startswith("seat:"):
+            reasoning_seats = [int(audience.split(":", 1)[1])]
+        else:
+            reasoning_seats = []
+        view["reasoning_log"] = {}
+        for seat in reasoning_seats:
+            source_rows = reasoning_sources.get(seat, [])
+            view["reasoning_log"][str(seat)] = self._pack_rows(
+                source_rows,
+                (audience, "reasoning", seat),
+                source_rows,
+                projector=_project_reasoning_row,
+                cacheable=all(isinstance(row, FrozenDict) for row in source_rows),
             )
-            for seat, rows in view["reasoning_log"].items()
-        }
         return self._intern(view)
 
-    def _pack_rows(self, rows, cache_key=None, source_id=None):
-        # Reuse an immutable prefix for append-only engine logs. A replacement list
-        # (for example after load_state) invalidates the cache and rebuilds safely.
+    def _pack_rows(self, rows, cache_key=None, source_id=None, *, projector=None,
+                   cacheable=True):
+        # Reuse an immutable prefix for append-only engine logs. The identity
+        # prefix check catches in-place replacement within the outer list.
         cached = self._row_chain_cache.get(cache_key) if cache_key is not None else None
-        if cached and cached["source"] is source_id and cached["length"] <= len(rows):
+        prefix_valid = (
+            cacheable
+            and cached is not None
+            and cached["source"] is source_id
+            and cached["length"] <= len(rows)
+            and len(cached["prefix"]) == cached["length"]
+            and all(
+                previous is current
+                for previous, current in zip(cached["prefix"], rows)
+            )
+        )
+        if prefix_valid:
             start, tail = cached["length"], cached["tail"]
+            prefix = cached["prefix"]
         else:
             start, tail = 0, None
+            prefix = []
         for row in rows[start:]:
-            entry = self._intern(row)
+            value = projector(row) if projector is not None else row
+            entry = self._intern(value)
             pair = (tail, entry)
             if pair not in self._sequence_nodes:
                 self._sequence_nodes[pair] = self._intern({"previous": tail, "entry": entry})
             tail = self._sequence_nodes[pair]
         if cache_key is not None:
-            self._row_chain_cache[cache_key] = {
-                "source": source_id, "length": len(rows), "tail": tail,
-            }
+            if cacheable:
+                prefix.extend(rows[start:])
+                self._row_chain_cache[cache_key] = {
+                    "source": source_id, "length": len(rows), "tail": tail,
+                    "prefix": prefix,
+                }
+            else:
+                self._row_chain_cache.pop(cache_key, None)
         return tail
 
     def _unpack_rows(self, tail):
@@ -118,9 +218,8 @@ class DisplayReplay:
     def _capture_locked(self, engine):
         if self.frames >= self.MAX_FRAMES:
             raise OSError("展示帧达到容量上限")
+        public_rows, omniscient_rows, public_source, omniscient_source = self._project_public_logs(engine)
         if self._pending is None:
-            public_rows = _project_public_log(engine)
-            omniscient_rows = _project_public_log(engine, omniscient=True)
             self._pending = {}
             for key in self.timelines:
                 if key.startswith("seat:"):
@@ -129,11 +228,12 @@ class DisplayReplay:
                     view, seat = key, None
                 rows = omniscient_rows if view == "omniscient" else public_rows
                 self._pending[key] = project_room(
-                    engine, view, seat, public_log_rows=rows
+                    engine, view, seat, public_log_rows=rows, include_reasoning=False
                 )
         changes = {}
         for audience, view in self._pending.items():
-            ref = self._pack(view, audience, engine)
+            source = omniscient_source if audience == "omniscient" else public_source
+            ref = self._pack(view, audience, engine, source)
             old = self.timelines[audience]
             if not old or old[-1]["ref"] != ref:
                 changes[audience] = {"cursor": secrets.token_urlsafe(18), "ref": ref}

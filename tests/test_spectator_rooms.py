@@ -75,6 +75,156 @@ class SpectatorTests(unittest.TestCase):
         self.assertEqual(public_tail, seat_tail)
         self.assertNotEqual(public_tail, god_tail)
 
+    def test_incremental_projection_does_not_rescan_immutable_history(self):
+        from service.room_view import _project_public_log
+        from storage.replay_frames import _project_public_log as full_project
+
+        self.engine._log_player(1, "第一条公开记录")
+        self.engine._log_god("全知记录")
+        replay = DisplayReplay(self.engine.game_id)
+        with patch("storage.replay_frames._project_public_log", wraps=full_project) as projected:
+            replay.capture(self.engine)
+            self.assertEqual(projected.call_count, 2)
+            projected.reset_mock()
+            replay.capture(self.engine)
+            self.assertEqual(projected.call_count, 0)
+            self.engine._log_player(2, "第二条公开记录")
+            replay.capture(self.engine)
+            self.assertEqual(projected.call_count, 0)
+
+        cache = replay._public_log_projection
+        self.assertEqual(cache["public_rows"], _project_public_log(self.engine))
+        self.assertEqual(
+            cache["omniscient_rows"],
+            _project_public_log(self.engine, omniscient=True),
+        )
+        self.assertEqual(len(replay.timelines), 14)
+        public_view = replay.read("public")
+        omniscient_view = replay.read("omniscient")
+        self.assertFalse(any(row["kind"] == "god" for row in public_view["public_log"]))
+        self.assertTrue(any(row["kind"] == "god" for row in omniscient_view["public_log"]))
+
+    def test_replay_pack_projects_reasoning_directly_from_engine_rows(self):
+        from storage.immutable_log import freeze_log_row
+
+        self.engine.reasoning_log[1].append(freeze_log_row({
+            "label": "D1 发言", "reasoning": "思考", "speech": "发言",
+            "response": {"private": "must not be exported"},
+        }))
+        replay = DisplayReplay(self.engine.game_id)
+        view = project_room(self.engine, "seat", 1, include_reasoning=False)
+        self.assertEqual(view["reasoning_log"], {})
+        ref = replay._pack(view, "seat:1", self.engine, object())
+        tail = replay.items[ref]["reasoning_log"]["1"]
+        self.assertEqual(replay._unpack_rows(tail), [{
+            "label": "D1 发言", "reasoning": "思考", "speech": "发言",
+        }])
+        self.assertNotIn("private", json.dumps(replay.items[ref], ensure_ascii=False))
+
+    def test_reasoning_chain_projects_only_appended_immutable_rows(self):
+        from storage.immutable_log import freeze_log_row
+        from storage.replay_frames import _project_reasoning_row
+
+        seat = 1
+        self.engine.reasoning_log[seat].append(freeze_log_row({
+            "label": "D1 首条", "reasoning": "第一段思考", "speech": "第一段发言",
+        }))
+        replay = DisplayReplay(self.engine.game_id)
+        replay.capture(self.engine)
+        seat_key = ("seat:1", "reasoning", seat)
+        god_key = ("omniscient", "reasoning", seat)
+        old_seat_tail = replay._row_chain_cache[seat_key]["tail"]
+        old_god_tail = replay._row_chain_cache[god_key]["tail"]
+
+        self.engine.reasoning_log[seat].append(freeze_log_row({
+            "label": "D1 第二条", "reasoning": "第二段思考", "speech": "第二段发言",
+        }))
+        with patch(
+            "storage.replay_frames._project_reasoning_row",
+            wraps=_project_reasoning_row,
+        ) as projected:
+            replay.capture(self.engine)
+        self.assertEqual(projected.call_count, 2)
+        self.assertNotEqual(replay._row_chain_cache[seat_key]["tail"], old_seat_tail)
+        self.assertNotEqual(replay._row_chain_cache[god_key]["tail"], old_god_tail)
+        self.assertEqual(len(replay.read("seat:1")["reasoning_log"]["1"]), 2)
+        self.assertEqual(len(replay.read("omniscient")["reasoning_log"]["1"]), 2)
+        self.assertFalse(replay.read("public")["reasoning_log"])
+
+    def test_mutable_reasoning_rows_bypass_chain_cache_and_reproject(self):
+        seat = 1
+        mutable = {"label": "D1", "reasoning": "before", "speech": "发言"}
+        self.engine.reasoning_log[seat].append(mutable)
+        replay = DisplayReplay(self.engine.game_id)
+        replay.capture(self.engine)
+        key = ("seat:1", "reasoning", seat)
+        self.assertNotIn(key, replay._row_chain_cache)
+
+        mutable["reasoning"] = "after"
+        replay.capture(self.engine)
+        rows = replay.read("seat:1")["reasoning_log"]["1"]
+        self.assertEqual(rows[0]["reasoning"], "after")
+
+    def test_reasoning_chain_rebuilds_after_in_place_source_replacement(self):
+        from storage.immutable_log import freeze_log_row
+
+        seat = 1
+        self.engine.reasoning_log[seat].append(freeze_log_row({
+            "label": "D1", "reasoning": "before", "speech": "发言",
+        }))
+        replay = DisplayReplay(self.engine.game_id)
+        replay.capture(self.engine)
+        self.engine.reasoning_log[seat][0] = freeze_log_row({
+            "label": "D1", "reasoning": "replacement", "speech": "发言",
+        })
+        replay.capture(self.engine)
+        rows = replay.read("seat:1")["reasoning_log"]["1"]
+        self.assertEqual(rows[0]["reasoning"], "replacement")
+
+    def test_public_projection_rebuilds_after_in_place_immutable_row_replacement(self):
+        from storage.immutable_log import freeze_log_row
+
+        replay = DisplayReplay(self.engine.game_id)
+        self.engine.public_log.append(freeze_log_row({
+            "game_id": self.engine.game_id, "kind": "player", "phase": "第1天",
+            "seat": 1, "text": "before",
+        }))
+        replay.capture(self.engine)
+        self.engine.public_log[0] = freeze_log_row({
+            "game_id": self.engine.game_id, "kind": "player", "phase": "第1天",
+            "seat": 1, "text": "after",
+        })
+        replay.capture(self.engine)
+        self.assertTrue(any(
+            row["text"] == "after" for row in replay.read("public")["public_log"]
+        ))
+
+    def test_projection_rebuilds_when_winner_state_changes(self):
+        replay = DisplayReplay(self.engine.game_id)
+        self.engine._log_win("好人获胜")
+        replay.capture(self.engine)
+        self.assertFalse(any(row["kind"] == "win" for row in replay.read("public")["public_log"]))
+
+        self.engine.winner = "好人"
+        replay.capture(self.engine)
+        self.assertTrue(any(row["kind"] == "win" for row in replay.read("public")["public_log"]))
+
+    def test_mutable_legacy_rows_bypass_incremental_projection_cache(self):
+        replay = DisplayReplay(self.engine.game_id)
+        mutable = {
+            "game_id": self.engine.game_id, "kind": "player", "event_seq": 999,
+            "phase": "第1天", "seat": 1, "text": "before",
+        }
+        self.engine.public_log.append(mutable)
+        replay.capture(self.engine)
+        self.assertIsNone(replay._public_log_projection)
+
+        mutable["text"] = "after"
+        replay.capture(self.engine)
+        self.assertTrue(any(
+            row.get("text") == "after" for row in replay.read("public")["public_log"]
+        ))
+
     def test_dead_wolf_loses_shared_team_view_after_last_stand(self):
         wolf, mate = self.engine.wolves[:2]
         self.engine.players[wolf]["alive"] = False
