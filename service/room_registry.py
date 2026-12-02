@@ -1,4 +1,5 @@
 """Single-process rooms. Credentials authorize every read; room IDs never do."""
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 import hashlib
 import secrets

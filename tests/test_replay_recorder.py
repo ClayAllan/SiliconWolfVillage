@@ -33,6 +33,35 @@ class RecorderTests(unittest.TestCase):
             self.assertEqual(rows[-1]["seq"], 3)
             self.assertEqual(rows[-1]["event"], "resume")
 
+    def test_rejects_traversal_and_unsafe_game_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for basename in ("../outside", "/tmp/outside", r"..\\outside", ".", ".."):
+                with self.subTest(basename=basename), self.assertRaises(ValueError):
+                    GameRecorder(directory, "g1", "2026-07-27T10:00:00+08:00", basename=basename)
+            with self.assertRaises(ValueError):
+                GameRecorder(directory, "../game", "2026-07-27T10:00:00+08:00")
+
+    def test_write_helpers_reject_paths_and_symlink_targets(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as outside:
+            recorder = GameRecorder(directory, "g1", "2026-07-27T10:00:00+08:00")
+            with self.assertRaises(ValueError):
+                recorder.write_text("../outside.txt", "no")
+            link = Path(recorder.directory) / "redirect.txt"
+            try:
+                link.symlink_to(Path(outside) / "target.txt")
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks are unavailable on this platform")
+            with self.assertRaises(ValueError):
+                recorder.write_text("redirect.txt", "no")
+
+            events_link = Path(recorder.directory) / "events.jsonl"
+            try:
+                events_link.symlink_to(Path(outside) / "events.jsonl")
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks are unavailable on this platform")
+            with self.assertRaises(ValueError):
+                recorder.record_event("must-not-follow-symlink")
+
     def test_recording_before_setup_preserves_prompts_without_api_key(self):
         with tempfile.TemporaryDirectory() as directory:
             manager = AgentManager(

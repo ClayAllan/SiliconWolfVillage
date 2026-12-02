@@ -52,6 +52,50 @@ class SpectatorTests(unittest.TestCase):
         self.assertNotIn("SECRET", json.dumps(view))
         self.assertEqual(list(view["skill_states"]), [str(wolf)])
 
+    def test_display_capture_projects_public_logs_once_per_audience_class(self):
+        from storage.replay_frames import _project_public_log
+
+        self.engine._log_player(1, "公开发言")
+        self.engine._log_god("仅全知视角可见的法官记录")
+        replay = DisplayReplay(self.engine.game_id)
+
+        with patch(
+            "storage.replay_frames._project_public_log",
+            wraps=_project_public_log,
+        ) as project_log:
+            replay.capture(self.engine)
+
+        self.assertEqual(project_log.call_count, 2)
+        public_ref = replay.timelines["public"][-1]["ref"]
+        seat_ref = replay.timelines["seat:1"][-1]["ref"]
+        god_ref = replay.timelines["omniscient"][-1]["ref"]
+        public_tail = replay.items[public_ref]["public_log"]
+        seat_tail = replay.items[seat_ref]["public_log"]
+        god_tail = replay.items[god_ref]["public_log"]
+        self.assertEqual(public_tail, seat_tail)
+        self.assertNotEqual(public_tail, god_tail)
+
+    def test_dead_wolf_loses_shared_team_view_after_last_stand(self):
+        wolf, mate = self.engine.wolves[:2]
+        self.engine.players[wolf]["alive"] = False
+        self.engine.war_board_recipients = [wolf]
+        self.engine.war_board = {"day": 1, "discussion": [(wolf, "private")], "kill": mate}
+        self.engine.active_last_stand_wolves = [wolf]
+
+        during_last_stand = project_room(self.engine, "seat", wolf)
+        self.assertEqual(during_last_stand["players"][str(mate)]["role"], self.engine.players[mate]["role"])
+        self.assertIsNotNone(during_last_stand["war_board"])
+
+        self.engine.active_last_stand_wolves = []
+        after_last_stand = project_room(self.engine, "seat", wolf)
+        self.assertEqual(after_last_stand["players"][str(mate)]["role"], "未知")
+        self.assertIsNone(after_last_stand["war_board"])
+
+    def test_archived_replay_room_can_be_released_without_service(self):
+        replay_room, replay_owner = self.registry.register(replay=self.service.display_replay)
+        self.registry.release(replay_room, replay_owner)
+        self.assertNotIn(replay_room, self.registry._rooms)
+
     def test_seven_boards_role_projection(self):
         for board in config.GAME_BOARDS.values():
             e = GameEngine(ServiceManager())
@@ -139,7 +183,7 @@ class SpectatorTests(unittest.TestCase):
         replay = self.service.display_replay
         self.engine._log_player(1, "第一条记录")
         self.service._publish_display()
-        cache_key = ("public", "public")
+        cache_key = ("shared", "public")
         first = dict(replay._row_chain_cache[cache_key])
         self.engine._log_player(1, "第二条记录")
         self.service._publish_display()

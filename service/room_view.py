@@ -1,6 +1,8 @@
 """White-listed spectator data. No engine/client/configuration crosses this boundary."""
 from copy import deepcopy
 
+from service.view_projection import has_wolf_private_view
+
 
 def audience_key(view, seat=None):
     if view not in {"public", "seat", "omniscient"}:
@@ -14,18 +16,11 @@ def audience_key(view, seat=None):
     return view
 
 
-def project_room(engine, view="public", seat=None):
-    """Capture knowledge at this publication boundary, never reconstruct it from a final state."""
-    audience_key(view, seat)
-    god = view == "omniscient"
-    wolf = view == "seat" and seat in engine.wolves
-    visible = set(engine.players) if god else ({seat} | set(engine.wolves) if wolf else {seat})
-    published = getattr(engine, "published_alive", {})
-    players = {}
-    for s, p in engine.players.items():
-        alive = bool(p["alive"]) if god else published.get(s)
-        players[str(s)] = {"role": p["role"] if s in visible else "未知",
-                           "alive": alive, "status": "未知" if alive is None else "存活" if alive else "已出局"}
+def _project_public_log(engine, *, omniscient=False):
+    """Build the audience-safe public-log projection once for a display publication."""
+    allowed = {"judge", "player", "votechart", "win"}
+    if omniscient:
+        allowed.add("god")
     rows = []
     for original in engine.public_log:
         if original.get("game_id", engine.game_id) != engine.game_id:
@@ -33,14 +28,34 @@ def project_room(engine, view="public", seat=None):
         kind = original.get("kind")
         if kind == "win" and not engine.winner:
             continue
-        if kind not in ({"judge", "player", "votechart", "win", "god"} if god else {"judge", "player", "votechart", "win"}):
+        if kind not in allowed:
             continue
-        row = {k: deepcopy(original[k]) for k in ("kind", "text", "seat", "phase", "title", "totals", "votes", "winner", "sheriff", "decision_sources") if k in original}
+        row = {k: deepcopy(original[k]) for k in (
+            "kind", "text", "seat", "phase", "title", "totals", "votes",
+            "winner", "sheriff", "decision_sources",
+        ) if k in original}
         if kind == "judge" and "API 已暂停" in row.get("text", ""):
             row["text"] = "对局已暂停，请等待房主处理。"
-        # Audience-local cursors do not disclose hidden event counts.
         row["event_seq"] = len(rows) + 1
         rows.append(row)
+    return rows
+
+
+def project_room(engine, view="public", seat=None, *, public_log_rows=None):
+    """Capture knowledge at this publication boundary, never reconstruct it from a final state."""
+    audience_key(view, seat)
+    god = view == "omniscient"
+    wolf = view == "seat" and has_wolf_private_view(engine, seat)
+    visible = set(engine.players) if god else ({seat} | set(engine.wolves) if wolf else {seat})
+    published = getattr(engine, "published_alive", {})
+    players = {}
+    for s, p in engine.players.items():
+        alive = bool(p["alive"]) if god else published.get(s)
+        players[str(s)] = {"role": p["role"] if s in visible else "未知",
+                           "alive": alive, "status": "未知" if alive is None else "存活" if alive else "已出局"}
+    rows = public_log_rows
+    if rows is None:
+        rows = _project_public_log(engine, omniscient=god)
     reasoning = {}
     skills = {}
     for s in (engine.players if god else [seat] if view == "seat" else []):

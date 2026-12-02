@@ -5,6 +5,8 @@ from concurrent.futures import Future
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -263,6 +265,41 @@ class AsyncAgentTests(unittest.TestCase):
         self.assertGreaterEqual(AgentManager._max_tokens_for_kind("speech"), 1200)
         self.assertGreaterEqual(AgentManager._max_tokens_for_kind("vote"), 500)
         self.assertGreaterEqual(AgentManager._max_tokens_for_kind("memory_summary"), 1000)
+
+
+    def test_model_request_semaphore_wait_counts_toward_hard_timeout(self):
+        manager = self.make_manager()
+        gate = threading.Event()
+        released = threading.Event()
+
+        class DelayedSemaphore:
+            def acquire(self, timeout=None):
+                time.sleep(min(0.08, max(0.0, timeout or 0.0)))
+                return True
+
+            def release(self):
+                released.set()
+
+        def blocked_create(**_kwargs):
+            gate.wait(1)
+            return SimpleNamespace(usage=None)
+
+        manager.client = SimpleNamespace(
+            chat=SimpleNamespace(completions=SimpleNamespace(create=blocked_create))
+        )
+        try:
+            with patch("agent.ai_agent._MODEL_REQUEST_SLOTS", DelayedSemaphore()):
+                started_at = time.monotonic()
+                with self.assertRaises(TimeoutError):
+                    manager._create_with_hard_timeout(
+                        0.12, model="test-model", messages=[], timeout=0.12
+                    )
+                self.assertLess(time.monotonic() - started_at, 0.18)
+                gate.set()
+                self.assertTrue(released.wait(1))
+        finally:
+            gate.set()
+            manager._request_pool.shutdown(wait=True, cancel_futures=True)
 
 
 class EngineRegressionTests(unittest.TestCase):
@@ -556,12 +593,129 @@ class EngineRegressionTests(unittest.TestCase):
     def test_magician_swaps_targets(self):
         m_engine = GameEngine(MemoryOnlyManager())
         m_engine.setup(config.GAME_BOARDS["12人魔术师白狼王"])
-        m_seat = m_engine._seat_with_role("魔术师")
         # 狼刀目标为 5号，但魔术师将 5号 与 8号 交换，导致 8号 倒牌
         m_engine.night = {"wolf_kill": 5, "magician_swap": (5, 8)}
         deaths = m_engine.settle_night()
         self.assertNotIn(5, deaths)
         self.assertEqual(deaths.get(8), "wolf")
+
+    def test_magician_swap_resolves_wolf_self_kill_and_replay_by_effective_player(self):
+        engine = GameEngine(MemoryOnlyManager())
+        engine.setup(config.GAME_BOARDS["12人魔术师白狼王"])
+        wolf = engine.wolves[0]
+        guard = engine._seat_with_role("守卫")
+        label = next(
+            seat for seat in engine.alive_seats()
+            if seat not in {wolf, guard} and engine.roles[seat].camp != "狼人"
+        )
+        engine.night = {"magician_swap": (label, wolf)}
+
+        def fake_ask(seat, prompt, action_label, public=False, response_kind="speech", allowed_targets=None):
+            if response_kind == "vote":
+                engine._last_resp = {"vote_target": label, "speech": ""}
+            else:
+                engine._last_resp = {"speech": f"{seat}号按局势完成战术讨论"}
+            if False:
+                yield None
+
+        engine._ask = fake_ask
+        list(engine._run_wolf_pack_night("D1 夜晚"))
+
+        self.assertEqual(engine.night["wolf_kill"], label)
+        self.assertEqual(engine.map_night_target(label), wolf)
+        self.assertIn("自刀", engine.war_board["note"])
+        self.assertEqual(engine.war_board["kill"], wolf)
+        self.assertEqual(engine.war_board["declared_kill"], label)
+
+        engine.night["guard_target"] = label
+        guard_line = engine._guard_replay_line()
+        self.assertIn(f"号码牌{label}号", guard_line)
+        self.assertIn(f"实际玩家{wolf}号", guard_line)
+        self.assertEqual(
+            engine._night_target_replay(label),
+            f"号码牌{label}号 → 实际玩家{wolf}号",
+        )
+
+    def test_magician_swap_is_applied_to_guard_and_witch_history(self):
+        engine = GameEngine(MemoryOnlyManager())
+        engine.setup(config.GAME_BOARDS["12人魔术师白狼王"])
+        guard = engine.roles[engine._seat_with_role("守卫")]
+        witch = engine.roles[engine._seat_with_role("女巫")]
+        excluded = {guard.seat, witch.seat}
+        first, second = [seat for seat in engine.alive_seats() if seat not in excluded][:2]
+        engine.night = {"magician_swap": (first, second)}
+        guard.parse_night_response(engine, {"vote_target": first, "speech": f"守护{first}号"})
+        self.assertEqual(guard.last_guarded, second)
+        self.assertEqual(guard.guard_history[-1], (engine.day, second))
+        guard.reset_night()
+        engine.night = {"magician_swap": (first, second)}
+        guard.parse_night_response(engine, {"vote_target": first, "speech": f"守护{first}号"})
+        self.assertIsNone(engine.night["guard_target"])
+
+        engine.night = {"magician_swap": (first, second), "wolf_kill": first}
+        witch._pending = "antidote"
+        witch.parse_night_response(engine, {"use_antidote": True, "speech": "救"})
+        self.assertEqual(engine.night["witch_save"], first)
+        self.assertEqual(witch.medicine_history[-1], (engine.day, "解药", second))
+
+    def test_magician_swap_is_applied_to_seer_and_dreamer_history(self):
+        engine = GameEngine(MemoryOnlyManager())
+        engine.setup(config.GAME_BOARDS["12人摄梦人恶灵骑士"])
+        seer = engine.roles[engine._seat_with_role("预言家")]
+        dreamer = engine.roles[engine._seat_with_role("摄梦人")]
+        ghost = engine._seat_with_role("恶灵骑士")
+        excluded = {seer.seat, dreamer.seat, ghost}
+        first, second = [seat for seat in engine.alive_seats() if seat not in excluded][:2]
+        engine.night = {"magician_swap": (first, second)}
+        seer.parse_night_response(engine, {"vote_target": first, "speech": f"查验{first}号"})
+        expected_camp = "狼人" if engine.roles[second].camp == "狼人" else "好人"
+        self.assertEqual(seer.checks[-1], (second, expected_camp))
+        self.assertEqual(engine.night["seer_check"], (first, expected_camp))
+
+        engine.night = {"magician_swap": (first, second)}
+        dreamer.parse_night_response(engine, {"vote_target": first, "speech": f"摄梦{first}号"})
+        self.assertEqual(dreamer.dream_target, second)
+        self.assertEqual(dreamer.dream_history[-1], second)
+        self.assertEqual(engine.night["dream_target"], first)
+
+    def test_magician_swap_is_applied_to_wolf_beauty_charm_history(self):
+        engine = GameEngine(MemoryOnlyManager())
+        engine.setup(config.GAME_BOARDS["12人狼美骑士"])
+        beauty = engine.roles[engine._seat_with_role("狼美人")]
+        first, second = [seat for seat in engine.alive_seats() if seat != beauty.seat][:2]
+        engine.night = {"magician_swap": (first, second)}
+        beauty.parse_night_response(engine, {"vote_target": first, "speech": f"魅惑{first}号"})
+        self.assertEqual(beauty.charm_target, second)
+        self.assertEqual(engine.charm_target, second)
+
+    def test_magician_swap_maps_seer_check_before_ghost_rider_reflection(self):
+        engine = GameEngine(MemoryOnlyManager())
+        engine.setup(config.GAME_BOARDS["12人摄梦人恶灵骑士"])
+        seer_seat = engine._seat_with_role("预言家")
+        ghost_seat = engine._seat_with_role("恶灵骑士")
+        target_label = next(s for s in engine.alive_seats() if s not in {seer_seat, ghost_seat})
+        engine.night = {
+            "magician_swap": (target_label, ghost_seat),
+            "seer_check": (target_label, "狼人"),
+        }
+        deaths = engine.settle_night()
+        self.assertEqual(deaths.get(seer_seat), "reflect")
+        self.assertNotIn(ghost_seat, deaths)
+
+    def test_cupid_third_party_objective_is_explicit_in_hard_facts(self):
+        engine = GameEngine(MemoryOnlyManager())
+        engine.setup(config.GAME_BOARDS["12人丘比特"])
+        cupid = engine._seat_with_role("丘比特")
+        wolf = engine.wolves[0]
+        villager = next(seat for seat, player in engine.players.items() if player["role"] == "平民")
+        engine.lovers = (wolf, villager)
+        self.assertEqual(engine._third_party_set(), {cupid, wolf, villager})
+        self.assertIn("本局胜利目标阵营=情侣第三方", engine._hard_facts_for(cupid))
+        self.assertIn("本局动态胜利条件", engine._hard_facts_for(wolf))
+        self.assertIn("丘比特若不在情侣对中，其本人无需存活", engine._hard_facts_for(cupid))
+        for seat, player in engine.players.items():
+            player["alive"] = seat in {wolf, villager}
+        self.assertEqual(engine.check_winner(), "情侣")
 
     def test_unmeasured_tactical_scores_are_not_invented(self):
         from storage.game_archive import _strategic_analysis

@@ -399,21 +399,38 @@ def _usage_totals(api_rows: list[dict]) -> dict:
 
 def _source_snapshot(engine=None) -> dict:
     from engine.runtime_version import snapshot
-    root = Path(__file__).resolve().parent
+    root = Path(__file__).resolve().parents[1]
     try:
         from agent.ai_agent import SUMMARY_TEMPLATE, SYSTEM_TEMPLATE
     except Exception:
         SUMMARY_TEMPLATE = SYSTEM_TEMPLATE = ""
+    source_paths = {
+        "config.py": "engine/config.py",
+        "ai_agent.py": "agent/ai_agent.py",
+        "game_engine.py": "engine/game_engine.py",
+        "roles.py": "engine/roles.py",
+        "app.py": "app.py",
+        "game_service.py": "service/game_service.py",
+        "game_archive.py": "storage/game_archive.py",
+        "ui_runtime.py": "ui/ui_runtime.py",
+        "ui_design.py": "ui/ui_design.py",
+        "ui_preview.py": "ui/ui_preview.py",
+        "ui_theme.py": "ui/ui_theme.py",
+        "view_projection.py": "service/view_projection.py",
+        "feed_ui.py": "ui/feed_ui.py",
+        "live_feed.py": "service/live_feed.py",
+        "model_protocol.py": "agent/model_protocol.py",
+        "public_memory.py": "agent/public_memory.py",
+        "runtime_version.py": "engine/runtime_version.py",
+        "room_view.py": "service/room_view.py",
+        "room_registry.py": "service/room_registry.py",
+        "replay_frames.py": "storage/replay_frames.py",
+        "replay_reader.py": "storage/replay_reader.py",
+        "spectator_ui.py": "ui/spectator_ui.py",
+    }
     return {
         "runtime": snapshot(engine),
-        "files": {
-            name: _sha256_file(root / name)
-            for name in ("config.py", "ai_agent.py", "game_engine.py", "roles.py", "app.py",
-                         "game_service.py", "game_archive.py", "ui_runtime.py",
-                         "ui_design.py", "ui_preview.py", "ui_theme.py", "view_projection.py",
-                         "feed_ui.py", "live_feed.py", "model_protocol.py", "public_memory.py", "runtime_version.py",
-                         "room_view.py", "room_registry.py", "replay_frames.py", "replay_reader.py", "spectator_ui.py")
-        },
+        "files": {name: _sha256_file(root / relative) for name, relative in source_paths.items()},
         "prompts": {
             "system_template_sha256": _sha256_text(SYSTEM_TEMPLATE),
             "summary_template_sha256": _sha256_text(SUMMARY_TEMPLATE),

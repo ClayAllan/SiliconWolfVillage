@@ -25,7 +25,7 @@ from collections import Counter
 from datetime import datetime
 
 from engine import config
-from storage.replay_recorder import GameRecorder
+from storage.replay_recorder import GameRecorder, validate_archive_basename, validate_game_id
 from storage.immutable_log import freeze_log_row
 # ★V6.3 角色多态：解析工具与角色类下沉到 roles.py（roles 不反向 import 本模块 → 无循环依赖）
 from engine.roles import create_role, parse_seat, validate_board_roles
@@ -274,6 +274,20 @@ class GameEngine:
     # ========================================================
     # 小工具
     # ========================================================
+    def map_night_target(self, target):
+        """Resolve a chosen night number through the Magician's active number-plate swap."""
+        if target is None:
+            return None
+        swap = (self.night or {}).get("magician_swap")
+        if not swap or len(swap) != 2:
+            return target
+        first, second = swap
+        if target == first:
+            return second
+        if target == second:
+            return first
+        return target
+
     def alive_seats(self) -> list[int]:
         return [s for s in range(1, 13) if self.players[s]["alive"]]
 
@@ -521,13 +535,17 @@ class GameEngine:
         role = self.roles[seat]
         alive = "、".join(f"{s}号" for s in self.alive_seats()) or "无"
         dead = "、".join(f"{s}号" for s in range(1, 13) if not self.players[s]["alive"]) or "无"
+        third_party = self._third_party_set()
+        objective_camp = "情侣第三方" if seat in third_party else role.camp
         lines = [
-            f"- 你的真实底牌：{seat}号={player['role']}，阵营={role.camp}。",
+            f"- 你的真实底牌：{seat}号={player['role']}，原始角色阵营={role.camp}；本局胜利目标阵营={objective_camp}。",
             f"- 当前轮次：第{self.day}轮；存活={alive}；已出局={dead}；警长={self.sheriff or '无'}。",
             f"- 你的初始私密信息：{player.get('memory', '')}",
             "- 你的真实技能状态(JSON，由引擎维护)："
             + json.dumps(role.skill_state(), ensure_ascii=False, sort_keys=True),
         ]
+        if seat in third_party:
+            lines.append("- 本局动态胜利条件：跨阵营情侣的两名成员必须共同存活，直至其他非情侣玩家全部出局；丘比特若不在情侣对中，其本人无需存活，若自连则按情侣成员处理。")
         if role.camp == "狼人":
             lines.append("- 你的真实狼队友：" + "、".join(f"{s}号" for s in self.wolves) + "。")
         if self.lovers and (seat in self.lovers or role.role_name == "丘比特"):
@@ -747,10 +765,15 @@ class GameEngine:
         self._pending_human_context = None
         self.published_alive = {int(k): v for k, v in data.get("published_alive", {}).items()}
         self.war_board_recipients = list(data.get("war_board_recipients", []))
-        self.game_id = data.get("game_id") or self.game_id
+        incoming_game_id = data.get("game_id")
+        if incoming_game_id not in (None, ""):
+            self.game_id = validate_game_id(incoming_game_id)
         self.started_at = data.get("started_at") or self.started_at
         self.board_name = data.get("board_name", "") or ""
-        self.archive_basename = data.get("archive_basename")
+        incoming_basename = data.get("archive_basename")
+        self.archive_basename = (
+            validate_archive_basename(incoming_basename) if incoming_basename not in (None, "") else None
+        )
         self.archive_complete = bool(data.get("archive_complete", False))
         self.random_seed = int(data.get("random_seed", self.random_seed))
         self.rng = random.Random(self.random_seed)
@@ -1148,25 +1171,14 @@ class GameEngine:
     # ========================================================
     def settle_night(self) -> dict:
         deaths = {}
-        kill = self.night.get("wolf_kill")
-        guard = self.night.get("guard_target")
-        save = self.night.get("witch_save")
-        poison = self.night.get("witch_poison")
-        dream_target = self.night.get("dream_target")
+        kill = self.map_night_target(self.night.get("wolf_kill"))
+        guard = self.map_night_target(self.night.get("guard_target"))
+        save = self.map_night_target(self.night.get("witch_save"))
+        poison = self.map_night_target(self.night.get("witch_poison"))
+        dream_target = self.map_night_target(self.night.get("dream_target"))
         seer_check = self.night.get("seer_check")
-
-        # —— 魔术师号码牌移位 ——
-        swap = self.night.get("magician_swap")
-        if swap:
-            def _map(t):
-                if t == swap[0]: return swap[1]
-                if t == swap[1]: return swap[0]
-                return t
-            kill = _map(kill) if kill else kill
-            guard = _map(guard) if guard else guard
-            save = _map(save) if save else save
-            poison = _map(poison) if poison else poison
-            dream_target = _map(dream_target) if dream_target else dream_target
+        if seer_check:
+            seer_check = (self.map_night_target(seer_check[0]), seer_check[1])
 
         # —— 恶灵骑士反伤与免疫夜死 ——
         gr_seat = self._seat_with_role("恶灵骑士")
@@ -1296,24 +1308,25 @@ class GameEngine:
             if seat == self.human_seat:
                 if kind == "check" and self.night.get("seer_check"):
                     target, result = self.night["seer_check"]
+                    target = self.map_night_target(target)
                     self.human_private_messages.append(f"预言家查验结果：{target}号是【{result}】。")
                 elif kind == "guard":
-                    target = self.night.get("guard_target")
+                    target = self.map_night_target(self.night.get("guard_target"))
                     self.human_private_messages.append(f"守卫行动已记录：{'守护' + str(target) + '号' if target else '本夜空守'}。")
                 elif kind == "antidote":
-                    target = self.night.get("witch_save")
+                    target = self.map_night_target(self.night.get("witch_save"))
                     self.human_private_messages.append(
                         f"女巫解药结果：已救回{target}号。" if target
                         else "女巫解药结果：本夜未使用解药。"
                     )
                 elif kind == "poison":
-                    target = self.night.get("witch_poison")
+                    target = self.map_night_target(self.night.get("witch_poison"))
                     self.human_private_messages.append(f"女巫毒药结果：{'毒杀' + str(target) + '号' if target else '本夜未使用毒药'}。")
                 elif kind == "charm":
                     target = getattr(role, "charm_target", None)
                     self.human_private_messages.append(f"狼美人魅惑结果：{'魅惑' + str(target) + '号' if target else '本夜未选定目标'}。")
                 elif kind == "dream":
-                    target = self.night.get("dream_target")
+                    target = self.map_night_target(self.night.get("dream_target"))
                     self.human_private_messages.append(f"摄梦结果：{'梦游者为' + str(target) + '号' if target else '本夜未选定目标'}。")
                 elif kind == "ack":
                     seat = self.last_exiled_seat
@@ -1501,22 +1514,31 @@ class GameEngine:
             self._log_god(f"🐺 狼人（{w}号）落刀 → {'空刀' if not kill_votes[w] else str(kill_votes[w]) + '号'}")
         wolf_kill = self._decide_kill_votes(kill_votes)
         self.night["wolf_kill"] = wolf_kill
+        effective_kill = self.map_night_target(wolf_kill)
+        kill_label = (
+            f"号码牌{wolf_kill}号 → 实际玩家{effective_kill}号"
+            if wolf_kill is not None and effective_kill != wolf_kill
+            else (f"{effective_kill}号" if effective_kill is not None else "空刀")
+        )
         if wolf_kill is None:
             note = "空刀（今夜无人被刀）"
             self._log_god("🐺 狼队本晚【空刀】，无人被刀。")
-        elif wolf_kill in self.wolves:
-            note = f"自刀 {wolf_kill}号（骗取好人信任）"
+        elif effective_kill in self.wolves:
+            note = f"自刀 {kill_label}（骗取好人信任）"
             for w in wolf_participants:
-                self.manager.inject(w, f"【狼队决议】今晚狼队执行【自刀】，刀了狼队友 {wolf_kill}号。")
-            self._log_god(f"🐺 狼队最终目标：【自刀】{wolf_kill}号！")
+                self.manager.inject(w, f"【狼队决议】今晚狼队执行【自刀】，目标为{kill_label}。")
+            self._log_god(f"🐺 狼队最终目标：【自刀】{kill_label}！")
         else:
-            note = f"刀 {wolf_kill}号"
+            note = f"刀 {kill_label}"
             for w in wolf_participants:
-                self.manager.inject(w, f"【狼队决议】今晚狼队最终对 {wolf_kill}号 出刀。")
-            self._log_god(f"🐺 狼队最终目标：{wolf_kill}号")
-        # 写入“夜间作战板”，供上帝视角展示狼队分工与决定
+                self.manager.inject(w, f"【狼队决议】今晚狼队最终出刀目标为{kill_label}。")
+            self._log_god(f"🐺 狼队最终目标：{kill_label}")
+        # 写入“夜间作战板”：kill 保存实际玩家，declared_kill 保留狼队选择的号码牌。
         self.war_board_recipients = list(wolf_participants)
-        self.war_board = {"day": self.day, "discussion": list(wolf_talk), "kill": wolf_kill, "note": note}
+        self.war_board = {
+            "day": self.day, "discussion": list(wolf_talk),
+            "kill": effective_kill, "declared_kill": wolf_kill, "note": note,
+        }
         # 最后行动已完成：自爆者不再拥有狼人私密视角，死后身份可正常开放。
         self.active_last_stand_wolves = []
 
@@ -2308,6 +2330,13 @@ class GameEngine:
                 return
             yield from self._resolve_sheriff_death()   # 警长被放逐/被枪 → 警徽移交
 
+    def _night_target_replay(self, declared_target) -> str:
+        """Render a selected number plate together with the actual player after a Magician swap."""
+        effective_target = self.map_night_target(declared_target)
+        if effective_target == declared_target:
+            return f"{effective_target}号"
+        return f"号码牌{declared_target}号 → 实际玩家{effective_target}号"
+
     def _guard_replay_line(self) -> str:
         """用互斥措辞记录守卫状态，避免把“空守”和“本局无守卫”混为一谈。"""
         guard_seat = self._seat_with_role("守卫")
@@ -2318,7 +2347,7 @@ class GameEngine:
         target = self.night.get("guard_target")
         if target is None:
             return f"- 🛡️ 守卫：{guard_seat}号本夜空守"
-        return f"- 🛡️ 守卫守护：{target}号"
+        return f"- 🛡️ 守卫守护：{self._night_target_replay(target)}"
 
     # ========================================================
     # ★★★ 主生成器 ★★★
@@ -2398,18 +2427,33 @@ class GameEngine:
 
             # —— 复盘：本夜行动（结算前记录真实动作）——
             self._add_replay(f"\n## 🌙 第{self.day}夜")
+            _swap = self.night.get("magician_swap")
+            if _swap:
+                self._add_replay(
+                    f"- 🎩 魔术师交换号码牌：{_swap[0]}号 ↔ {_swap[1]}号；当夜行动按实际玩家结算"
+                )
             self._add_replay(self._guard_replay_line())
             _wk = self.night.get("wolf_kill")
-            self._add_replay("- 🐺 狼队刀：" + ("空刀" if _wk is None else f"{_wk}号" + ("(自刀)" if _wk in self.wolves else "")))
+            if _wk is None:
+                _wk_line = "空刀"
+            else:
+                _wk_target = self.map_night_target(_wk)
+                _wk_line = self._night_target_replay(_wk)
+                if _wk_target in self.wolves:
+                    _wk_line += "（自刀）"
+            self._add_replay(f"- 🐺 狼队刀：{_wk_line}")
             _sv, _po = self.night.get("witch_save"), self.night.get("witch_poison")
             if _sv:
-                self._add_replay(f"- 🧪 女巫：用【解药】救了 {_sv}号（本晚未用毒药）")
+                self._add_replay(f"- 🧪 女巫：用【解药】救了 {self._night_target_replay(_sv)}（本晚未用毒药）")
             elif _po:
-                self._add_replay(f"- 🧪 女巫：未用解药；用【毒药】毒了 {_po}号")
+                self._add_replay(f"- 🧪 女巫：未用解药；用【毒药】毒了 {self._night_target_replay(_po)}")
             else:
                 self._add_replay("- 🧪 女巫：未用解药、未用毒药（空过/空毒）")
             _sc = self.night.get("seer_check")
-            self._add_replay(f"- 🔮 预言家查验：{_sc[0]}号 → {_sc[1]}" if _sc else "- 🔮 预言家：未验/无预言家")
+            self._add_replay(
+                f"- 🔮 预言家查验：{self._night_target_replay(_sc[0])} → {_sc[1]}"
+                if _sc else "- 🔮 预言家：未验/无预言家"
+            )
 
             # ==================== 夜晚结算 ====================
             deaths = self.settle_night()
