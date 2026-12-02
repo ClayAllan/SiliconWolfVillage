@@ -372,5 +372,114 @@ class HumanGameRulesTests(unittest.TestCase):
         ))
 
 
+    def test_human_seer_and_guard_night_actions_resolve_from_real_input(self):
+        seer_seat = next(seat for seat, role in self.engine.roles.items()
+                         if role.role_name == "预言家")
+        seer = ROLE_CLASSES["预言家"](seer_seat)
+        self.engine.roles[seer_seat] = seer
+        self.engine.players[seer_seat]["role"] = "预言家"
+        self.engine.human_seat = seer_seat
+        self.engine.day = 2
+        self.engine.phase = "第2夜"
+        self.engine.night = {}
+        wolf_target = next(seat for seat in self.engine.wolves if seat != seer_seat)
+        action = self.engine._run_solo_night(seer)
+        self.assertEqual(next(action)["type"], "human_input_required")
+        pending = self.engine.pending_human_action
+        self.engine.submit_human_action(pending["action_id"], {"vote_target": wolf_target})
+        self.assertEqual(next(action)["type"], "done")
+        with self.assertRaises(StopIteration):
+            next(action)
+        self.assertEqual(seer.checks[-1], (wolf_target, "狼人"))
+        self.assertTrue(any("预言家查验结果" in message
+                            for message in self.engine.human_private_messages))
+
+        guard_seat = next(seat for seat, role in self.engine.roles.items()
+                          if role.role_name == "守卫")
+        guard = ROLE_CLASSES["守卫"](guard_seat)
+        self.engine.roles[guard_seat] = guard
+        self.engine.players[guard_seat]["role"] = "守卫"
+        self.engine.human_seat = guard_seat
+        self.engine.night = {}
+        guard_target = next(seat for seat in self.engine.alive_seats()
+                            if seat != guard_seat)
+        action = self.engine._run_solo_night(guard)
+        self.assertEqual(next(action)["type"], "human_input_required")
+        pending = self.engine.pending_human_action
+        self.engine.submit_human_action(pending["action_id"], {"vote_target": guard_target})
+        self.assertEqual(next(action)["type"], "done")
+        with self.assertRaises(StopIteration):
+            next(action)
+        self.assertEqual(self.engine.night["guard_target"], guard_target)
+        self.assertEqual(guard.last_guarded, guard_target)
+        self.assertTrue(any("守卫行动已记录" in message
+                            for message in self.engine.human_private_messages))
+
+    def test_human_witch_can_decline_antidote_then_submit_poison(self):
+        witch_seat = next(seat for seat, role in self.engine.roles.items()
+                          if role.role_name == "女巫")
+        witch = ROLE_CLASSES["女巫"](witch_seat)
+        self.engine.roles[witch_seat] = witch
+        self.engine.players[witch_seat]["role"] = "女巫"
+        self.engine.human_seat = witch_seat
+        self.engine.day = 2
+        self.engine.phase = "第2夜"
+        wolf_kill = next(seat for seat in self.engine.wolves if seat != witch_seat)
+        poison_target = next(seat for seat in self.engine.alive_seats()
+                             if seat != witch_seat and seat != wolf_kill)
+        self.engine.night = {"wolf_kill": wolf_kill}
+        self.engine.human_private_messages = []
+
+        action = self.engine._run_solo_night(witch)
+        self.assertEqual(next(action)["type"], "human_input_required")
+        antidote_pending = self.engine.pending_human_action
+        self.assertEqual(antidote_pending["kind"], "antidote")
+        self.engine.submit_human_action(
+            antidote_pending["action_id"], {"use_antidote": False}
+        )
+        self.assertEqual(next(action)["type"], "human_input_required")
+        poison_pending = self.engine.pending_human_action
+        self.assertEqual(poison_pending["kind"], "poison")
+        self.engine.submit_human_action(
+            poison_pending["action_id"], {"vote_target": poison_target}
+        )
+        self.assertEqual(next(action)["type"], "done")
+        with self.assertRaises(StopIteration):
+            next(action)
+
+        self.assertEqual(self.engine.night["witch_poison"], poison_target)
+        self.assertFalse(witch.poison_available)
+        self.assertTrue(any("女巫毒药结果" in message
+                            for message in self.engine.human_private_messages))
+
+    def test_human_hunter_death_action_resolves_without_revealing_target_role(self):
+        hunter_seat = next(seat for seat, role in self.engine.roles.items()
+                           if role.role_name == "猎人")
+        hunter = self.engine.roles[hunter_seat]
+        self.engine.human_seat = hunter_seat
+        self.engine.players[hunter_seat]["alive"] = False
+        self.engine.published_alive[hunter_seat] = False
+        target = next(seat for seat in self.engine.alive_seats()
+                      if self.engine.roles[seat].camp == "狼人")
+        target_role = self.engine.players[target]["role"]
+
+        action = self.engine._run_death_action(hunter)
+        self.assertEqual(next(action)["type"], "human_input_required")
+        pending = self.engine.pending_human_action
+        self.assertEqual(pending["kind"], "hunt")
+        self.engine.submit_human_action(
+            pending["action_id"], {"vote_target": target}
+        )
+        self.assertEqual(next(action)["type"], "done")
+        with self.assertRaises(StopIteration):
+            next(action)
+
+        self.assertFalse(self.engine.players[target]["alive"])
+        self.assertEqual(hunter.shot, target)
+        public_text = "\n".join(row.get("text", "") for row in self.engine.public_log)
+        self.assertIn(f"猎人开枪带走了 {target}号！", public_text)
+        self.assertNotIn(f"{target}号（{target_role}）", public_text)
+
+
 if __name__ == "__main__":
     unittest.main()
