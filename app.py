@@ -32,14 +32,16 @@ def _describe_save_package_error(error, module_path=None, spec=None):
     if isinstance(error, ModuleNotFoundError):
         detail = f"missing_module={error.name or 'unknown'}"
     elif isinstance(error, ImportError):
-        message = str(error).splitlines()[0]
+        message_lines = str(error).splitlines()
+        message = message_lines[0] if message_lines else "<empty message>"
         message = " ".join(
             "<path>" if "/" in part or "\\" in part else part
             for part in message.split()
         )
         detail = message[:180]
     elif isinstance(error, AttributeError):
-        detail = str(error).splitlines()[0][:180]
+        message_lines = str(error).splitlines()
+        detail = message_lines[0][:180] if message_lines else "<empty message>"
     elif isinstance(error, OSError):
         detail = f"errno={error.errno}"
     else:
