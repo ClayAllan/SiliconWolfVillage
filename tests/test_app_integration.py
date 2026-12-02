@@ -155,6 +155,11 @@ class AppIntegrationTests(unittest.TestCase):
         real_module_from_spec = importlib.util.module_from_spec
         for error_type in (ImportError, AttributeError):
             with self.subTest(error_type=error_type.__name__):
+                def raise_for_save_package(spec):
+                    if getattr(spec, "name", None) == "storage.save_package":
+                        raise error_type()
+                    return real_module_from_spec(spec)
+
                 with tempfile.TemporaryDirectory() as folder:
                     saves = Path(folder) / "saves"
                     replays = Path(folder) / "replays"
@@ -167,11 +172,7 @@ class AppIntegrationTests(unittest.TestCase):
                         ),
                         patch(
                             "importlib.util.module_from_spec",
-                            side_effect=lambda spec: (
-                                (_ for _ in ()).throw(error_type())
-                                if getattr(spec, "name", None) == "storage.save_package"
-                                else real_module_from_spec(spec)
-                            ),
+                            side_effect=raise_for_save_package,
                         ),
                     ):
                         degraded = AppTest.from_file(
