@@ -155,6 +155,30 @@ def _validate_record_list(value, path):
         _require_dict(row, f"{path}[{index}]")
 
 
+def _validate_history_rows(value, path, shape):
+    for index, row in enumerate(_require_list(value, path)):
+        row_path = f"{path}[{index}]"
+        row = _require_list(row, row_path)
+        if len(row) != len(shape):
+            _invalid(f"{row_path} 历史记录字段数量不正确")
+        for cell, kind in zip(row, shape):
+            if kind == "day":
+                _require_int(cell, row_path, maximum=100_000)
+            elif kind == "seat":
+                _require_seat(cell, row_path)
+            elif kind == "seat_optional":
+                _require_seat(cell, row_path, optional=True)
+            elif kind == "camp":
+                if cell not in ("好人", "狼人"):
+                    _invalid(f"{row_path} 阵营字段无效")
+            elif kind == "medicine":
+                if cell not in ("解药", "毒药"):
+                    _invalid(f"{row_path} 药剂类型无效")
+            elif kind == "result":
+                if cell not in ("好人", "狼人"):
+                    _invalid(f"{row_path} 查验结果无效")
+
+
 def _validate_skill_state(role, state, path):
     state = _require_dict(state, path)
     bool_fields = {
@@ -185,8 +209,25 @@ def _validate_skill_state(role, state, path):
         if field in state:
             _require_seat(state[field], f"{path}.{field}", optional=True)
     for field in list_fields.get(role, ()):
-        if field in state:
-            _require_list(state[field], f"{path}.{field}")
+        if field not in state:
+            continue
+        field_path = f"{path}.{field}"
+        if role == "预言家" and field == "checks":
+            _validate_history_rows(state[field], field_path, ("seat", "result"))
+        elif role == "女巫" and field == "history":
+            _validate_history_rows(state[field], field_path, ("day", "medicine", "seat"))
+        elif role == "守卫" and field == "history":
+            _validate_history_rows(state[field], field_path, ("day", "seat_optional"))
+        elif role == "守墓人" and field == "results":
+            _validate_history_rows(state[field], field_path, ("day", "seat", "camp"))
+        elif role == "摄梦人" and field == "history":
+            for index, target in enumerate(_require_list(state[field], field_path)):
+                _require_seat(target, f"{field_path}[{index}]", optional=True)
+        elif role == "魔术师" and field == "swapped_history":
+            _validate_history_rows(state[field], field_path, ("day", "seat", "seat"))
+            for index, row in enumerate(state[field]):
+                if row[1] == row[2]:
+                    _invalid(f"{field_path}[{index}] 不能交换同一座位")
     if role == "魔术师" and state.get("current_swap") is not None:
         swap = _require_list(state["current_swap"], f"{path}.current_swap")
         if len(swap) != 2:
@@ -237,7 +278,21 @@ def _validate_memory(manager, players):
         if row.get("public_evidence") is None:
             row["public_evidence"] = []
         if "public_evidence" in row:
-            _validate_record_list(row["public_evidence"], f"{path}.public_evidence")
+            entries = _require_list(row["public_evidence"], f"{path}.public_evidence")
+            for index, entry in enumerate(entries):
+                entry_path = f"{path}.public_evidence[{index}]"
+                entry = _require_dict(entry, entry_path)
+                for field in ("id",):
+                    if field not in entry:
+                        _invalid(f"{entry_path}.{field} 缺失")
+                    _require_int(entry[field], f"{entry_path}.{field}")
+                if "seat" not in entry:
+                    _invalid(f"{entry_path}.seat 缺失")
+                _require_seat(entry["seat"], f"{entry_path}.seat")
+                for field in ("phase", "text"):
+                    if field not in entry:
+                        _invalid(f"{entry_path}.{field} 缺失")
+                    _require_string(entry[field], f"{entry_path}.{field}")
         if row.get("public_cursor") is None:
             row["public_cursor"] = 0
         if "public_cursor" in row:
@@ -249,7 +304,16 @@ def _validate_memory(manager, players):
         if row.get("decisions") is None:
             row["decisions"] = []
         if "decisions" in row:
-            _validate_record_list(row["decisions"], f"{path}.decisions")
+            decisions = _require_list(row["decisions"], f"{path}.decisions")
+            for index, decision in enumerate(decisions):
+                decision_path = f"{path}.decisions[{index}]"
+                decision = _require_dict(decision, decision_path)
+                if "kind" in decision:
+                    _require_string(decision["kind"], f"{decision_path}.kind")
+                if "action" in decision:
+                    _require_dict(decision["action"], f"{decision_path}.action")
+                if "basis" in decision:
+                    _require_string(decision["basis"], f"{decision_path}.basis")
         if "_action_context" in row:
             _require_dict(row["_action_context"], f"{path}._action_context")
 
@@ -362,6 +426,12 @@ def _validate_engine(engine):
             validate_game_id(engine[field])
     if engine.get("archive_basename") not in (None, ""):
         validate_archive_basename(engine["archive_basename"])
+    board_name = engine.get("board_name")
+    if board_name:
+        from collections import Counter
+        from engine import config
+        if board_name in config.GAME_BOARDS and Counter(role_by_seat.values()) != Counter(config.GAME_BOARDS[board_name]):
+            _invalid("engine.players 与 board_name 对应的板子角色分布不一致")
     for field in ("started_at", "board_name", "phase"):
         if field in engine:
             _require_string(engine[field], f"engine.{field}")
@@ -372,6 +442,8 @@ def _validate_engine(engine):
         _require_int(engine["random_seed"], "engine.random_seed")
     if "winner" in engine:
         _require_string(engine["winner"], "engine.winner", optional=True)
+        if engine["winner"] not in (None, "好人", "狼人", "情侣"):
+            _invalid("engine.winner 不是已定义的胜利阵营")
     for field in ("sheriff", "human_seat", "last_exiled_seat", "charm_target"):
         if field in engine:
             _require_seat(engine[field], f"engine.{field}", optional=True)
@@ -473,6 +545,12 @@ def _validate_engine(engine):
         if len(lovers) != 2:
             _invalid("engine.lovers 必须包含两名情侣")
         _validate_seat_list(lovers, "engine.lovers")
+        if "丘比特" not in role_by_seat.values():
+            _invalid("非丘比特板子不能携带情侣状态")
+    if engine.get("charm_target") is not None and "狼美人" not in role_by_seat.values():
+        _invalid("非狼美人板子不能携带魅惑目标")
+    if engine.get("last_exiled_seat") is not None and "守墓人" not in role_by_seat.values():
+        _invalid("非守墓人板子不能携带墓地信息")
 
 
 def validate_save_payload(raw: bytes) -> dict:
