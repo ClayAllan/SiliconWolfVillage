@@ -437,6 +437,7 @@ class HumanGameRulesTests(unittest.TestCase):
         self.engine.submit_human_action(
             antidote_pending["action_id"], {"use_antidote": False}
         )
+        self.assertEqual(next(action)["type"], "done")
         self.assertEqual(next(action)["type"], "human_input_required")
         poison_pending = self.engine.pending_human_action
         self.assertEqual(poison_pending["kind"], "poison")
