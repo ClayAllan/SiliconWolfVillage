@@ -2,7 +2,7 @@
 
 > Snapshot date: 2026-12-02 (UTC)  
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `2a5109c6f393689646ea24ffd15fc9ec16a8e9a0`
+> Main SHA at snapshot: `439e644ba3eeae8dc72cd31b9260046a5d277bf6`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting.
 
@@ -15,13 +15,14 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
   - Smoke run [46813564399](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46813564399): `SWV-20261202-PR46-SAVE-READY-V1`, HTTP 200, exact build confirmed.
   - Smoke run [46813872605](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46813872605): same exact READY marker, HTTP 200, exact build confirmed.
 - PR #48 removed temporary public diagnostics and changed the marker to `SWV-20261202-PR48-SAVE-READY-V1`.
-- PR #48 production verification is complete: smoke run [46814697467](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46814697467) confirmed `SWV-20261202-PR48-SAVE-READY-V1`, HTTP 200, and `Deployed Streamlit build confirmed`. The failure-screenshot step was skipped, as expected for READY. Current deployed build: READY.
+- PR #48 production verification is complete: smoke run [46814697467](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46814697467) confirmed `SWV-20261202-PR48-SAVE-READY-V1`, HTTP 200, and `Deployed Streamlit build confirmed`. A later main-branch smoke run [46815553974](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46815553974), after PR #49 merged, reconfirmed the same exact READY marker. The documentation-only PR #50 does not change runtime code. Current deployed application build: READY.
 - The app fails closed: if the complete v6 validation API cannot load, save import/restore/export remain disabled. Never bypass schema validation.
 
 ## 2. CI and release gates
 
 - Regression matrix: Python 3.11, 3.12, and 3.14.
-- Latest merged application cleanup PR #48: 303 tests passed on each Python version; wheel builds passed.
+- PR #48 application cleanup: 303 tests passed on each Python version; wheel builds passed.
+- PR #50 documentation-only audit update: Python 3.11/3.12/3.14 each passed 303 tests, wheel build passed, and Browser ZIP download passed.
 - Browser ZIP download is required on pull requests and skipped on push-to-main (PR #47). This avoids duplicate Chromium installation after the exact source revision has already passed pre-merge.
 - Full-app Chromium zero-API preview is a separate PR check.
 - Deployment smoke must confirm the exact expected READY marker. HTTP 200 alone is insufficient.
@@ -38,6 +39,8 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 | #46 | Stale recorder-cache root-cause fix | Merged |
 | #47 | Run Browser ZIP only on PRs | Merged |
 | #48 | Remove temporary public diagnostics; PR48 marker | Merged |
+| #49 | Add compact project status handoff | Merged |
+| #50 | Record confirmed Streamlit save recovery | Merged |
 
 SWV-AUD-010 is complete and is not pending work.
 
@@ -53,9 +56,9 @@ SWV-AUD-010 is complete and is not pending work.
 
 ## 5. Next actions
 
-1. Check the latest main-branch Streamlit deployment smoke and confirm `SWV-20261202-PR48-SAVE-READY-V1`.
-2. If READY, close the deployment incident and proceed to SWV-AUD-013.
-3. If DEGRADED, inspect Streamlit Cloud server logs and the failing module import; do not weaken validation.
+1. Review and merge the SWV-AUD-013 contribution/security documentation after CI and exact-HEAD review; the license remains pending explicit Owner selection.
+2. Run human gameplay acceptance for wolf self-destruct and role-specific skills, including UI availability, authoritative state transition, replay/event evidence, and win-condition behavior.
+3. Complete manual save export/import/restore end-to-end acceptance; READY proves API load, not full workflow correctness.
 4. Keep this file updated when the deployment state or next actions materially change.
 
 ## 6. Handoff instructions
