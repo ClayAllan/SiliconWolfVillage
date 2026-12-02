@@ -206,7 +206,7 @@ def _validate_memory(manager, players):
         path = f"manager.agent_memory.{key}"
         row = _require_dict(value, path)
         seat = int(key)
-        if row.get("role") != players[seat]["role"]:
+        if row.get("role") != players[str(seat)]["role"]:
             _invalid(f"{path}.role 与引擎中的真实身份不一致")
         if row.get("system") is None:
             _invalid(f"{path}.system 缺失，无法安全恢复该玩家的身份提示")
