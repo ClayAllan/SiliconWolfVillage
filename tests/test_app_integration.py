@@ -338,7 +338,11 @@ class AppIntegrationTests(unittest.TestCase):
         self.app.run()
         self.assert_clean()
         target_box = next(item for item in self.app.selectbox if item.label == label)
-        target = int(str(target_box.options[0]).split()[0])
+        target = next(
+            int(str(option).split()[0])
+            for option in target_box.options
+            if str(option).split()[0].isdigit() and int(str(option).split()[0]) > 0
+        )
         target_box.set_value(target).run()
         self.click("提交行动")
         self.assertEqual(engine._last_resp["vote_target"], target)
