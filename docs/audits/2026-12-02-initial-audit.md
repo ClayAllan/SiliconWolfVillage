@@ -58,3 +58,8 @@ The contribution and security-governance drafts have now been prepared in the re
 - `README.md`: links to both policies and an explicit notice that no license has been selected.
 
 **License remains unresolved and is intentionally not included.** The repository Owner must select and authorize a license before a LICENSE file is added. This PR does not grant or imply an open-source license.
+
+
+## 真人入座验收覆盖补充 — 2026-12-02
+
+真人行动已具备引擎与 Streamlit 控件层的自动化覆盖。新增的专项覆盖补足标准板子上的预言家查验、守卫守护、女巫毒药/解药、猎人开枪表单与引擎结算。线上实战仍需真人在 Streamlit Cloud 中使用自己的 API Key 完成；离线测试不等同于真实模型长局验收。
