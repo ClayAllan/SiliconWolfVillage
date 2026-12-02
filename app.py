@@ -17,7 +17,7 @@ from ui.ui_preview import preview_engine
 from service.view_projection import project_view, faction_counts, project_api_health
 from agent.model_protocol import ERROR_LABELS
 from storage.session_storage import storage_paths
-from storage.save_package import store_uploaded_save, MAX_SAVE_PACKAGE_BYTES
+from storage.save_package import store_uploaded_save, load_save_file, MAX_SAVE_PACKAGE_BYTES
 # Import only the long-standing archive API. Keep session-cache helpers local so
 # a staggered Streamlit Cloud rollout cannot fail at startup when app.py is newer
 # than storage/archive_zip.py.
@@ -360,15 +360,19 @@ def start_game(api_key, base_url, good_model, wolf_model, temperature, agent_tim
 def list_saves() -> list:
     try:
         os.makedirs(SAVE_DIR, exist_ok=True)
-        return sorted((f for f in os.listdir(SAVE_DIR) if f.endswith(".json")), reverse=True)
+        return sorted((
+            f for f in os.listdir(SAVE_DIR)
+            if f.endswith(".json")
+            and not (Path(SAVE_DIR) / f).is_symlink()
+            and (Path(SAVE_DIR) / f).is_file()
+        ), reverse=True)
     except Exception:
         return []
 
 
 def load_game(filename, api_key, base_url, good_model, wolf_model, temperature, agent_timeout,
               *, provider_mode="auto", thinking=True, reasoning_effort="low"):
-    with open(os.path.join(SAVE_DIR, filename), "r", encoding="utf-8") as f:
-        payload = json.load(f)
+    payload = load_save_file(filename, SAVE_DIR)
     manager = AgentManager(api_key=api_key, base_url=base_url,
                            good_model=good_model, wolf_model=wolf_model,
                            temperature=temperature, agent_timeout=int(agent_timeout),
@@ -754,8 +758,10 @@ with st.sidebar:
         if _saves:
             pick = st.selectbox("选择存档读取", _saves, key="load_pick")
             try:
-                with open(os.path.join(SAVE_DIR, pick), "rb") as _save_file:
-                    _save_bytes = _save_file.read(MAX_SAVE_PACKAGE_BYTES + 1)
+                _save_payload = load_save_file(pick, SAVE_DIR)
+                _save_bytes = json.dumps(
+                    _save_payload, ensure_ascii=False, indent=2
+                ).encode("utf-8")
                 if len(_save_bytes) <= MAX_SAVE_PACKAGE_BYTES:
                     st.download_button(
                         "📤 下载所选私密进度存档", data=_save_bytes, file_name=pick,
@@ -764,8 +770,8 @@ with st.sidebar:
                     )
                 else:
                     st.error("该存档超过可导出大小上限，未提供下载。")
-            except OSError as _save_error:
-                st.error(f"读取存档失败：{type(_save_error).__name__}")
+            except (OSError, ValueError) as _save_error:
+                st.error(f"读取存档失败：{type(_save_error).__name__}: {_save_error}")
             st.caption("⚠️ 读档会销毁当前对局，并从存档当天的【下一夜】继续推演"
                        "（生成器无法原位恢复）；建议在白天阶段存档以减少跳过。")
             if st.button("📂 读取存档", use_container_width=True, disabled=auto_running):
