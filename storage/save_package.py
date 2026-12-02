@@ -549,8 +549,6 @@ def _validate_engine(engine):
             _invalid("非丘比特板子不能携带情侣状态")
     if engine.get("charm_target") is not None and "狼美人" not in role_by_seat.values():
         _invalid("非狼美人板子不能携带魅惑目标")
-    if engine.get("last_exiled_seat") is not None and "守墓人" not in role_by_seat.values():
-        _invalid("非守墓人板子不能携带墓地信息")
 
 
 def validate_save_payload(raw: bytes) -> dict:
