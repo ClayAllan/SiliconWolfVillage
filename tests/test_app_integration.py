@@ -331,6 +331,43 @@ class AppIntegrationTests(unittest.TestCase):
     def test_human_gravekeeper_ack_form(self):
         self._assert_human_private_skill_form("ack")
 
+    def _assert_human_target_skill_form(self, kind, label):
+        engine, service, human_seat = self.install_pending_human_action(
+            "good", response_kind=kind
+        )
+        self.app.run()
+        self.assert_clean()
+        target_box = next(item for item in self.app.selectbox if item.label == label)
+        target = int(str(target_box.options[0]).split()[0])
+        target_box.set_value(target).run()
+        self.click("提交行动")
+        self.assertEqual(engine._last_resp["vote_target"], target)
+        self.assertEqual(engine.reasoning_log[human_seat][-1]["actor_source"], "human")
+
+    def test_human_seer_check_form(self):
+        self._assert_human_target_skill_form("check", "查验目标")
+
+    def test_human_guard_form(self):
+        self._assert_human_target_skill_form("guard", "守护目标")
+
+    def test_human_witch_poison_form(self):
+        self._assert_human_target_skill_form("poison", "毒药目标")
+
+    def test_human_hunter_shot_form(self):
+        self._assert_human_target_skill_form("hunt", "开枪目标")
+
+    def test_human_witch_antidote_form(self):
+        engine, service, human_seat = self.install_pending_human_action(
+            "good", response_kind="antidote"
+        )
+        self.app.run()
+        self.assert_clean()
+        antidote = next(item for item in self.app.checkbox if item.label == "使用解药")
+        antidote.check().run()
+        self.click("提交行动")
+        self.assertTrue(engine._last_resp["use_antidote"])
+        self.assertEqual(engine.reasoning_log[human_seat][-1]["actor_source"], "human")
+
     def test_pending_human_form_blocks_resume_step_and_save_in_ui(self):
         engine, service, human_seat = self.install_pending_human_action("good")
         self.app.run()
