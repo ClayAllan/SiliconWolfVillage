@@ -63,3 +63,17 @@ The contribution and security-governance drafts have now been prepared in the re
 ## 真人入座验收覆盖补充 — 2026-12-02
 
 真人行动已具备引擎与 Streamlit 控件层的自动化覆盖。新增的专项覆盖补足标准板子上的预言家查验、守卫守护、女巫毒药/解药、猎人开枪表单与引擎结算。线上实战仍需真人在 Streamlit Cloud 中使用自己的 API Key 完成；离线测试不等同于真实模型长局验收。
+
+
+## SWV-AUD-013 governance status — 2026-12-02
+
+**Partial closure; the original finding is not fully closed.**
+
+- `CONTRIBUTING.md` and `SECURITY.md` were added and merged in PR #51.
+- The README links both policies and explicitly states that no repository license has been selected.
+- The LICENSE decision remains deferred to the repository Owner. No license file is added and no reuse permission is implied.
+- The remaining action is only the explicit Owner license selection; do not keep describing CONTRIBUTING/SECURITY as missing.
+
+## Current live acceptance status — 2026-12-02
+
+PR #52 added offline human-skill engine/UI coverage and a manual online acceptance checklist. The latest main snapshot is `e360815155a3f2c14a3a076613a680708bda86ab`; run #46820351608 passed 311 tests and wheel build on Python 3.11, 3.12, and 3.14. Deployment smoke #46820492246 confirmed the exact READY marker and HTTP 200. These results do **not** establish live human-gameplay or browser save import/export/restore acceptance; that work remains tracked by Issue #53.
