@@ -88,3 +88,8 @@ This follow-up adds a temporary, path-redacted diagnostic caption when the save 
 - a sanitized exception category/message (module names and import errors only; no absolute paths or traceback).
 
 The deployment smoke captures a screenshot and prints that diagnostic when it observes the exact PR #44 DEGRADED marker. This is diagnostic instrumentation only: it does not enable save operations, weaken schema validation, or claim to fix the underlying import failure. Remove the temporary UI diagnostic after the production failure is resolved.
+
+
+## 8. Exact diagnostic-build identity
+
+The diagnostic instrumentation is itself versioned as `SWV-20261202-PR45-SAVE-READY-V1` / `SWV-20261202-PR45-SAVE-DEGRADED-V1`. The deployment smoke requires these PR #45 markers so it cannot mistake the previously deployed PR #44 app for the diagnostic build. The PR #44 markers remain historical evidence only.
