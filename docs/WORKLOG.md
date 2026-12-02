@@ -1,0 +1,26 @@
+# Engineering Work Log
+
+> Append-only milestone record for durable engineering continuity. Keep entries concise and evidence-backed; this is not a transcript of every tool call or chat message.
+
+## 2026-12-02 — Baseline established for durable project memory
+
+- **Verified main:** `e360815155a3f2c14a3a076613a680708bda86ab`.
+- **Current open task:** [Issue #53 — Live acceptance: human gameplay and v6 save recovery](https://github.com/ClayAllan/SiliconWolfVillage/issues/53).
+- **Open PRs at verification:** 0.
+- **Recent merged work:** PR #50 (save recovery audit evidence), PR #51 (CONTRIBUTING/SECURITY; license deferred), PR #52 (human-skill UI/engine tests and manual acceptance checklist), PR #54 and #55 (handoff/status refresh).
+- **Main CI:** [Run #46820351608](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46820351608) — 311 tests and wheel build passed on Python 3.11, 3.12, and 3.14. Browser ZIP is skipped on push-to-main by workflow design.
+- **Production smoke:** [Run #46820492246](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46820492246) — exact marker `SWV-20261202-PR48-SAVE-READY-V1`, HTTP 200.
+- **Not established:** real human gameplay acceptance and end-to-end v6 browser save export/import/restore. These remain open in Issue #53.
+- **Owner decision still deferred:** repository license selection; see [DEC-001](decisions/OWNER_DECISIONS.md).
+
+## Append new entries
+
+For each meaningful milestone, record:
+
+- Date and exact main SHA (or PR head SHA if not merged).
+- What changed and why.
+- Issue and PR links.
+- Exact CI run(s), test counts/versions, review status and deployment evidence where relevant.
+- What is still unverified and who/what must provide the next evidence.
+
+Never claim a manual acceptance, review, test, or deployment succeeded without a corresponding result. Do not store secrets or private game data.
