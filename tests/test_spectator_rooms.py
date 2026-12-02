@@ -102,6 +102,37 @@ class SpectatorTests(unittest.TestCase):
         self.assertFalse(any(row["kind"] == "god" for row in public_view["public_log"]))
         self.assertTrue(any(row["kind"] == "god" for row in omniscient_view["public_log"]))
 
+    def test_replay_pack_does_not_deepcopy_discarded_reasoning_rows(self):
+        class NoDeepcopyList(list):
+            def __deepcopy__(self, memo):
+                raise AssertionError("reasoning rows must be packed, not copied")
+
+        replay = DisplayReplay(self.engine.game_id)
+        view = {
+            "game_id": self.engine.game_id,
+            "board_name": self.engine.board_name,
+            "day": self.engine.day,
+            "phase": self.engine.phase,
+            "winner": None,
+            "sheriff": None,
+            "players": {},
+            "current_speaker": None,
+            "public_log": [],
+            "reasoning_log": {
+                "1": NoDeepcopyList([{
+                    "label": "D1 发言", "reasoning": "思考", "speech": "发言",
+                }])
+            },
+            "skill_states": {},
+            "war_board": None,
+            "lovers": None,
+            "view": "seat",
+            "viewer_seat": 1,
+        }
+        ref = replay._pack(view, "seat:1", self.engine, object())
+        self.assertIn(ref, replay.items)
+        self.assertIsNotNone(replay.items[ref]["reasoning_log"]["1"])
+
     def test_projection_rebuilds_when_winner_state_changes(self):
         replay = DisplayReplay(self.engine.game_id)
         self.engine._log_win("好人获胜")
