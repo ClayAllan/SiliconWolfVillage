@@ -139,6 +139,16 @@ def _validate_seat_list(value, path, *, allowed=None):
         seen.add(seat)
 
 
+def _validate_event_id_list(value, path):
+    rows = _require_list(value, path)
+    seen = set()
+    for index, event_id in enumerate(rows):
+        _require_int(event_id, f"{path}[{index}]")
+        if event_id in seen:
+            _invalid(f"{path} 不允许重复事件编号")
+        seen.add(event_id)
+
+
 def _validate_record_list(value, path):
     for index, row in enumerate(_require_list(value, path)):
         _require_dict(row, f"{path}[{index}]")
@@ -220,7 +230,7 @@ def _validate_memory(manager, players):
         if "public_cursor" in row:
             _require_int(row["public_cursor"], f"{path}.public_cursor")
         if "public_seen" in row:
-            _validate_seat_list(row["public_seen"], f"{path}.public_seen")
+            _validate_event_id_list(row["public_seen"], f"{path}.public_seen")
         if "decisions" in row:
             _require_list(row["decisions"], f"{path}.decisions")
         if "_action_context" in row:
@@ -294,7 +304,7 @@ def _validate_engine(engine):
         if ROLE_CLASSES[role].camp != "狼人":
             expected_role_seats[role] = seat
 
-    if "wolves" in engine:
+    if engine.get("wolves") is not None:
         _validate_seat_list(engine["wolves"], "engine.wolves")
         if set(engine["wolves"]) != set(expected_wolves):
             _invalid("engine.wolves 与 12 名玩家的真实角色不一致")
@@ -339,30 +349,40 @@ def _validate_engine(engine):
     if "human_private_messages" in engine:
         if not all(isinstance(item, str) for item in _require_list(engine["human_private_messages"], "engine.human_private_messages")):
             _invalid("engine.human_private_messages 必须全部为文本")
-    if "public_log" in engine:
+    if engine.get("public_log") is not None:
         _validate_record_list(engine["public_log"], "engine.public_log")
-    if "reasoning_log" in engine:
+    else:
+        engine["public_log"] = []
+    if engine.get("reasoning_log") is not None:
         logs = _require_dict(engine["reasoning_log"], "engine.reasoning_log")
         _validate_seat_keys(logs, "engine.reasoning_log")
         for key, rows in logs.items():
             _validate_record_list(rows, f"engine.reasoning_log.{key}")
-    if "published_alive" in engine:
+    else:
+        engine["reasoning_log"] = {}
+    if engine.get("published_alive") is not None:
         published = _require_dict(engine["published_alive"], "engine.published_alive")
         _validate_seat_keys(published, "engine.published_alive")
         for key, alive in published.items():
             _require_bool(alive, f"engine.published_alive.{key}")
+        for seat in range(1, 13):
+            published.setdefault(str(seat), players[str(seat)]["alive"])
     else:
         engine["published_alive"] = {
             str(seat): players[str(seat)]["alive"] for seat in range(1, 13)
         }
-    if "war_board_recipients" in engine:
+    if engine.get("war_board_recipients") is not None:
         _validate_seat_list(engine["war_board_recipients"], "engine.war_board_recipients",
                             allowed=set(expected_wolves))
-    if "role_skills" in engine:
+    else:
+        engine["war_board_recipients"] = []
+    if engine.get("role_skills") is not None:
         skill_map = _require_dict(engine["role_skills"], "engine.role_skills")
         _validate_seat_keys(skill_map, "engine.role_skills")
         for key, state in skill_map.items():
-            _validate_skill_state(role_by_seat[int(key)], state, f"engine.role_skills.{key}")
+            if state is None:
+                skill_map[key] = {}
+            _validate_skill_state(role_by_seat[int(key)], skill_map[key], f"engine.role_skills.{key}")
     if "skills" in engine:
         skills = _require_dict(engine["skills"], "engine.skills")
         for role_key in ("witch", "guard", "seer", "hunter"):
@@ -383,26 +403,31 @@ def _validate_engine(engine):
         _require_dict(engine["war_board"], "engine.war_board")
     for field in ("election_speeches", "replay_logs", "objective_events", "public_claims",
                   "confirmed_roles", "badge_history", "explosion_events"):
-        if field in engine:
-            if field in {"objective_events", "public_claims", "badge_history", "explosion_events"}:
-                _validate_record_list(engine[field], f"engine.{field}")
-            elif field == "confirmed_roles":
-                mapping = _require_dict(engine[field], "engine.confirmed_roles")
-                _validate_seat_keys(mapping, "engine.confirmed_roles")
-                for key, value in mapping.items():
-                    _require_dict(value, f"engine.confirmed_roles.{key}")
-            else:
-                _require_list(engine[field], f"engine.{field}")
-                if field == "replay_logs" and not all(isinstance(item, str) for item in engine[field]):
-                    _invalid("engine.replay_logs 必须全部为文本")
-    if "pending_night_deaths" in engine:
+        if engine.get(field) is None:
+            engine[field] = {} if field == "confirmed_roles" else []
+        if field in {"objective_events", "public_claims", "badge_history", "explosion_events"}:
+            _validate_record_list(engine[field], f"engine.{field}")
+        elif field == "confirmed_roles":
+            mapping = _require_dict(engine[field], "engine.confirmed_roles")
+            _validate_seat_keys(mapping, "engine.confirmed_roles")
+            for key, value in mapping.items():
+                _require_dict(value, f"engine.confirmed_roles.{key}")
+        else:
+            _require_list(engine[field], f"engine.{field}")
+            if field == "replay_logs" and not all(isinstance(item, str) for item in engine[field]):
+                _invalid("engine.replay_logs 必须全部为文本")
+    if engine.get("pending_night_deaths") is not None:
         pending = _require_dict(engine["pending_night_deaths"], "engine.pending_night_deaths")
         _validate_seat_keys(pending, "engine.pending_night_deaths")
         for key, cause in pending.items():
             _require_string(cause, f"engine.pending_night_deaths.{key}")
-    if "pending_wolf_night_seats" in engine:
+    else:
+        engine["pending_night_deaths"] = {}
+    if engine.get("pending_wolf_night_seats") is not None:
         _validate_seat_list(engine["pending_wolf_night_seats"], "engine.pending_wolf_night_seats",
                             allowed=set(expected_wolves))
+    else:
+        engine["pending_wolf_night_seats"] = []
     if engine.get("pending_wolf_night_day") is not None:
         _require_int(engine["pending_wolf_night_day"], "engine.pending_wolf_night_day", maximum=100_000)
     if engine.get("lovers") is not None:
