@@ -134,3 +134,19 @@ Two post-merge deployment smoke runs confirmed the exact PR #46 READY marker:
 Both reported `SWV-20261202-PR46-SAVE-READY-V1`, HTTP 200, and `Deployed Streamlit build confirmed`. The degraded-mode screenshot step was skipped, as expected for READY. This is the first confirmed production recovery after the stale recorder-cache failure.
 
 PR #48 removes the temporary public diagnostic caption and diagnostic helper. The loader continues to log the full exception server-side and continues to fail closed. The next exact-build smoke will require `SWV-20261202-PR48-SAVE-READY-V1`.
+
+
+## 13. Final production recovery — PR #48 — 2026-12-02
+
+The production root cause was confirmed by the exact PR #45 diagnostic deployment (run `46811844862`): Streamlit Cloud was running Python 3.14 and the cached `storage.replay_recorder` module did not expose `validate_archive_basename`, although the tracked source defined the validator. The save package therefore failed while importing a shared path validator from a stale long-running module object.
+
+PR #46 moved the shared path validators into the leaf module `storage/path_validation.py`. Both `storage/save_package.py` and the game engine now import from that leaf module; `storage.replay_recorder` retains compatibility re-exports. A regression test deliberately seeds an incomplete stale `storage.replay_recorder` object in `sys.modules` and confirms that the save API still loads.
+
+Production recovery was confirmed by exact READY markers:
+- PR #46 main run `46813564399`, marker `SWV-20261202-PR46-SAVE-READY-V1`.
+- PR #46 follow-up main run `46813872605`, same READY marker.
+- PR #48 main run `46814697467`, marker `SWV-20261202-PR48-SAVE-READY-V1`, HTTP 200, job `deployed-build` success.
+
+PR #48 removed the temporary public diagnostic caption/helper after recovery. Normal server-side exception logging and fail-closed behavior remain. Current main at this audit update: `2a5109c6f393689646ea24ffd15fc9ec16a8e9a0`.
+
+**Disposition:** production deployment recovery is accepted. This confirms the save validation API loaded in the deployed application; it does not replace separate end-to-end acceptance of manual human gameplay workflows.
