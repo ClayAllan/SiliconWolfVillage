@@ -125,6 +125,7 @@ class DisplayReplay:
         # The projected reasoning rows are immediately replaced by immutable
         # hash-chain tails below. Deep-copying them here only to discard them
         # duplicates the per-audience history cost, especially for omniscient view.
+        reasoning_rows = view["reasoning_log"]
         view = copy.deepcopy({
             key: value for key, value in view.items()
             if key not in {"public_log", "reasoning_log"}
@@ -135,7 +136,7 @@ class DisplayReplay:
             seat: self._pack_rows(
                 rows, (audience, "reasoning", seat), reasoning_sources.get(int(seat), [])
             )
-            for seat, rows in view["reasoning_log"].items()
+            for seat, rows in reasoning_rows.items()
         }
         return self._intern(view)
 
