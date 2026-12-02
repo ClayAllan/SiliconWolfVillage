@@ -93,3 +93,26 @@ The deployment smoke captures a screenshot and prints that diagnostic when it ob
 ## 8. Exact diagnostic-build identity
 
 The diagnostic instrumentation is itself versioned as `SWV-20261202-PR45-SAVE-READY-V1` / `SWV-20261202-PR45-SAVE-DEGRADED-V1`. The deployment smoke requires these PR #45 markers so it cannot mistake the previously deployed PR #44 app for the diagnostic build. The PR #44 markers remain historical evidence only.
+
+
+## 9. Root cause confirmed by PR #45 diagnostic deployment
+
+Deployment smoke run `46811844862` served the exact PR #45 build and captured the following sanitized diagnostic:
+
+```text
+python=3.14
+source=present
+loader=SourceFileLoader
+at=save_package.py:18
+ImportError: cannot import name 'validate_archive_basename' from 'storage.replay_recorder'
+```
+
+This confirms a stale `storage.replay_recorder` object in the long-running Streamlit process: the current tracked source contains both validators, but the cached module object did not expose them. The failure is not caused by a missing `save_package.py` file or by an absent validator in the current repository source.
+
+## 10. Cache-boundary repair — PR #46
+
+The two shared path validators now live in the leaf module `storage/path_validation.py`. The save-package loader and game engine import them directly from this module rather than relying on the potentially stale `storage.replay_recorder` cache. `storage.replay_recorder` re-exports the same functions for compatibility with existing callers.
+
+A regression test loads `save_package.py` while deliberately placing an incomplete stale `storage.replay_recorder` module in `sys.modules`; the save package must still load and expose the full validation API.
+
+The new deployment identity is `SWV-20261202-PR46-SAVE-READY-V1` / `SWV-20261202-PR46-SAVE-DEGRADED-V1`. This repair remains unaccepted for production until the exact PR #46 build is observed in READY mode. The temporary public diagnostic must be removed after the production recovery is confirmed.
