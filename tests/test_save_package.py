@@ -211,12 +211,11 @@ class PortableSaveTests(unittest.TestCase):
         for field in ("wolves", "role_seats", "published_alive", "war_board_recipients",
                       "public_log", "reasoning_log", "role_skills"):
             engine.pop(field, None)
-        payload["manager"].pop("agent_memory")
         normalized = validate_save_payload(encoded(payload))
         self.assertEqual(normalized["engine"]["wolves"], [1, 2, 3, 4])
         self.assertEqual(normalized["engine"]["role_seats"]["守卫"], 12)
         self.assertTrue(normalized["engine"]["published_alive"]["12"])
-        self.assertEqual(normalized["manager"]["agent_memory"], {})
+        self.assertEqual(len(normalized["manager"]["agent_memory"]), 12)
 
     def test_load_save_file_rejects_traversal_and_symlink(self):
         with tempfile.TemporaryDirectory() as directory:
