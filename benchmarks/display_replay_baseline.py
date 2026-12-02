@@ -22,7 +22,9 @@ sys.path.insert(0, str(ROOT))
 
 from benchmarks.snapshot_baseline import fixture, stats
 from storage.immutable_log import freeze_log_row
-from storage.replay_frames import DisplayReplay, _project_public_log
+from storage.replay_frames import (
+    DisplayReplay, _project_public_log, _project_public_log_row, _project_reasoning_row,
+)
 
 
 def append_event(engine, index: int) -> None:
@@ -132,15 +134,40 @@ def measure_append_peak(history_rows: int) -> float:
 
 def projection_scan_counts(history_rows: int) -> dict:
     engine, replay = prepared_replay(history_rows)
-    with patch("storage.replay_frames._project_public_log", wraps=_project_public_log) as projected:
+    with (
+        patch("storage.replay_frames._project_public_log", wraps=_project_public_log) as full,
+        patch("storage.replay_frames._project_public_log_row", wraps=_project_public_log_row) as public_row,
+        patch("storage.replay_frames._project_reasoning_row", wraps=_project_reasoning_row) as reasoning_row,
+    ):
         replay.capture(engine)
-        first = projected.call_count
-        projected.reset_mock()
+        first_full = full.call_count
+        full.reset_mock()
+        public_row.reset_mock()
+        reasoning_row.reset_mock()
+
+        replay.capture(engine)
+        unchanged_full = full.call_count
+        unchanged_public = public_row.call_count
+        unchanged_reasoning = reasoning_row.call_count
+        full.reset_mock()
+        public_row.reset_mock()
+        reasoning_row.reset_mock()
+
         append_event(engine, 1)
         replay.capture(engine)
-        incremental = projected.call_count
-    return {"first_capture_full_projection_calls": first,
-            "append_capture_full_projection_calls": incremental}
+        append_full = full.call_count
+        append_public = public_row.call_count
+        append_reasoning = reasoning_row.call_count
+
+    return {
+        "first_capture_full_projection_calls": first_full,
+        "unchanged_capture_full_projection_calls": unchanged_full,
+        "unchanged_public_row_transforms": unchanged_public,
+        "unchanged_reasoning_row_transforms": unchanged_reasoning,
+        "append_capture_full_projection_calls": append_full,
+        "append_public_row_transforms": append_public,
+        "append_reasoning_row_transforms": append_reasoning,
+    }
 
 
 def run_case(history_rows: int, repeats: int) -> dict:
@@ -174,8 +201,8 @@ def render_markdown(payload: dict) -> str:
         "",
         "## In-memory capture cost",
         "",
-        "| Public events | Reasoning events | First capture P50/P95 ms | No-change capture P50/P95 ms | Append-one capture P50/P95 ms | Append peak MiB | Full projections: first/append |",
-        "|---:|---:|---:|---:|---:|---:|---:|",
+        "| Public events | Reasoning events | First capture P50/P95 ms | No-change capture P50/P95 ms | Append-one capture P50/P95 ms | Append peak MiB | Full scans: first/no-op/append | Suffix transforms: public/reasoning |",
+        "|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for case in payload["cases"]:
         def fmt(name):
@@ -186,7 +213,8 @@ def render_markdown(payload: dict) -> str:
             f"| {case['public_events']} | {case['reasoning_events']} | "
             f"{fmt('first_capture')} | {fmt('unchanged_capture')} | "
             f"{fmt('append_one_capture')} | {case['append_peak_allocated_mib']:.3f} | "
-            f"{counts['first_capture_full_projection_calls']}/{counts['append_capture_full_projection_calls']} |"
+            f"{counts['first_capture_full_projection_calls']}/{counts['unchanged_capture_full_projection_calls']}/{counts['append_capture_full_projection_calls']} | "
+            f"{counts['append_public_row_transforms']}/{counts['append_reasoning_row_transforms']} |"
         )
     lines += ["", "## Disk-backed append capture", "",
               "| Public events | Append-one capture P50/P95 ms |", "|---:|---:|"]
