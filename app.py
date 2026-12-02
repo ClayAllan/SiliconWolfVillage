@@ -8,7 +8,9 @@ import io
 import json
 import logging
 import os
+import sys
 import time
+import traceback
 import uuid
 from pathlib import Path
 
@@ -22,6 +24,49 @@ from agent.model_protocol import ERROR_LABELS
 from storage.session_storage import storage_paths
 
 
+_SAVE_PACKAGE_LOAD_DIAGNOSTIC = None
+
+
+def _describe_save_package_error(error, module_path=None, spec=None):
+    """Return a small, path-redacted diagnostic safe to show in the public UI."""
+    if isinstance(error, ModuleNotFoundError):
+        detail = f"missing_module={error.name or 'unknown'}"
+    elif isinstance(error, ImportError):
+        message = str(error).splitlines()[0]
+        message = " ".join(
+            "<path>" if "/" in part or "\\" in part else part
+            for part in message.split()
+        )
+        detail = message[:180]
+    elif isinstance(error, AttributeError):
+        detail = str(error).splitlines()[0][:180]
+    elif isinstance(error, OSError):
+        detail = f"errno={error.errno}"
+    else:
+        detail = "no_safe_message"
+
+    try:
+        source_state = (
+            "unknown" if module_path is None
+            else "present" if module_path.is_file()
+            else "missing"
+        )
+    except OSError:
+        source_state = "unreadable"
+    loader = getattr(spec, "loader", None) if spec is not None else None
+    loader_name = type(loader).__name__ if loader is not None else "unavailable"
+    frames = traceback.extract_tb(error.__traceback__)
+    location = (
+        f"{Path(frames[-1].filename).name}:{frames[-1].lineno}"
+        if frames else "unknown"
+    )
+    return (
+        f"python={sys.version_info.major}.{sys.version_info.minor}; "
+        f"source={source_state}; loader={loader_name}; at={location}; "
+        f"{type(error).__name__}: {detail}"
+    )
+
+
 def _load_save_package_api():
     """Load the complete private-save API without taking down the whole app.
 
@@ -29,6 +74,9 @@ def _load_save_package_api():
     from different rollout generations. A stale or incomplete save module must
     never bypass validation, but it must not prevent the game UI from starting.
     """
+    global _SAVE_PACKAGE_LOAD_DIAGNOSTIC
+    module_path = None
+    spec = None
     try:
         importlib.invalidate_caches()
         module_path = Path(__file__).resolve().parent / "storage" / "save_package.py"
@@ -56,7 +104,10 @@ def _load_save_package_api():
         if type(module.MAX_SAVE_PACKAGE_BYTES) is not int or module.MAX_SAVE_PACKAGE_BYTES <= 0:
             raise ImportError("private save module size limit is invalid")
         return module
-    except Exception:
+    except Exception as error:
+        _SAVE_PACKAGE_LOAD_DIAGNOSTIC = _describe_save_package_error(
+            error, module_path=module_path, spec=spec
+        )
         logging.getLogger(__name__).exception(
             "Private save package unavailable; import/restore/export are disabled."
         )
@@ -1158,6 +1209,8 @@ with heading_slot:
     st.markdown(design.header(engine, demo=is_preview, running=ss.running and not is_preview), unsafe_allow_html=True)
     st.markdown('<div class="wv-intro"><div><h1>让推理，发生在圆桌之上。</h1><p>十二个 AI 的身份博弈，从每一句发言开始。</p></div></div>', unsafe_allow_html=True)
     st.caption(f"部署验收标记：{APP_BUILD_MARKER}")
+    if _SAVE_PACKAGE_LOAD_DIAGNOSTIC:
+        st.caption(f"存档加载诊断（临时）：{_SAVE_PACKAGE_LOAD_DIAGNOSTIC}")
 with overview_slot:
     st.markdown(design.overview(engine, current_token_usage(live_engine), demo=is_preview), unsafe_allow_html=True)
 
