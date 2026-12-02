@@ -28,6 +28,7 @@ _FORBIDDEN_KEYS = {
     "credentials", "session_cookie",
 }
 _SEAT_KEY = re.compile(r"^(?:[1-9]|1[0-2])$")
+_SAFE_SAVE_FILENAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\.json$")
 
 
 def _invalid(message: str):
@@ -194,7 +195,10 @@ def _validate_skill_state(role, state, path):
 
 
 def _validate_memory(manager, players):
-    memory = manager.setdefault("agent_memory", {})
+    memory = manager.get("agent_memory")
+    if memory is None:
+        memory = {}
+        manager["agent_memory"] = memory
     _validate_seat_keys(memory, "manager.agent_memory")
     for key, value in memory.items():
         path = f"manager.agent_memory.{key}"
@@ -215,24 +219,36 @@ def _validate_memory(manager, players):
                 if "content" in system:
                     _require_string(system["content"], f"{path}.system.content")
         for field in ("hard_facts", "summary"):
+            if row.get(field) is None:
+                row[field] = ""
             if field in row:
                 _require_string(row[field], f"{path}.{field}")
+        if row.get("recent") is None:
+            row["recent"] = []
         if "recent" in row:
             for index, message in enumerate(_require_list(row["recent"], f"{path}.recent")):
                 message_path = f"{path}.recent[{index}]"
                 message = _require_dict(message, message_path)
-                if "role" in message:
-                    _require_string(message["role"], f"{message_path}.role")
-                if "content" in message:
-                    _require_string(message["content"], f"{message_path}.content")
+                if "role" not in message or "content" not in message:
+                    _invalid(f"{message_path} 必须包含 role 与 content")
+                _require_string(message["role"], f"{message_path}.role")
+                _require_string(message["content"], f"{message_path}.content")
+        if row.get("public_evidence") is None:
+            row["public_evidence"] = []
         if "public_evidence" in row:
             _validate_record_list(row["public_evidence"], f"{path}.public_evidence")
+        if row.get("public_cursor") is None:
+            row["public_cursor"] = 0
         if "public_cursor" in row:
             _require_int(row["public_cursor"], f"{path}.public_cursor")
+        if row.get("public_seen") is None:
+            row["public_seen"] = []
         if "public_seen" in row:
             _validate_event_id_list(row["public_seen"], f"{path}.public_seen")
+        if row.get("decisions") is None:
+            row["decisions"] = []
         if "decisions" in row:
-            _require_list(row["decisions"], f"{path}.decisions")
+            _validate_record_list(row["decisions"], f"{path}.decisions")
         if "_action_context" in row:
             _require_dict(row["_action_context"], f"{path}._action_context")
 
@@ -240,14 +256,21 @@ def _validate_memory(manager, players):
 def _validate_manager(manager, players):
     _require_dict(manager, "manager")
     _validate_memory(manager, players)
+    if manager.get("truth") is None:
+        manager["truth"] = ""
     if "truth" in manager:
         _require_string(manager["truth"], "manager.truth")
-    for field in ("api_stats",):
-        if field in manager:
-            stats = _require_dict(manager[field], f"manager.{field}")
-            for key, value in stats.items():
-                _require_string(key, f"manager.{field} key")
-                _require_int(value, f"manager.{field}.{key}")
+    if manager.get("api_stats") is None:
+        manager["api_stats"] = {}
+    if "api_stats" in manager:
+        stats = _require_dict(manager["api_stats"], "manager.api_stats")
+        for key, value in list(stats.items()):
+            _require_string(key, "manager.api_stats key")
+            if value is None:
+                stats[key] = 0
+            _require_int(stats[key], f"manager.api_stats.{key}")
+    if manager.get("token_usage") is None:
+        manager["token_usage"] = {}
     if "token_usage" in manager:
         usage = _require_dict(manager["token_usage"], "manager.token_usage")
         for key, value in usage.items():
@@ -256,18 +279,28 @@ def _validate_manager(manager, players):
                 for kind, bucket in buckets.items():
                     _require_string(kind, "manager.token_usage.by_response_kind key")
                     bucket = _require_dict(bucket, f"manager.token_usage.by_response_kind.{kind}")
-                    for metric, amount in bucket.items():
+                    for metric, amount in list(bucket.items()):
                         _require_string(metric, "token usage metric")
-                        _require_int(amount, f"token_usage.{kind}.{metric}")
+                        if amount is None:
+                            bucket[metric] = 0
+                        _require_int(bucket[metric], f"token_usage.{kind}.{metric}")
             else:
                 _require_string(key, "token usage metric")
-                _require_int(value, f"manager.token_usage.{key}")
+                if value is None:
+                    usage[key] = 0
+                _require_int(usage[key], f"manager.token_usage.{key}")
+    if manager.get("consecutive_failures") is None:
+        manager["consecutive_failures"] = 0
     if "consecutive_failures" in manager:
         _require_int(manager["consecutive_failures"], "manager.consecutive_failures")
+    if manager.get("circuit_open") is None:
+        manager["circuit_open"] = False
     if "circuit_open" in manager:
         _require_bool(manager["circuit_open"], "manager.circuit_open")
     if manager.get("last_diagnostic") is not None:
         _require_dict(manager["last_diagnostic"], "manager.last_diagnostic")
+    if manager.get("diagnostics") is None:
+        manager["diagnostics"] = []
     if "diagnostics" in manager:
         _validate_record_list(manager["diagnostics"], "manager.diagnostics")
 
@@ -480,8 +513,8 @@ def validate_save_payload(raw: bytes) -> dict:
 
 def load_save_file(filename: str, directory: str | Path) -> dict:
     """Read a selected save without following symlinks or leaving its session directory."""
-    if (not isinstance(filename, str) or not filename.endswith(".json")
-            or Path(filename).name != filename or filename in {"", ".", ".."}):
+    if (not isinstance(filename, str) or not _SAFE_SAVE_FILENAME.fullmatch(filename)
+            or "/" in filename or "\\" in filename):
         raise ValueError("存档文件名无效")
     root = Path(directory).resolve()
     candidate = root / filename
