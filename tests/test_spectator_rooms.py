@@ -86,6 +86,8 @@ class SpectatorTests(unittest.TestCase):
             replay.capture(self.engine)
             self.assertEqual(projected.call_count, 2)
             projected.reset_mock()
+            replay.capture(self.engine)
+            self.assertEqual(projected.call_count, 0)
             self.engine._log_player(2, "第二条公开记录")
             replay.capture(self.engine)
             self.assertEqual(projected.call_count, 0)
@@ -178,6 +180,24 @@ class SpectatorTests(unittest.TestCase):
         replay.capture(self.engine)
         rows = replay.read("seat:1")["reasoning_log"]["1"]
         self.assertEqual(rows[0]["reasoning"], "replacement")
+
+    def test_public_projection_rebuilds_after_in_place_immutable_row_replacement(self):
+        from storage.immutable_log import freeze_log_row
+
+        replay = DisplayReplay(self.engine.game_id)
+        self.engine.public_log.append(freeze_log_row({
+            "game_id": self.engine.game_id, "kind": "player", "phase": "第1天",
+            "seat": 1, "text": "before",
+        }))
+        replay.capture(self.engine)
+        self.engine.public_log[0] = freeze_log_row({
+            "game_id": self.engine.game_id, "kind": "player", "phase": "第1天",
+            "seat": 1, "text": "after",
+        })
+        replay.capture(self.engine)
+        self.assertTrue(any(
+            row["text"] == "after" for row in replay.read("public")["public_log"]
+        ))
 
     def test_projection_rebuilds_when_winner_state_changes(self):
         replay = DisplayReplay(self.engine.game_id)
