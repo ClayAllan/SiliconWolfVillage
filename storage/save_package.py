@@ -214,10 +214,9 @@ def _validate_memory(manager, players):
                 pass
             else:
                 system = _require_dict(system, f"{path}.system")
-                if system.get("role") not in (None, "system"):
-                    _invalid(f"{path}.system.role 必须为 system")
-                if "content" in system:
-                    _require_string(system["content"], f"{path}.system.content")
+                if system.get("role") != "system" or "content" not in system:
+                    _invalid(f"{path}.system 必须包含 system role 与 content")
+                _require_string(system["content"], f"{path}.system.content")
         for field in ("hard_facts", "summary"):
             if row.get(field) is None:
                 row[field] = ""
@@ -273,6 +272,8 @@ def _validate_manager(manager, players):
         manager["token_usage"] = {}
     if "token_usage" in manager:
         usage = _require_dict(manager["token_usage"], "manager.token_usage")
+        if usage.get("by_response_kind") is None:
+            usage["by_response_kind"] = {}
         for key, value in usage.items():
             if key == "by_response_kind":
                 buckets = _require_dict(value, "manager.token_usage.by_response_kind")
@@ -416,6 +417,8 @@ def _validate_engine(engine):
             if state is None:
                 skill_map[key] = {}
             _validate_skill_state(role_by_seat[int(key)], skill_map[key], f"engine.role_skills.{key}")
+    if engine.get("skills") is None:
+        engine["skills"] = {}
     if "skills" in engine:
         skills = _require_dict(engine["skills"], "engine.skills")
         for role_key in ("witch", "guard", "seer", "hunter"):
@@ -498,6 +501,8 @@ def validate_save_payload(raw: bytes) -> dict:
 
     if "saved_at" in payload:
         _require_string(payload["saved_at"], "saved_at")
+    if payload.get("meta") is None:
+        payload["meta"] = {}
     if "meta" in payload:
         meta = _require_dict(payload["meta"], "meta")
         if "day" in meta:
@@ -522,7 +527,7 @@ def load_save_file(filename: str, directory: str | Path) -> dict:
         raise ValueError("不允许通过符号链接读取存档")
     try:
         resolved = candidate.resolve(strict=True)
-    except OSError as error:
+    except (OSError, RuntimeError) as error:
         raise ValueError("存档文件不存在或无法访问") from error
     if resolved.parent != root or not resolved.is_file():
         raise ValueError("存档文件必须位于当前会话的存档目录内")
