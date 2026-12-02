@@ -56,7 +56,7 @@ If a record is stale, correct it through a focused PR and state the exact SHA it
 Before handing off:
 
 1. Ensure every change is committed through a PR; report whether it is open, merged, or blocked.
-2. Verify the final `main` SHA after merge and refresh PROJECT_STATUS if it changed.
+2. Verify the final `main` SHA after merge. If the merge changes substantive project state, refresh PROJECT_STATUS. If the merge itself is only a status/work-log synchronization, record its merge SHA in WORKLOG and do not open a recursive status-only PR.
 3. Append one WORKLOG entry for the meaningful milestone, with exact SHA, PR/Issue, CI run and deployment evidence as applicable.
 4. Record actual Owner decisions and their scope in OWNER_DECISIONS. Keep proposals and deferred decisions clearly distinguished.
 5. Update the active Issue checklist only when evidence supports a state change.
