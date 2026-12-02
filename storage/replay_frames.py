@@ -131,10 +131,8 @@ class DisplayReplay:
         # All non-omniscient audiences receive the same public-log prefix. Store
         # that immutable chain once instead of rebuilding it for every seat.
         public_key = ("shared", "omniscient" if audience == "omniscient" else "public")
-        # The projected reasoning rows are immediately replaced by immutable
-        # hash-chain tails below. Deep-copying them here only to discard them
-        # duplicates the per-audience history cost, especially for omniscient view.
-        reasoning_rows = view["reasoning_log"]
+        # Reasoning is projected directly from immutable engine rows below;
+        # do not materialize or deep-copy per-audience history dictionaries here.
         view = copy.deepcopy({
             key: value for key, value in view.items()
             if key not in {"public_log", "reasoning_log"}
