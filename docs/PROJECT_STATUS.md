@@ -2,7 +2,7 @@
 
 > Snapshot date: 2026-12-02 (UTC)  
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `439e644ba3eeae8dc72cd31b9260046a5d277bf6`
+> Main SHA at snapshot: `b1d7b3d5470d168ccdb97f4272d3366fcd2fc1f9`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting.
 
@@ -41,13 +41,13 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 | #48 | Remove temporary public diagnostics; PR48 marker | Merged |
 | #49 | Add compact project status handoff | Merged |
 | #50 | Record confirmed Streamlit save recovery | Merged |
+| #51 | Add contribution and security policies; license intentionally pending | Merged |
 
 SWV-AUD-010 is complete and is not pending work.
 
 ## 4. Remaining project work
 
-1. **SWV-AUD-013:** contribution guide, security disclosure policy, and license.
-   - The license is an Owner decision. Do not choose MIT, Apache, GPL, or another license without explicit approval.
+1. **SWV-AUD-013:** contribution guide and security disclosure policy are merged in PR #51. The LICENSE file remains pending explicit Owner selection; do not choose MIT, Apache, GPL, or another license without approval.
 2. **Human gameplay acceptance:**
    - Real-player wolf self-destruct action.
    - Real-player role-specific skills.
@@ -56,9 +56,9 @@ SWV-AUD-010 is complete and is not pending work.
 
 ## 5. Next actions
 
-1. Review and merge the SWV-AUD-013 contribution/security documentation after CI and exact-HEAD review; the license remains pending explicit Owner selection.
-2. Run human gameplay acceptance for wolf self-destruct and role-specific skills, including UI availability, authoritative state transition, replay/event evidence, and win-condition behavior.
-3. Complete manual save export/import/restore end-to-end acceptance; READY proves API load, not full workflow correctness.
+1. Complete live online acceptance for human wolf self-explosion and standard-board role skills using `docs/manuals/真人入座与存档线上验收清单.md`.
+2. Complete manual save export/import/restore end-to-end acceptance; READY proves API load, not full workflow correctness.
+3. Obtain Owner's explicit license choice before adding a LICENSE file.
 4. Keep this file updated when the deployment state or next actions materially change.
 
 ## 6. Handoff instructions
