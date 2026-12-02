@@ -1,0 +1,69 @@
+# Streamlit Cloud deployment recovery — 2026-12-02
+
+- Main baseline: 1ed47196706c62f68270434e5cbf47d0ea19f228
+- Fix branch: fix/streamlit-save-package-import-guard
+- Validated branch HEAD: 28485422fbd4144bf34d8bfcd7631ab5b546c619
+- Triggering deployment smoke runs: 46795007975 and 46799804804
+- Failed-job retry: run 46799804804, job 143198669696
+- Validation run: 46805588141
+
+## 1. Observed production symptom
+
+After PR #40 introduced the v6 private-save package import, the Streamlit deployment smoke began failing. The browser received HTTP 200, but the app's Streamlit frame displayed a startup error. The visible traceback consistently pointed to the top-level import in app.py:
+
+\`from storage.save_package import store_uploaded_save, load_save_file, MAX_SAVE_PACKAGE_BYTES\`
+
+The same symptom was observed on two separate deployment smoke runs and again after retrying the latest failed run.
+
+The Streamlit Cloud page redacts the underlying exception. The available browser evidence therefore identifies the failing import boundary but does not prove whether the underlying cause is a stale module, an incomplete rollout, or another import-time exception. This report deliberately does not claim a more specific root cause than the evidence supports.
+
+## 2. Recovery behavior
+
+The app now loads the private-save API through a guarded module loader. A Codex P2 finding caught a subtle flaw in the first draft: `importlib.reload()` retains names removed from a newer module. The final implementation executes the tracked source into an isolated namespace, and a regression test seeds an incomplete stale module in `sys.modules` to prove that retained names cannot satisfy the API check:
+
+- Resolve the tracked source file directly and execute it into a fresh module namespace using `spec_from_file_location` / `module_from_spec`; do not trust a retained `sys.modules` object or use `importlib.reload()`.
+- Require the complete API surface: upload, read, validation, byte limit, and explicit API version.
+- Reject unsupported API versions or invalid size limits.
+- Log the underlying import exception server-side for diagnosis.
+- If the module is absent, stale, incomplete, or raises during import, keep the main game UI available in degraded mode.
+- In degraded mode, disable private-save upload, restore, and export. Existing session save files are retained; no unsafe fallback parser is used.
+- Keep an explicit guard in load_game() so callers cannot bypass the disabled UI.
+
+The current save module exposes SAVE_PACKAGE_API_VERSION = 1. The app uses distinct READY and DEGRADED build markers.
+
+## 3. Deployment smoke behavior
+
+The deployment smoke now requires:
+
+\`SWV-20261202-PR41-SAVE-READY-V1\`
+
+It fails immediately if the app starts in degraded mode with:
+
+\`SWV-20261202-PR41-SAVE-DEGRADED-V1\`
+
+This distinguishes a running but incomplete app from a fully deployed app. The smoke check no longer treats a successful HTTP response as sufficient evidence of a healthy Streamlit application.
+
+## 4. Regression coverage and CI
+
+The branch adds tests for:
+
+- App startup when storage.save_package is unavailable.
+- Disabled private-save import controls in degraded mode.
+- The degraded build marker.
+- The explicit save-package API version and required functions.
+- Existing save/restore round trips and the existing archive-download consent flow.
+
+At validated HEAD d43304cd9cfb6ffcc394f826ba5ac5d3fc9600c5:
+
+- Python 3.11: 300 tests passed; wheel built.
+- Python 3.12: 300 tests passed; wheel built.
+- Browser ZIP download check: passed.
+- Full app zero-API preview in Chromium: passed.
+
+No model API requests, real player data, game-rule changes, or production save-file mutations were involved.
+
+## 5. Acceptance boundary
+
+The code-level startup guard and CI validation are complete. Production deployment is not yet accepted until a post-merge Streamlit smoke run confirms the READY marker.
+
+If the deployment shows the DEGRADED marker, private-save operations remain intentionally disabled. The next diagnostic step is to inspect Streamlit Cloud's server logs or restart the app from its Manage app controls, then rerun the deployment smoke. Do not mark deployment healthy solely because the page returns HTTP 200.

@@ -1,8 +1,11 @@
 """真实 Streamlit 控件与后台服务的连接，不调用网络或付费模型。"""
+import importlib.util
 import io
 import json
 import zipfile
 import tempfile
+import sys
+import types
 import threading
 import time
 import unittest
@@ -97,6 +100,85 @@ class AppIntegrationTests(unittest.TestCase):
         self.assertEqual(service.snapshot().last_event_type, "human_input_required")
         self.app.session_state["game_service"] = service
         return engine, service, human_seat
+
+    def test_app_starts_when_save_package_source_cannot_be_loaded(self):
+        real_spec_from_file_location = importlib.util.spec_from_file_location
+
+        def hide_save_package(name, location, *args, **kwargs):
+            path = Path(location)
+            if path.name == "save_package.py" and path.parent.name == "storage":
+                return None
+            return real_spec_from_file_location(name, location, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as folder:
+            saves = Path(folder) / "saves"
+            replays = Path(folder) / "replays"
+            saves.mkdir()
+            replays.mkdir()
+            with (
+                patch(
+                    "storage.session_storage.storage_paths",
+                    return_value=(str(saves), str(replays)),
+                ),
+                patch(
+                    "importlib.util.spec_from_file_location",
+                    side_effect=hide_save_package,
+                ),
+            ):
+                degraded = AppTest.from_file(str(APP), default_timeout=10).run()
+
+        self.assertFalse(degraded.exception, [e.message for e in degraded.exception])
+        self.assertTrue(any(
+            "临时禁用存档导入、读取和下载" in item.value
+            for item in degraded.warning
+        ))
+        self.assertTrue(any(
+            "SWV-20261202-PR41-SAVE-DEGRADED-V1" in item.value
+            for item in degraded.caption
+        ))
+        upload = next(
+            item for item in degraded.get("file_uploader")
+            if item.label == "导入私密进度存档（JSON）"
+        )
+        self.assertTrue(upload.disabled)
+        service = degraded.session_state["game_service"]
+        if service is not None:
+            service.close("degraded_import_guard_test_cleanup")
+
+    def test_app_ignores_stale_incomplete_save_module_in_sys_modules(self):
+        stale = types.ModuleType("storage.save_package")
+        stale.SAVE_PACKAGE_API_VERSION = 1
+        stale.MAX_SAVE_PACKAGE_BYTES = 16 * 1024 * 1024
+        stale.store_uploaded_save = lambda *_args: "stale"
+        stale.load_save_file = lambda *_args: {}
+        # Deliberately omit validate_save_payload: this simulates reload()'s
+        # retained namespace containing old names but missing the new API.
+        with tempfile.TemporaryDirectory() as folder:
+            saves = Path(folder) / "saves"
+            replays = Path(folder) / "replays"
+            saves.mkdir()
+            replays.mkdir()
+            with (
+                patch(
+                    "storage.session_storage.storage_paths",
+                    return_value=(str(saves), str(replays)),
+                ),
+                patch.dict(sys.modules, {"storage.save_package": stale}),
+            ):
+                fresh = AppTest.from_file(str(APP), default_timeout=10).run()
+
+        self.assertFalse(fresh.exception, [e.message for e in fresh.exception])
+        self.assertTrue(any(
+            "SWV-20261202-PR41-SAVE-READY-V1" in item.value
+            for item in fresh.caption
+        ))
+        self.assertFalse(any(
+            "临时禁用存档导入、读取和下载" in item.value
+            for item in fresh.warning
+        ))
+        service = fresh.session_state["game_service"]
+        if service is not None:
+            service.close("fresh_namespace_guard_test_cleanup")
 
     def test_manual_save_load_resume_and_reset(self):
         self.start_manual()
@@ -520,7 +602,7 @@ class AppIntegrationTests(unittest.TestCase):
         )
         self.assertFalse(download.disabled)
         captions = [item.value for item in self.app.caption]
-        self.assertTrue(any("部署验收标记：SWV-20261030-HUMAN-EXPLODE-PRIVATE-SKILLS-V1" in value for value in captions))
+        self.assertTrue(any("部署验收标记：SWV-20261202-PR41-SAVE-READY-V1" in value for value in captions))
         self.assertTrue(any("ZIP 已在当前会话中准备并缓存" in value and "bytes" in value for value in captions))
         # Consent prepares the ZIP once. The ordinary download widget must
         # keep re-registering the same bytes across full-page auto-refresh reruns.

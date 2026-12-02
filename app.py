@@ -2,8 +2,10 @@
 """硅基狼村观战工作台。运行：python -m streamlit run app.py
 后台服务推进对局；圆桌、动态与玩家观察室只读取快照。"""
 
+import importlib
 import io
 import json
+import logging
 import os
 import time
 import uuid
@@ -17,7 +19,55 @@ from ui.ui_preview import preview_engine
 from service.view_projection import project_view, faction_counts, project_api_health
 from agent.model_protocol import ERROR_LABELS
 from storage.session_storage import storage_paths
-from storage.save_package import store_uploaded_save, load_save_file, MAX_SAVE_PACKAGE_BYTES
+
+
+def _load_save_package_api():
+    """Load the complete private-save API without taking down the whole app.
+
+    Streamlit Cloud can temporarily serve app.py and its imported package modules
+    from different rollout generations. A stale or incomplete save module must
+    never bypass validation, but it must not prevent the game UI from starting.
+    """
+    try:
+        importlib.invalidate_caches()
+        module_path = Path(__file__).resolve().parent / "storage" / "save_package.py"
+        spec = importlib.util.spec_from_file_location("storage.save_package", module_path)
+        if spec is None or spec.loader is None:
+            raise ImportError("private save module source is unavailable")
+        # Execute into a fresh namespace rather than reloading a retained sys.modules
+        # object: reload preserves names that disappeared from a newer source file.
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        required = (
+            "store_uploaded_save",
+            "load_save_file",
+            "validate_save_payload",
+            "MAX_SAVE_PACKAGE_BYTES",
+            "SAVE_PACKAGE_API_VERSION",
+        )
+        missing = [name for name in required if not hasattr(module, name)]
+        if missing:
+            raise ImportError(
+                "private save module is incomplete: " + ", ".join(missing)
+            )
+        if module.SAVE_PACKAGE_API_VERSION != 1:
+            raise ImportError("private save module API version is unsupported")
+        if type(module.MAX_SAVE_PACKAGE_BYTES) is not int or module.MAX_SAVE_PACKAGE_BYTES <= 0:
+            raise ImportError("private save module size limit is invalid")
+        return module
+    except Exception:
+        logging.getLogger(__name__).exception(
+            "Private save package unavailable; import/restore/export are disabled."
+        )
+        return None
+
+
+_SAVE_PACKAGE = _load_save_package_api()
+SAVE_PACKAGE_AVAILABLE = _SAVE_PACKAGE is not None
+MAX_SAVE_PACKAGE_BYTES = (
+    _SAVE_PACKAGE.MAX_SAVE_PACKAGE_BYTES if SAVE_PACKAGE_AVAILABLE else 16 * 1024 * 1024
+)
+
 # Import only the long-standing archive API. Keep session-cache helpers local so
 # a staggered Streamlit Cloud rollout cannot fail at startup when app.py is newer
 # than storage/archive_zip.py.
@@ -33,7 +83,11 @@ from ui.feed_ui import render_feed
 
 # 手动进度存档与自动终局档案分开保存。
 # 该标记用于区分线上实际运行的构建与尚未部署的 main/PR 代码。
-APP_BUILD_MARKER = "SWV-20261030-HUMAN-EXPLODE-PRIVATE-SKILLS-V1"
+APP_BUILD_MARKER = (
+    "SWV-20261202-PR41-SAVE-READY-V1"
+    if SAVE_PACKAGE_AVAILABLE
+    else "SWV-20261202-PR41-SAVE-DEGRADED-V1"
+)
 _PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Keep this key stable with storage.archive_zip.PRIVATE_ARCHIVE_ZIP_CACHE_KEY.
@@ -372,7 +426,9 @@ def list_saves() -> list:
 
 def load_game(filename, api_key, base_url, good_model, wolf_model, temperature, agent_timeout,
               *, provider_mode="auto", thinking=True, reasoning_effort="low"):
-    payload = load_save_file(filename, SAVE_DIR)
+    if not SAVE_PACKAGE_AVAILABLE:
+        raise RuntimeError("当前运行实例未加载完整的私密存档校验模块，已拒绝读档。")
+    payload = _SAVE_PACKAGE.load_save_file(filename, SAVE_DIR)
     manager = AgentManager(api_key=api_key, base_url=base_url,
                            good_model=good_model, wolf_model=wolf_model,
                            temperature=temperature, agent_timeout=int(agent_timeout),
@@ -742,23 +798,28 @@ with st.sidebar:
 
         _saves = list_saves()
         st.caption("进度存档可下载到本地，并在另一个浏览器会话中导入。存档包含真实身份、AI 私密记忆与局势信息，仅应作为私密备份保管；不包含 API Key。")
+        if not SAVE_PACKAGE_AVAILABLE:
+            st.warning(
+                "当前运行实例未加载完整的私密存档校验模块。为避免绕过安全校验，"
+                "已临时禁用存档导入、读取和下载；现有对局不受影响。请重启应用或等待部署同步后刷新。"
+            )
         uploaded_save = st.file_uploader(
             "导入私密进度存档（JSON）", type=["json"], key="portable_save_upload",
-            disabled=auto_running,
+            disabled=auto_running or not SAVE_PACKAGE_AVAILABLE,
             help="仅接受本应用 v6 进度存档；最大 16 MiB。导入后仍需填写自己的 API Key 才能继续。",
         )
         if st.button("📥 导入存档到本会话", use_container_width=True,
-                     disabled=auto_running or uploaded_save is None):
+                     disabled=auto_running or uploaded_save is None or not SAVE_PACKAGE_AVAILABLE):
             try:
-                imported_name = store_uploaded_save(uploaded_save.getvalue(), SAVE_DIR)
+                imported_name = _SAVE_PACKAGE.store_uploaded_save(uploaded_save.getvalue(), SAVE_DIR)
                 st.success(f"已安全导入：{imported_name}。选择该存档后点击“读取存档”即可恢复。")
                 st.rerun()
             except (ValueError, OSError) as _import_error:
                 st.error(f"导入失败：{_import_error}")
-        if _saves:
+        if _saves and SAVE_PACKAGE_AVAILABLE:
             pick = st.selectbox("选择存档读取", _saves, key="load_pick")
             try:
-                _save_payload = load_save_file(pick, SAVE_DIR)
+                _save_payload = _SAVE_PACKAGE.load_save_file(pick, SAVE_DIR)
                 _save_bytes = json.dumps(
                     _save_payload, ensure_ascii=False, indent=2
                 ).encode("utf-8")
@@ -789,6 +850,8 @@ with st.sidebar:
                         st.rerun()                    # ★重启前端循环
                     except Exception as e:
                         st.error(f"读档失败：{type(e).__name__}: {e}")
+        elif _saves:
+            st.caption(f"当前会话保留 {len(_saves)} 份存档；验证模块恢复后即可读取或下载。")
         else:
             st.caption("（暂无存档）")
 
