@@ -151,6 +151,41 @@ class AppIntegrationTests(unittest.TestCase):
         if service is not None:
             service.close("degraded_import_guard_test_cleanup")
 
+    def test_empty_save_loader_exceptions_keep_app_startable(self):
+        for error_type in (ImportError, AttributeError):
+            with self.subTest(error_type=error_type.__name__):
+                with tempfile.TemporaryDirectory() as folder:
+                    saves = Path(folder) / "saves"
+                    replays = Path(folder) / "replays"
+                    saves.mkdir()
+                    replays.mkdir()
+                    with (
+                        patch(
+                            "storage.session_storage.storage_paths",
+                            return_value=(str(saves), str(replays)),
+                        ),
+                        patch(
+                            "importlib.util.module_from_spec",
+                            side_effect=error_type(),
+                        ),
+                    ):
+                        degraded = AppTest.from_file(
+                            str(APP), default_timeout=10
+                        ).run()
+
+                self.assertFalse(
+                    degraded.exception,
+                    [error.message for error in degraded.exception],
+                )
+                diagnostic = next(
+                    item.value for item in degraded.caption
+                    if "存档加载诊断（临时）：" in item.value
+                )
+                self.assertIn(f"{error_type.__name__}: <empty message>", diagnostic)
+                service = degraded.session_state["game_service"]
+                if service is not None:
+                    service.close("empty_save_loader_error_test_cleanup")
+
     def test_app_ignores_stale_incomplete_save_module_in_sys_modules(self):
         stale = types.ModuleType("storage.save_package")
         stale.SAVE_PACKAGE_API_VERSION = 1
