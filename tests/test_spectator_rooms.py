@@ -75,6 +75,59 @@ class SpectatorTests(unittest.TestCase):
         self.assertEqual(public_tail, seat_tail)
         self.assertNotEqual(public_tail, god_tail)
 
+    def test_incremental_projection_does_not_rescan_immutable_history(self):
+        from service.room_view import _project_public_log
+        from storage.replay_frames import _project_public_log as full_project
+
+        self.engine._log_player(1, "第一条公开记录")
+        self.engine._log_god("全知记录")
+        replay = DisplayReplay(self.engine.game_id)
+        with patch("storage.replay_frames._project_public_log", wraps=full_project) as projected:
+            replay.capture(self.engine)
+            self.assertEqual(projected.call_count, 2)
+            projected.reset_mock()
+            self.engine._log_player(2, "第二条公开记录")
+            replay.capture(self.engine)
+            self.assertEqual(projected.call_count, 0)
+
+        cache = replay._public_log_projection
+        self.assertEqual(cache["public_rows"], _project_public_log(self.engine))
+        self.assertEqual(
+            cache["omniscient_rows"],
+            _project_public_log(self.engine, omniscient=True),
+        )
+        self.assertEqual(len(replay.timelines), 14)
+        public_view = replay.read("public")
+        omniscient_view = replay.read("omniscient")
+        self.assertFalse(any(row["kind"] == "god" for row in public_view["public_log"]))
+        self.assertTrue(any(row["kind"] == "god" for row in omniscient_view["public_log"]))
+
+    def test_projection_rebuilds_when_winner_state_changes(self):
+        replay = DisplayReplay(self.engine.game_id)
+        self.engine._log_win("好人获胜")
+        replay.capture(self.engine)
+        self.assertFalse(any(row["kind"] == "win" for row in replay.read("public")["public_log"]))
+
+        self.engine.winner = "好人"
+        replay.capture(self.engine)
+        self.assertTrue(any(row["kind"] == "win" for row in replay.read("public")["public_log"]))
+
+    def test_mutable_legacy_rows_bypass_incremental_projection_cache(self):
+        replay = DisplayReplay(self.engine.game_id)
+        mutable = {
+            "game_id": self.engine.game_id, "kind": "player", "event_seq": 999,
+            "phase": "第1天", "seat": 1, "text": "before",
+        }
+        self.engine.public_log.append(mutable)
+        replay.capture(self.engine)
+        self.assertIsNone(replay._public_log_projection)
+
+        mutable["text"] = "after"
+        replay.capture(self.engine)
+        self.assertTrue(any(
+            row.get("text") == "after" for row in replay.read("public")["public_log"]
+        ))
+
     def test_dead_wolf_loses_shared_team_view_after_last_stand(self):
         wolf, mate = self.engine.wolves[:2]
         self.engine.players[wolf]["alive"] = False
