@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from storage.save_package import (
     MAX_SAVE_PACKAGE_BYTES,
+    SAVE_PACKAGE_API_VERSION,
     load_save_file,
     store_uploaded_save,
     validate_save_payload,
@@ -117,6 +118,13 @@ def encoded(payload):
 
 
 class PortableSaveTests(unittest.TestCase):
+    def test_save_package_exposes_explicit_runtime_api_version(self):
+        self.assertEqual(SAVE_PACKAGE_API_VERSION, 1)
+        self.assertEqual(MAX_SAVE_PACKAGE_BYTES, 16 * 1024 * 1024)
+        self.assertTrue(callable(load_save_file))
+        self.assertTrue(callable(store_uploaded_save))
+        self.assertTrue(callable(validate_save_payload))
+
     def test_real_engine_and_agent_manager_export_restore_round_trip(self):
         from agent.ai_agent import AgentManager
         from engine import config
