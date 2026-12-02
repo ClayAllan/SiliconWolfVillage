@@ -25,7 +25,8 @@ from collections import Counter
 from datetime import datetime
 
 from engine import config
-from storage.replay_recorder import GameRecorder, validate_archive_basename, validate_game_id
+from storage.replay_recorder import GameRecorder
+from storage.path_validation import validate_archive_basename, validate_game_id
 from storage.immutable_log import freeze_log_row
 # ★V6.3 角色多态：解析工具与角色类下沉到 roles.py（roles 不反向 import 本模块 → 无循环依赖）
 from engine.roles import create_role, parse_seat, validate_board_roles
