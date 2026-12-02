@@ -3,6 +3,7 @@ import io
 import json
 import zipfile
 import tempfile
+import sys
 import threading
 import time
 import unittest
@@ -97,6 +98,39 @@ class AppIntegrationTests(unittest.TestCase):
         self.assertEqual(service.snapshot().last_event_type, "human_input_required")
         self.app.session_state["game_service"] = service
         return engine, service, human_seat
+
+    def test_app_starts_when_save_package_module_is_missing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            saves = Path(folder) / "saves"
+            replays = Path(folder) / "replays"
+            saves.mkdir()
+            replays.mkdir()
+            with (
+                patch(
+                    "storage.session_storage.storage_paths",
+                    return_value=(str(saves), str(replays)),
+                ),
+                patch.dict(sys.modules, {"storage.save_package": None}),
+            ):
+                degraded = AppTest.from_file(str(APP), default_timeout=10).run()
+
+        self.assertFalse(degraded.exception, [e.message for e in degraded.exception])
+        self.assertTrue(any(
+            "临时禁用存档导入、读取和下载" in item.value
+            for item in degraded.warning
+        ))
+        self.assertTrue(any(
+            "SWV-20261202-PR41-SAVE-DEGRADED-V1" in item.value
+            for item in degraded.caption
+        ))
+        upload = next(
+            item for item in degraded.get("file_uploader")
+            if item.label == "导入私密进度存档（JSON）"
+        )
+        self.assertTrue(upload.disabled)
+        service = degraded.session_state["game_service"]
+        if service is not None:
+            service.close("degraded_import_guard_test_cleanup")
 
     def test_manual_save_load_resume_and_reset(self):
         self.start_manual()
