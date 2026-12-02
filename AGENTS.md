@@ -46,7 +46,7 @@ A request to "continue" authorizes progress within already-approved scope. It do
 ## Engineering workflow
 
 1. Work from a fresh branch based on the verified current `main`.
-2. Keep each PR focused. Link the governing Issue and state scope, exclusions, migration impact, and acceptance criteria.
+2. Keep each PR focused. Use `.github/pull_request_template.md`, link the governing Issue, and state scope, exclusions, migration impact, and acceptance criteria.
 3. Add regression tests for behavior changes. Tests must be deterministic, use synthetic fixtures, and must not call paid model APIs.
 4. Preserve the Python engine as the authoritative rules/state layer. Treat model responses, uploaded saves, replay files, room invitations, and browser values as untrusted input.
 5. Preserve server-side authorization and validation. UI hiding is not an access-control boundary. Do not weaken save/schema/path validation to make a test pass.
