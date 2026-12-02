@@ -1,4 +1,3 @@
-import copy
 import json
 import os
 import tempfile
@@ -30,10 +29,12 @@ def valid_payload():
             "hard_facts": "",
             "summary": "",
             "recent": [],
-            "public_evidence": [],
-            "public_cursor": 0,
-            "public_seen": [],
-            "decisions": [],
+            "public_evidence": ([{"id": 17, "seat": 4, "phase": "第1天", "text": "公开发言"}]
+                                if seat == 1 else []),
+            "public_cursor": 17 if seat == 1 else 0,
+            "public_seen": [17] if seat == 1 else [],
+            "decisions": ([{"kind": "vote", "action": {"vote_target": 4}, "basis": "公开证据"}]
+                          if seat == 1 else []),
             "_action_context": {},
         }
         for seat, role in enumerate(roles, start=1)
@@ -58,7 +59,12 @@ def valid_payload():
         "sheriff": None,
         "wolves": [1, 2, 3, 4],
         "role_seats": {"平民": 8, "预言家": 9, "女巫": 10, "猎人": 11, "守卫": 12},
-        "role_skills": {str(seat): {} for seat in range(1, 13)},
+        "role_skills": {
+            **{str(seat): {} for seat in range(1, 13)},
+            "9": {"checks": [[4, "狼人"]]},
+            "10": {"antidote": False, "poison": True, "history": [[1, "解药", 4]]},
+            "12": {"last": None, "history": [[1, None]]},
+        },
         "election_state": 0,
         "war_board": None,
         "election_speeches": [],
@@ -215,6 +221,44 @@ class PortableSaveTests(unittest.TestCase):
         ):
             with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
                 validate_save_payload(encoded(payload))
+
+    def test_rejects_missing_private_memory_and_malformed_role_histories(self):
+        missing_memory = valid_payload()
+        missing_memory["manager"].pop("agent_memory")
+        with self.assertRaisesRegex(ValueError, "私有记忆"):
+            validate_save_payload(encoded(missing_memory))
+
+        missing_system = valid_payload()
+        missing_system["manager"]["agent_memory"]["1"]["system"] = None
+        with self.assertRaisesRegex(ValueError, "system 缺失"):
+            validate_save_payload(encoded(missing_system))
+
+        bad_seer_history = valid_payload()
+        bad_seer_history["engine"]["role_skills"]["9"]["checks"] = [[4]]
+        with self.assertRaisesRegex(ValueError, "字段数量"):
+            validate_save_payload(encoded(bad_seer_history))
+
+        bad_witch_history = valid_payload()
+        bad_witch_history["engine"]["role_skills"]["10"]["history"] = [[1, "解药+毒药", 4]]
+        with self.assertRaisesRegex(ValueError, "药剂类型"):
+            validate_save_payload(encoded(bad_witch_history))
+
+    def test_rejects_malformed_public_evidence_and_known_board_mismatch(self):
+        bad_evidence = valid_payload()
+        bad_evidence["manager"]["agent_memory"]["1"]["public_evidence"] = [
+            {"id": 17, "seat": 4, "phase": "第1天"}
+        ]
+        with self.assertRaisesRegex(ValueError, "text 缺失"):
+            validate_save_payload(encoded(bad_evidence))
+
+        bad_board = valid_payload()
+        bad_board["engine"]["board_name"] = "12人标准预女猎守"
+        bad_board["engine"]["players"]["12"]["role"] = "骑士"
+        bad_board["engine"]["role_seats"] = {
+            "平民": 8, "预言家": 9, "女巫": 10, "猎人": 11, "骑士": 12
+        }
+        with self.assertRaisesRegex(ValueError, "板子角色分布"):
+            validate_save_payload(encoded(bad_board))
 
     def test_public_seen_uses_event_ids_not_player_seats(self):
         payload = valid_payload()
