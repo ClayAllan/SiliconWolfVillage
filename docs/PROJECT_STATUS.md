@@ -2,7 +2,7 @@
 
 > Snapshot date: 2026-12-02 (UTC)  
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `e360815155a3f2c14a3a076613a680708bda86ab`
+> Main SHA at snapshot: `5eb747930b59eb5d0d718e3d8d5d39b112cda146`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting.
 
@@ -24,7 +24,10 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 - PR #48 application cleanup: 303 tests passed on each Python version; wheel builds passed.
 - PR #50 documentation-only audit update: Python 3.11/3.12/3.14 each passed 303 tests, wheel build passed, and Browser ZIP download passed.
 - PR #52 human gameplay test coverage: Python 3.11/3.12/3.14 each passed 311 tests, wheel build passed, Browser ZIP download passed, and Codex reviewed exact HEAD `16ad53ca9e57dc4baef0876cb4abcc61e6a14d8f` with no findings.
-- Latest main run [46820351608](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46820351608) on `e360815155a3f2c14a3a076613a680708bda86ab`: Python 3.11/3.12/3.14 each passed 311 tests and wheel build; Browser ZIP is intentionally skipped on push-to-main.
+- Main run [46820351608](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46820351608) on `e360815155a3f2c14a3a076613a680708bda86ab`: Python 3.11/3.12/3.14 each passed 311 tests and wheel build; Browser ZIP is intentionally skipped on push-to-main.
+- PR #56 exact HEAD `06fa2b6b5ecb7c674bcd9ee75def94725ea12ddb` passed Python 3.11/3.12/3.14 and Browser ZIP checks; Codex re-reviewed that exact final HEAD with no findings after a P3 link correction.
+- Latest main run [46823170626](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823170626) on `5eb747930b59eb5d0d718e3d8d5d39b112cda146`: 311 tests and wheel build passed on all three Python versions.
+- Latest production smoke [46823301694](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823301694) on `5eb747930b59eb5d0d718e3d8d5d39b112cda146`: exact `SWV-20261202-PR48-SAVE-READY-V1` marker confirmed, HTTP 200.
 - Browser ZIP download is required on pull requests and skipped on push-to-main (PR #47). This avoids duplicate Chromium installation after the exact source revision has already passed pre-merge.
 - Full-app Chromium zero-API preview is a separate PR check.
 - Deployment smoke must confirm the exact expected READY marker. HTTP 200 alone is insufficient.
@@ -47,6 +50,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 | #52 | Expand human role action tests and add live acceptance checklist | Merged |
 | #54 | Refresh project handoff after human acceptance coverage | Merged |
 | #55 | Refresh project handoff after deployment smoke | Merged |
+| #56 | Establish GitHub-backed project memory and agent workflow | Merged |
 
 SWV-AUD-010 is complete and is not pending work.
 
@@ -68,4 +72,4 @@ SWV-AUD-010 is complete and is not pending work.
 
 ## 6. Handoff instructions
 
-Repository-wide agent rules are in [`AGENTS.md`](../AGENTS.md). Start with [`docs/PROJECT_MEMORY.md`](PROJECT_MEMORY.md), then verify live `main`, open PRs/issues, current checks, and latest deployment smoke. Use [`docs/SESSION_HANDOFF_TEMPLATE.md`](SESSION_HANDOFF_TEMPLATE.md) when opening a new ChatGPT session. Record Owner decisions in [`docs/decisions/OWNER_DECISIONS.md`](decisions/OWNER_DECISIONS.md) and significant completed work in [`docs/WORKLOG.md`](WORKLOG.md). Historical audit reports are evidence, not current status.
+Repository-wide agent rules are in [`AGENTS.md`](../AGENTS.md). Start with [`docs/PROJECT_MEMORY.md`](PROJECT_MEMORY.md), then verify live `main`, open PRs/issues, current checks, and latest deployment smoke. Use [`docs/SESSION_HANDOFF_TEMPLATE.md`](SESSION_HANDOFF_TEMPLATE.md) when opening a new ChatGPT session. Record Owner decisions in [`docs/decisions/OWNER_DECISIONS.md`](decisions/OWNER_DECISIONS.md) and significant completed work in [`docs/WORKLOG.md`](WORKLOG.md). Historical audit reports are evidence, not current status. The memory workflow was merged in PR #56; follow-up state synchronization is recorded in this entry.
