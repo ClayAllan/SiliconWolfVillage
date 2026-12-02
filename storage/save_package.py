@@ -17,6 +17,8 @@ from pathlib import Path
 from engine.roles import ROLE_CLASSES
 from storage.replay_recorder import validate_archive_basename, validate_game_id
 
+# Increment when the validated public API or its trust boundary changes.
+SAVE_PACKAGE_API_VERSION = 1
 MAX_SAVE_PACKAGE_BYTES = 16 * 1024 * 1024
 MAX_JSON_DEPTH = 64
 MAX_JSON_NODES = 300_000
