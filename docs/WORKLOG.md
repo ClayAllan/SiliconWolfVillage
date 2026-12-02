@@ -34,6 +34,17 @@
 - **Deployment evidence:** latest smoke remains [Run #46823301694](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823301694), which confirmed the exact READY marker and HTTP 200 on the prior runtime-equivalent main. PR #57 was documentation-only and introduced no runtime change.
 - **Current open work:** Issue #53 remains the only open issue; no open PRs. Manual gameplay and browser v6 save export/import/restore acceptance remain unverified.
 
+## 2026-12-02 — Status snapshot and work-log loop closed
+
+- **Merge commit / main SHA:** `7aca27aab9c950666027875522f4b0dccd93d1e5`.
+- **PR:** [#58 — Synchronize project memory after PR57](https://github.com/ClayAllan/SiliconWolfVillage/pull/58), merged.
+- **Exact reviewed PR HEAD:** `0c388ec4f492bcebabef3f85a792d022ec759b1a`; Codex exact-HEAD review completed with no findings.
+- **PR checks:** [Run #46824202018](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46824202018) — Python 3.11/3.12/3.14 and Browser ZIP download passed.
+- **Post-merge main CI:** [Run #46824520982](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46824520982) — 311 tests and wheel build passed on Python 3.11, 3.12, and 3.14.
+- **Post-merge production smoke:** [Run #46824643094](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46824643094) — exact READY marker confirmed, HTTP 200.
+- **Process refinement:** status/work-log-only PRs no longer trigger recursive status-only PRs. Each session must query live GitHub; the snapshot SHA records the state described, while a status-only merge SHA is recorded in this append-only log.
+- **Current open work:** Issue #53 remains the only open issue; no open PRs. Manual human gameplay and browser v6 save acceptance remain unverified.
+
 ## Append new entries
 
 For each meaningful milestone, record:
