@@ -119,3 +119,7 @@ The new deployment identity is `SWV-20261202-PR46-SAVE-READY-V1` / `SWV-20261202
 
 
 The CI matrix is expanded to Python 3.14 as well as 3.11 and 3.12 because the production diagnostic identified Streamlit Cloud's runtime as Python 3.14.
+
+## 11. Post-merge CI efficiency
+
+The real-browser ZIP download check remains required on pull requests, where it validates the candidate code before merge. It is skipped on push-to-main because the same exact source has already passed the required pre-merge check. This avoids repeating Chromium installation after merge and allows the post-merge deployment smoke to start promptly. Python 3.11 / 3.12 / 3.14 regression suites and wheel builds still run on both PR and main pushes.
