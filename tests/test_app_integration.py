@@ -136,6 +136,12 @@ class AppIntegrationTests(unittest.TestCase):
             "SWV-20261202-PR44-SAVE-DEGRADED-V1" in item.value
             for item in degraded.caption
         ))
+        self.assertTrue(any(
+            "存档加载诊断（临时）：" in item.value
+            and "ImportError:" in item.value
+            and "source=present" in item.value
+            for item in degraded.caption
+        ))
         upload = next(
             item for item in degraded.get("file_uploader")
             if item.label == "导入私密进度存档（JSON）"
