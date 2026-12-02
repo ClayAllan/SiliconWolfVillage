@@ -110,6 +110,52 @@ def encoded(payload):
 
 
 class PortableSaveTests(unittest.TestCase):
+    def test_real_engine_and_agent_manager_export_restore_round_trip(self):
+        from agent.ai_agent import AgentManager
+        from engine import config
+        from engine.game_engine import GameEngine
+
+        manager = AgentManager(
+            api_key="offline-test-key",
+            base_url="https://api.deepseek.com",
+            good_model="offline-test",
+            wolf_model="offline-test",
+            fallback_model="",
+        )
+        restored_manager = None
+        try:
+            engine = GameEngine(manager)
+            engine.setup(config.GAME_BOARDS[config.DEFAULT_BOARD])
+            payload = {
+                "version": "v6",
+                "saved_at": "20261202_090000",
+                "meta": {"day": engine.day, "phase": engine.phase, "winner": engine.winner,
+                         "alive": len(engine.alive_seats())},
+                "engine": engine.export_state(),
+                "manager": manager.export_state(),
+            }
+            normalized = validate_save_payload(encoded(payload))
+            restored_manager = AgentManager(
+                api_key="offline-test-key",
+                base_url="https://api.deepseek.com",
+                good_model="offline-test",
+                wolf_model="offline-test",
+                fallback_model="",
+            )
+            restored_manager.load_state(normalized["manager"])
+            restored_engine = GameEngine(restored_manager)
+            restored_engine.load_state(normalized["engine"])
+            self.assertEqual(restored_engine.wolves, engine.wolves)
+            self.assertEqual(
+                {seat: role.role_name for seat, role in restored_engine.roles.items()},
+                {seat: role.role_name for seat, role in engine.roles.items()},
+            )
+            self.assertEqual(restored_manager.agent_memory[1]["role"], engine.players[1]["role"])
+        finally:
+            manager.shutdown()
+            if restored_manager is not None:
+                restored_manager.shutdown()
+
     def test_valid_v6_save_is_stored_with_server_generated_name(self):
         raw = encoded(valid_payload())
         with tempfile.TemporaryDirectory() as directory:
