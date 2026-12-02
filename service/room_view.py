@@ -52,7 +52,13 @@ def _project_public_log(engine, *, omniscient=False):
     return rows
 
 
-def project_room(engine, view="public", seat=None, *, public_log_rows=None):
+def _project_reasoning_row(row):
+    """Return only the reasoning fields authorized for a room audience."""
+    return {key: str(row.get(key, "")) for key in ("label", "reasoning", "speech")}
+
+
+def project_room(engine, view="public", seat=None, *, public_log_rows=None,
+                 include_reasoning=True):
     """Capture knowledge at this publication boundary, never reconstruct it from a final state."""
     audience_key(view, seat)
     god = view == "omniscient"
@@ -70,8 +76,10 @@ def project_room(engine, view="public", seat=None, *, public_log_rows=None):
     reasoning = {}
     skills = {}
     for s in (engine.players if god else [seat] if view == "seat" else []):
-        reasoning[str(s)] = [{k: str(r.get(k, "")) for k in ("label", "reasoning", "speech")}
-                             for r in engine.reasoning_log.get(s, [])]
+        if include_reasoning:
+            reasoning[str(s)] = [
+                _project_reasoning_row(row) for row in engine.reasoning_log.get(s, [])
+            ]
         skills[str(s)] = deepcopy(engine.roles[s].skill_state())
     current = engine.current_speaker if god else getattr(engine, "public_speaker", None)
     if view == "seat" and engine.current_speaker == seat:
