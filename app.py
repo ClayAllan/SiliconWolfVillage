@@ -30,8 +30,14 @@ def _load_save_package_api():
     """
     try:
         importlib.invalidate_caches()
-        module = importlib.import_module("storage.save_package")
-        module = importlib.reload(module)
+        module_path = Path(__file__).resolve().parent / "storage" / "save_package.py"
+        spec = importlib.util.spec_from_file_location("storage.save_package", module_path)
+        if spec is None or spec.loader is None:
+            raise ImportError("private save module source is unavailable")
+        # Execute into a fresh namespace rather than reloading a retained sys.modules
+        # object: reload preserves names that disappeared from a newer source file.
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
         required = (
             "store_uploaded_save",
             "load_save_file",
