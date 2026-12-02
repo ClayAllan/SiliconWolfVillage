@@ -19,6 +19,7 @@ Read [AGENTS.md](../AGENTS.md) before acting. It contains the mandatory collabor
 | [decisions/OWNER_DECISIONS.md](decisions/OWNER_DECISIONS.md) | Explicit Owner decisions, deferred decisions, constraints and supersession history | Append; never invent or silently rewrite a decision |
 | [WORKLOG.md](WORKLOG.md) | Significant milestones and evidence | Append concise dated entries; not a chat transcript |
 | [SESSION_HANDOFF_TEMPLATE.md](SESSION_HANDOFF_TEMPLATE.md) | Minimal prompt for a fresh ChatGPT session | Update only if the startup protocol changes |
+| [pull_request_template.md](../.github/pull_request_template.md) | Enforces issue linkage, exact-SHA test evidence, review status, and durable-record updates on every PR | Use for every pull request |
 | [README.md](README.md) | User-facing project introduction and capabilities | Update for user-visible product changes |
 | [audits/](audits/) | Dated technical findings, evidence, fixes and residual risks | Preserve historical context; append status updates rather than falsifying the original baseline |
 | [manuals/](manuals/) | Current operational and technical procedures | Update when procedures or acceptance criteria change |
