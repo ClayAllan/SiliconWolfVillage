@@ -74,3 +74,17 @@ If the deployment shows the DEGRADED marker, private-save operations remain inte
 After PR #43 merged as `accfbc22697e8e12e3a273ed08a140ee2b02b9c0`, deployment smoke run `46808796004` still observed the PR #41 DEGRADED marker. PR #43 had not changed the marker, so that observation could not distinguish whether Streamlit Cloud was serving the PR #42 or PR #43 source tree. It is therefore not evidence that the PR #43 code itself was deployed and failed.
 
 The next verification uses a unique `SWV-20261202-PR44-SAVE-READY-V1` / `SWV-20261202-PR44-SAVE-DEGRADED-V1` pair. A READY result will prove the new build is serving with the complete save API; a DEGRADED result will prove the new build is serving but the save loader still fails; absence of both markers will indicate the expected build has not reached Streamlit Cloud within the smoke window.
+
+
+## 7. Runtime diagnostic follow-up — 2026-12-02
+
+The PR #44 exact-build smoke confirms that Streamlit Cloud serves the PR #44 app but reports the save package as DEGRADED. The browser-visible marker alone does not expose the server-side exception, and the GitHub Actions job cannot access Streamlit Cloud's private server logs.
+
+This follow-up adds a temporary, path-redacted diagnostic caption when the save loader fails. It reports only:
+- Python major/minor version;
+- whether the expected `storage/save_package.py` source file exists;
+- the loader class;
+- the final traceback frame basename and line;
+- a sanitized exception category/message (module names and import errors only; no absolute paths or traceback).
+
+The deployment smoke captures a screenshot and prints that diagnostic when it observes the exact PR #44 DEGRADED marker. This is diagnostic instrumentation only: it does not enable save operations, weaken schema validation, or claim to fix the underlying import failure. Remove the temporary UI diagnostic after the production failure is resolved.
