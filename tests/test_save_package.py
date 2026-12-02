@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from storage.save_package import (
     MAX_SAVE_PACKAGE_BYTES,
@@ -325,6 +326,23 @@ class PortableSaveTests(unittest.TestCase):
                 self.skipTest("当前平台不支持创建符号链接")
             with self.assertRaisesRegex(ValueError, "符号链接"):
                 load_save_file(link.name, directory)
+
+    def test_normalized_import_size_is_checked_before_creating_a_file(self):
+        payload = valid_payload()
+        for field in ("wolves", "role_seats", "published_alive", "role_skills"):
+            payload["engine"].pop(field, None)
+        raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        normalized = validate_save_payload(raw)
+        normalized_size = len(
+            json.dumps(normalized, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        )
+        self.assertGreater(normalized_size, len(raw))
+
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("storage.save_package.MAX_SAVE_PACKAGE_BYTES", len(raw) + 1):
+                with self.assertRaisesRegex(ValueError, "规范化后的存档超过 16 MiB"):
+                    store_uploaded_save(raw, directory)
+            self.assertEqual(list(Path(directory).iterdir()), [])
 
     def test_failed_import_does_not_create_partial_file(self):
         with tempfile.TemporaryDirectory() as directory:
