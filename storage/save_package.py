@@ -627,10 +627,13 @@ def store_uploaded_save(raw: bytes, directory: str | Path) -> str:
         day = 0
     name = f"portable_D{day}_{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}.json"
     target = root / name
+    encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(encoded) > MAX_SAVE_PACKAGE_BYTES:
+        raise ValueError("规范化后的存档超过 16 MiB 上限，未导入")
     descriptor, temporary_name = tempfile.mkstemp(prefix=".portable-save-", suffix=".tmp", dir=root)
     try:
         with os.fdopen(descriptor, "wb") as handle:
-            handle.write(json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8"))
+            handle.write(encoded)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary_name, target)
