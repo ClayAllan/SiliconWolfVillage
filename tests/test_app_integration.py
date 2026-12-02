@@ -133,15 +133,10 @@ class AppIntegrationTests(unittest.TestCase):
             for item in degraded.warning
         ))
         self.assertTrue(any(
-            "SWV-20261202-PR46-SAVE-DEGRADED-V1" in item.value
+            "SWV-20261202-PR48-SAVE-DEGRADED-V1" in item.value
             for item in degraded.caption
         ))
-        self.assertTrue(any(
-            "存档加载诊断（临时）：" in item.value
-            and "ImportError:" in item.value
-            and "source=present" in item.value
-            for item in degraded.caption
-        ))
+
         upload = next(
             item for item in degraded.get("file_uploader")
             if item.label == "导入私密进度存档（JSON）"
@@ -183,11 +178,14 @@ class AppIntegrationTests(unittest.TestCase):
                     degraded.exception,
                     [error.message for error in degraded.exception],
                 )
-                diagnostic = next(
-                    item.value for item in degraded.caption
-                    if "存档加载诊断（临时）：" in item.value
-                )
-                self.assertIn(f"{error_type.__name__}: <empty message>", diagnostic)
+                self.assertTrue(any(
+                    "SWV-20261202-PR48-SAVE-DEGRADED-V1" in item.value
+                    for item in degraded.caption
+                ))
+                self.assertTrue(any(
+                    "临时禁用存档导入、读取和下载" in item.value
+                    for item in degraded.warning
+                ))
                 service = degraded.session_state["game_service"]
                 if service is not None:
                     service.close("empty_save_loader_error_test_cleanup")
@@ -216,7 +214,7 @@ class AppIntegrationTests(unittest.TestCase):
 
         self.assertFalse(fresh.exception, [e.message for e in fresh.exception])
         self.assertTrue(any(
-            "SWV-20261202-PR46-SAVE-READY-V1" in item.value
+            "SWV-20261202-PR48-SAVE-READY-V1" in item.value
             for item in fresh.caption
         ))
         self.assertFalse(any(
@@ -649,7 +647,7 @@ class AppIntegrationTests(unittest.TestCase):
         )
         self.assertFalse(download.disabled)
         captions = [item.value for item in self.app.caption]
-        self.assertTrue(any("部署验收标记：SWV-20261202-PR46-SAVE-READY-V1" in value for value in captions))
+        self.assertTrue(any("部署验收标记：SWV-20261202-PR48-SAVE-READY-V1" in value for value in captions))
         self.assertTrue(any("ZIP 已在当前会话中准备并缓存" in value and "bytes" in value for value in captions))
         # Consent prepares the ZIP once. The ordinary download widget must
         # keep re-registering the same bytes across full-page auto-refresh reruns.
