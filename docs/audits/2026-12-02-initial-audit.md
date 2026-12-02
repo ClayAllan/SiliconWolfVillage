@@ -48,3 +48,13 @@
 - GitHub Actions 的 Python 3.11/3.12 全量测试与 wheel 构建须通过。
 - 合并前需复核实际 PR HEAD，尤其是存档路径边界、观战权限及魔术师技能结算。
 - “本轮修复”表示代码与回归用例已提交；CI 和独立复审通过前不视为正式验收。
+
+
+## SWV-AUD-013 status update — 2026-12-02
+
+The contribution and security-governance drafts have now been prepared in the repository:
+- `CONTRIBUTING.md`: development setup, test expectations, focused PR workflow, review gates, and privacy/security expectations.
+- `SECURITY.md`: private vulnerability-reporting guidance, sensitive areas, safe reproduction expectations, and coordinated-disclosure handling without an unsupported response-time promise.
+- `README.md`: links to both policies and an explicit notice that no license has been selected.
+
+**License remains unresolved and is intentionally not included.** The repository Owner must select and authorize a license before a LICENSE file is added. This PR does not grant or imply an open-source license.
