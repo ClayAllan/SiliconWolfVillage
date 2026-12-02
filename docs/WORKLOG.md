@@ -24,6 +24,16 @@
 - **Durable records now in repository:** root `AGENTS.md`; `docs/PROJECT_MEMORY.md`; append-only `docs/decisions/OWNER_DECISIONS.md` and `docs/WORKLOG.md`; `docs/SESSION_HANDOFF_TEMPLATE.md`; `.github/pull_request_template.md`; refreshed status, docs index and audit status.
 - **Current open work:** Issue #53 remains open for manual human gameplay and v6 browser save export/import/restore. The license selection remains deferred under DEC-001.
 
+## 2026-12-02 — Project memory status synchronization merged
+
+- **Merge commit / main SHA:** `43d5a232ad1307e539ad35ac292818bce77719a6`.
+- **PR:** [#57 — Record project memory system merge and verified main state](https://github.com/ClayAllan/SiliconWolfVillage/pull/57), merged.
+- **Exact reviewed PR HEAD:** `b0c0df474bf790c7101d42d7bd7164ad5e079432`; Codex exact-HEAD review completed with no findings.
+- **PR checks:** [Run #46823631739](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823631739) — Python 3.11/3.12/3.14 and Browser ZIP download passed.
+- **Post-merge main CI:** [Run #46823888155](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823888155) — 311 tests and wheel build passed on Python 3.11, 3.12, and 3.14.
+- **Deployment evidence:** latest smoke remains [Run #46823301694](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823301694), which confirmed the exact READY marker and HTTP 200 on the prior runtime-equivalent main. PR #57 was documentation-only and introduced no runtime change.
+- **Current open work:** Issue #53 remains the only open issue; no open PRs. Manual gameplay and browser v6 save export/import/restore acceptance remain unverified.
+
 ## Append new entries
 
 For each meaningful milestone, record:

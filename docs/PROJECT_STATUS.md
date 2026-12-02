@@ -2,7 +2,7 @@
 
 > Snapshot date: 2026-12-02 (UTC)  
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `5eb747930b59eb5d0d718e3d8d5d39b112cda146`
+> Main SHA at snapshot: `43d5a232ad1307e539ad35ac292818bce77719a6`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting.
 
@@ -15,7 +15,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
   - Smoke run [46813564399](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46813564399): `SWV-20261202-PR46-SAVE-READY-V1`, HTTP 200, exact build confirmed.
   - Smoke run [46813872605](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46813872605): same exact READY marker, HTTP 200, exact build confirmed.
 - PR #48 removed temporary public diagnostics and changed the marker to `SWV-20261202-PR48-SAVE-READY-V1`.
-- PR #48 production verification is complete: smoke run [46814697467](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46814697467) confirmed `SWV-20261202-PR48-SAVE-READY-V1`, HTTP 200, and `Deployed Streamlit build confirmed`. Subsequent main-branch smoke runs [46815553974](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46815553974), [46819858045](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46819858045), and latest [46820492246](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46820492246) reconfirmed the exact READY marker and HTTP 200. PRs #50–#55 changed only documentation/tests, not runtime code; the deployed application remains the PR #48 READY build.
+- PR #48 production verification is complete: smoke run [46814697467](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46814697467) confirmed `SWV-20261202-PR48-SAVE-READY-V1`, HTTP 200, and `Deployed Streamlit build confirmed`. Subsequent main-branch smoke runs [46815553974](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46815553974), [46819858045](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46819858045), and latest [46820492246](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46820492246) reconfirmed the exact READY marker and HTTP 200. PRs #50–#57 changed only documentation/tests, not runtime code; the deployed application remains the PR #48 READY build.
 - The app fails closed: if the complete v6 validation API cannot load, save import/restore/export remain disabled. Never bypass schema validation.
 
 ## 2. CI and release gates
@@ -26,8 +26,9 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 - PR #52 human gameplay test coverage: Python 3.11/3.12/3.14 each passed 311 tests, wheel build passed, Browser ZIP download passed, and Codex reviewed exact HEAD `16ad53ca9e57dc4baef0876cb4abcc61e6a14d8f` with no findings.
 - Main run [46820351608](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46820351608) on `e360815155a3f2c14a3a076613a680708bda86ab`: Python 3.11/3.12/3.14 each passed 311 tests and wheel build; Browser ZIP is intentionally skipped on push-to-main.
 - PR #56 exact HEAD `06fa2b6b5ecb7c674bcd9ee75def94725ea12ddb` passed Python 3.11/3.12/3.14 and Browser ZIP checks; Codex re-reviewed that exact final HEAD with no findings after a P3 link correction.
-- Latest main run [46823170626](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823170626) on `5eb747930b59eb5d0d718e3d8d5d39b112cda146`: 311 tests and wheel build passed on all three Python versions.
-- Latest production smoke [46823301694](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823301694) on `5eb747930b59eb5d0d718e3d8d5d39b112cda146`: exact `SWV-20261202-PR48-SAVE-READY-V1` marker confirmed, HTTP 200.
+- Main run [46823170626](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823170626) on `5eb747930b59eb5d0d718e3d8d5d39b112cda146`: 311 tests and wheel build passed on all three Python versions.
+- Latest main run [46823888155](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823888155) on `43d5a232ad1307e539ad35ac292818bce77719a6`: 311 tests and wheel build passed on all three Python versions.
+- Latest production smoke [46823301694](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823301694) on `5eb747930b59eb5d0d718e3d8d5d39b112cda146`: exact `SWV-20261202-PR48-SAVE-READY-V1` marker confirmed, HTTP 200. PR #57 since that smoke changed documentation only; no runtime changes have occurred.
 - Browser ZIP download is required on pull requests and skipped on push-to-main (PR #47). This avoids duplicate Chromium installation after the exact source revision has already passed pre-merge.
 - Full-app Chromium zero-API preview is a separate PR check.
 - Deployment smoke must confirm the exact expected READY marker. HTTP 200 alone is insufficient.
@@ -51,6 +52,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 | #54 | Refresh project handoff after human acceptance coverage | Merged |
 | #55 | Refresh project handoff after deployment smoke | Merged |
 | #56 | Establish GitHub-backed project memory and agent workflow | Merged |
+| #57 | Record project memory system merge and verified main state | Merged |
 
 SWV-AUD-010 is complete and is not pending work.
 
