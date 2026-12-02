@@ -123,3 +123,14 @@ The CI matrix is expanded to Python 3.14 as well as 3.11 and 3.12 because the pr
 ## 11. Post-merge CI efficiency
 
 The real-browser ZIP download check remains required on pull requests, where it validates the candidate code before merge. It is skipped on push-to-main because the same exact source has already passed the required pre-merge check. This avoids repeating Chromium installation after merge and allows the post-merge deployment smoke to start promptly. Python 3.11 / 3.12 / 3.14 regression suites and wheel builds still run on both PR and main pushes.
+
+
+## 12. Production recovery confirmed — 2026-12-02
+
+Two post-merge deployment smoke runs confirmed the exact PR #46 READY marker:
+- Run `46813564399`, main application merge `9b40de17bdac4bfe8daacd4e41472313090566b1`.
+- Run `46813872605`, latest main at that point `d503f6ed24c5b729019ee5ed6a2cecc9c68b91d7`.
+
+Both reported `SWV-20261202-PR46-SAVE-READY-V1`, HTTP 200, and `Deployed Streamlit build confirmed`. The degraded-mode screenshot step was skipped, as expected for READY. This is the first confirmed production recovery after the stale recorder-cache failure.
+
+PR #48 removes the temporary public diagnostic caption and diagnostic helper. The loader continues to log the full exception server-side and continues to fail closed. The next exact-build smoke will require `SWV-20261202-PR48-SAVE-READY-V1`.
