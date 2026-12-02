@@ -15,7 +15,7 @@ import uuid
 from pathlib import Path
 
 from engine.roles import ROLE_CLASSES
-from storage.replay_recorder import validate_archive_basename, validate_game_id
+from storage.path_validation import validate_archive_basename, validate_game_id
 
 # Increment when the validated public API or its trust boundary changes.
 SAVE_PACKAGE_API_VERSION = 1
