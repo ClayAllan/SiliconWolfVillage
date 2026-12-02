@@ -200,14 +200,16 @@ def _validate_memory(manager, players):
         memory = {}
         manager["agent_memory"] = memory
     _validate_seat_keys(memory, "manager.agent_memory")
+    if set(memory) != {str(seat) for seat in range(1, 13)}:
+        _invalid("manager.agent_memory 必须完整包含 1 至 12 号玩家的私有记忆")
     for key, value in memory.items():
         path = f"manager.agent_memory.{key}"
         row = _require_dict(value, path)
         seat = int(key)
-        if row.get("role") is not None:
-            _require_string(row["role"], f"{path}.role")
-            if row["role"] != players[seat]["role"]:
-                _invalid(f"{path}.role 与引擎中的真实身份不一致")
+        if row.get("role") != players[seat]["role"]:
+            _invalid(f"{path}.role 与引擎中的真实身份不一致")
+        if row.get("system") is None:
+            _invalid(f"{path}.system 缺失，无法安全恢复该玩家的身份提示")
         if row.get("system") is not None:
             system = row["system"]
             if isinstance(system, str):
