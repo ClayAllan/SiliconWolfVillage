@@ -17,7 +17,7 @@ from ui.ui_preview import preview_engine
 from service.view_projection import project_view, faction_counts, project_api_health
 from agent.model_protocol import ERROR_LABELS
 from storage.session_storage import storage_paths
-from storage.save_package import store_uploaded_save, MAX_SAVE_PACKAGE_BYTES
+from storage.save_package import store_uploaded_save, load_save_file, MAX_SAVE_PACKAGE_BYTES
 # Import only the long-standing archive API. Keep session-cache helpers local so
 # a staggered Streamlit Cloud rollout cannot fail at startup when app.py is newer
 # than storage/archive_zip.py.
@@ -367,8 +367,7 @@ def list_saves() -> list:
 
 def load_game(filename, api_key, base_url, good_model, wolf_model, temperature, agent_timeout,
               *, provider_mode="auto", thinking=True, reasoning_effort="low"):
-    with open(os.path.join(SAVE_DIR, filename), "r", encoding="utf-8") as f:
-        payload = json.load(f)
+    payload = load_save_file(filename, SAVE_DIR)
     manager = AgentManager(api_key=api_key, base_url=base_url,
                            good_model=good_model, wolf_model=wolf_model,
                            temperature=temperature, agent_timeout=int(agent_timeout),
