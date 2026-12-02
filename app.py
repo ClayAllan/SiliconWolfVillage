@@ -138,9 +138,9 @@ from ui.feed_ui import render_feed
 # 手动进度存档与自动终局档案分开保存。
 # 该标记用于区分线上实际运行的构建与尚未部署的 main/PR 代码。
 APP_BUILD_MARKER = (
-    "SWV-20261202-PR45-SAVE-READY-V1"
+    "SWV-20261202-PR46-SAVE-READY-V1"
     if SAVE_PACKAGE_AVAILABLE
-    else "SWV-20261202-PR45-SAVE-DEGRADED-V1"
+    else "SWV-20261202-PR46-SAVE-DEGRADED-V1"
 )
 _PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 

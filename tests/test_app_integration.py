@@ -133,7 +133,7 @@ class AppIntegrationTests(unittest.TestCase):
             for item in degraded.warning
         ))
         self.assertTrue(any(
-            "SWV-20261202-PR45-SAVE-DEGRADED-V1" in item.value
+            "SWV-20261202-PR46-SAVE-DEGRADED-V1" in item.value
             for item in degraded.caption
         ))
         self.assertTrue(any(
@@ -216,7 +216,7 @@ class AppIntegrationTests(unittest.TestCase):
 
         self.assertFalse(fresh.exception, [e.message for e in fresh.exception])
         self.assertTrue(any(
-            "SWV-20261202-PR45-SAVE-READY-V1" in item.value
+            "SWV-20261202-PR46-SAVE-READY-V1" in item.value
             for item in fresh.caption
         ))
         self.assertFalse(any(
@@ -649,7 +649,7 @@ class AppIntegrationTests(unittest.TestCase):
         )
         self.assertFalse(download.disabled)
         captions = [item.value for item in self.app.caption]
-        self.assertTrue(any("部署验收标记：SWV-20261202-PR45-SAVE-READY-V1" in value for value in captions))
+        self.assertTrue(any("部署验收标记：SWV-20261202-PR46-SAVE-READY-V1" in value for value in captions))
         self.assertTrue(any("ZIP 已在当前会话中准备并缓存" in value and "bytes" in value for value in captions))
         # Consent prepares the ZIP once. The ordinary download widget must
         # keep re-registering the same bytes across full-page auto-refresh reruns.

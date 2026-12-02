@@ -1,6 +1,9 @@
+import importlib.util
 import json
 import os
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -124,6 +127,30 @@ class PortableSaveTests(unittest.TestCase):
         self.assertTrue(callable(load_save_file))
         self.assertTrue(callable(store_uploaded_save))
         self.assertTrue(callable(validate_save_payload))
+
+    def test_save_package_load_ignores_stale_replay_recorder_cache(self):
+        stale = types.ModuleType("storage.replay_recorder")
+        module_path = (
+            Path(__file__).resolve().parents[1]
+            / "storage"
+            / "save_package.py"
+        )
+        spec = importlib.util.spec_from_file_location(
+            "storage.save_package_stale_cache_test", module_path
+        )
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        module = importlib.util.module_from_spec(spec)
+
+        with patch.dict(sys.modules, {"storage.replay_recorder": stale}):
+            spec.loader.exec_module(module)
+
+        self.assertEqual(module.SAVE_PACKAGE_API_VERSION, 1)
+        self.assertTrue(callable(module.validate_save_payload))
+        self.assertTrue(callable(module.store_uploaded_save))
+        from storage.path_validation import validate_archive_basename, validate_game_id
+        self.assertIs(module.validate_archive_basename, validate_archive_basename)
+        self.assertIs(module.validate_game_id, validate_game_id)
 
     def test_real_engine_and_agent_manager_export_restore_round_trip(self):
         from agent.ai_agent import AgentManager
