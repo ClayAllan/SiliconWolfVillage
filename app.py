@@ -1210,7 +1210,7 @@ with heading_slot:
     st.markdown('<div class="wv-intro"><div><h1>让推理，发生在圆桌之上。</h1><p>十二个 AI 的身份博弈，从每一句发言开始。</p></div></div>', unsafe_allow_html=True)
     st.caption(f"部署验收标记：{APP_BUILD_MARKER}")
     if _SAVE_PACKAGE_LOAD_DIAGNOSTIC:
-        st.caption(f"存档加载诊断（临时）：{_SAVE_PACKAGE_LOAD_DIAGNOSTIC}")
+        st.caption(f"存档加载诊断（临时）：[{_SAVE_PACKAGE_LOAD_DIAGNOSTIC}]")
 with overview_slot:
     st.markdown(design.overview(engine, current_token_usage(live_engine), demo=is_preview), unsafe_allow_html=True)
 
