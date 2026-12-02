@@ -152,6 +152,7 @@ class AppIntegrationTests(unittest.TestCase):
             service.close("degraded_import_guard_test_cleanup")
 
     def test_empty_save_loader_exceptions_keep_app_startable(self):
+        real_module_from_spec = importlib.util.module_from_spec
         for error_type in (ImportError, AttributeError):
             with self.subTest(error_type=error_type.__name__):
                 with tempfile.TemporaryDirectory() as folder:
@@ -166,7 +167,11 @@ class AppIntegrationTests(unittest.TestCase):
                         ),
                         patch(
                             "importlib.util.module_from_spec",
-                            side_effect=error_type(),
+                            side_effect=lambda spec: (
+                                (_ for _ in ()).throw(error_type())
+                                if getattr(spec, "name", None) == "storage.save_package"
+                                else real_module_from_spec(spec)
+                            ),
                         ),
                     ):
                         degraded = AppTest.from_file(
