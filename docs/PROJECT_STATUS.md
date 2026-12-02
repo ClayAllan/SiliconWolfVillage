@@ -2,7 +2,7 @@
 
 > Snapshot date: 2026-12-02 (UTC)  
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `b1d7b3d5470d168ccdb97f4272d3366fcd2fc1f9`
+> Main SHA at snapshot: `978063742d82b4d898c4626f0f09224ed226e4ba`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting.
 
@@ -15,7 +15,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
   - Smoke run [46813564399](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46813564399): `SWV-20261202-PR46-SAVE-READY-V1`, HTTP 200, exact build confirmed.
   - Smoke run [46813872605](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46813872605): same exact READY marker, HTTP 200, exact build confirmed.
 - PR #48 removed temporary public diagnostics and changed the marker to `SWV-20261202-PR48-SAVE-READY-V1`.
-- PR #48 production verification is complete: smoke run [46814697467](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46814697467) confirmed `SWV-20261202-PR48-SAVE-READY-V1`, HTTP 200, and `Deployed Streamlit build confirmed`. A later main-branch smoke run [46815553974](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46815553974), after PR #49 merged, reconfirmed the same exact READY marker. The documentation-only PR #50 does not change runtime code. Current deployed application build: READY.
+- PR #48 production verification is complete: smoke run [46814697467](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46814697467) confirmed `SWV-20261202-PR48-SAVE-READY-V1`, HTTP 200, and `Deployed Streamlit build confirmed`. A later main-branch smoke run [46815553974](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46815553974), after PR #49 merged, reconfirmed the same exact READY marker. PRs #50–#52 changed only documentation/tests, not runtime code; the deployed application remains the PR #48 READY build.
 - The app fails closed: if the complete v6 validation API cannot load, save import/restore/export remain disabled. Never bypass schema validation.
 
 ## 2. CI and release gates
@@ -23,6 +23,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 - Regression matrix: Python 3.11, 3.12, and 3.14.
 - PR #48 application cleanup: 303 tests passed on each Python version; wheel builds passed.
 - PR #50 documentation-only audit update: Python 3.11/3.12/3.14 each passed 303 tests, wheel build passed, and Browser ZIP download passed.
+- PR #52 human gameplay test coverage: Python 3.11/3.12/3.14 each passed 311 tests, wheel build passed, Browser ZIP download passed, and Codex reviewed exact HEAD `16ad53ca9e57dc4baef0876cb4abcc61e6a14d8f` with no findings.
 - Browser ZIP download is required on pull requests and skipped on push-to-main (PR #47). This avoids duplicate Chromium installation after the exact source revision has already passed pre-merge.
 - Full-app Chromium zero-API preview is a separate PR check.
 - Deployment smoke must confirm the exact expected READY marker. HTTP 200 alone is insufficient.
@@ -42,6 +43,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 | #49 | Add compact project status handoff | Merged |
 | #50 | Record confirmed Streamlit save recovery | Merged |
 | #51 | Add contribution and security policies; license intentionally pending | Merged |
+| #52 | Expand human role action tests and add live acceptance checklist | Merged |
 
 SWV-AUD-010 is complete and is not pending work.
 
@@ -56,9 +58,9 @@ SWV-AUD-010 is complete and is not pending work.
 
 ## 5. Next actions
 
-1. Complete live online acceptance for human wolf self-explosion and standard-board role skills using `docs/manuals/真人入座与存档线上验收清单.md`.
-2. Complete manual save export/import/restore end-to-end acceptance; READY proves API load, not full workflow correctness.
-3. Obtain Owner's explicit license choice before adding a LICENSE file.
+1. Complete live online acceptance tracked in [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53), using `docs/manuals/真人入座与存档线上验收清单.md`.
+2. Obtain Owner's explicit license choice before adding a LICENSE file.
+3. Continue the next prioritized audit items after live gameplay/save acceptance.
 4. Keep this file updated when the deployment state or next actions materially change.
 
 ## 6. Handoff instructions
