@@ -19,9 +19,9 @@ The Streamlit Cloud page redacts the underlying exception. The available browser
 
 ## 2. Recovery behavior
 
-The app now loads the private-save API through a guarded module loader:
+The app now loads the private-save API through a guarded module loader. A Codex P2 finding caught a subtle flaw in the first draft: `importlib.reload()` retains names removed from a newer module. The final implementation executes the tracked source into an isolated namespace, and a regression test seeds an incomplete stale module in `sys.modules` to prove that retained names cannot satisfy the API check:
 
-- Invalidate import caches and reload the module so a cached package cannot silently mask a newer deployment.
+- Resolve the tracked source file directly and execute it into a fresh module namespace using `spec_from_file_location` / `module_from_spec`; do not trust a retained `sys.modules` object or use `importlib.reload()`.
 - Require the complete API surface: upload, read, validation, byte limit, and explicit API version.
 - Reject unsupported API versions or invalid size limits.
 - Log the underlying import exception server-side for diagnosis.
@@ -53,11 +53,12 @@ The branch adds tests for:
 - The explicit save-package API version and required functions.
 - Existing save/restore round trips and the existing archive-download consent flow.
 
-At validated HEAD 28485422fbd4144bf34d8bfcd7631ab5b546c619:
+At validated HEAD d43304cd9cfb6ffcc394f826ba5ac5d3fc9600c5:
 
-- Python 3.11: 299 tests passed; wheel built.
-- Python 3.12: 299 tests passed; wheel built.
+- Python 3.11: 300 tests passed; wheel built.
+- Python 3.12: 300 tests passed; wheel built.
 - Browser ZIP download check: passed.
+- Full app zero-API preview in Chromium: passed.
 
 No model API requests, real player data, game-rule changes, or production save-file mutations were involved.
 
