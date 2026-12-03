@@ -61,7 +61,7 @@ class AppIntegrationTests(unittest.TestCase):
         self.app.text_input[0].set_value("test-key-never-sent").run()
         self.click("🎬 开始新游戏")
 
-    def install_pending_human_action(self, human_seat=1, wolf_talk=None, response_kind="speech", wrap_day_stage=False):
+    def install_pending_human_action(self, human_seat=1, wolf_talk=None, response_kind="speech", wrap_day_stage=False, daytime=False):
         manager = MemoryOnlyManager()
         manager.has_pending = lambda: False
         manager.get_usage_snapshot = lambda: {"api_returns": 0, "unmetered_returns": 0, "unknown_requests": 0, "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "cache_hit_tokens": 0, "cache_miss_tokens": 0, "reasoning_tokens": 0, "summary_requests": 0, "summary_total_tokens": 0, "by_response_kind": {}}
@@ -789,6 +789,93 @@ class AppIntegrationTests(unittest.TestCase):
         self.assertIn("仅供房主查看", rendered)
         self.assertNotIn("DO_NOT_RENDER", rendered)
         self.assert_clean()
+
+
+    def test_human_vote_form_submits_a_legal_target(self):
+        self._assert_human_target_skill_form("vote", "投票目标")
+
+    def test_human_consolidation_form_submits_speech_and_target(self):
+        engine, service, human_seat = self.install_pending_human_action(
+            "good", response_kind="consolidation", daytime=True
+        )
+        self.app.run()
+        self.assert_clean()
+        speech = next(item for item in self.app.text_area if item.label == "你的发言")
+        speech.set_value("我建议根据公开证据归票。 ").run()
+        target_box = next(item for item in self.app.selectbox if item.label == "归票目标")
+        target = next(
+            int(str(option).split()[0])
+            for option in target_box.options
+            if str(option).split()[0].isdigit() and int(str(option).split()[0]) > 0
+        )
+        target_box.set_value(target).run()
+        self.click("提交行动")
+        self.assertEqual(engine._last_resp["speech"], "我建议根据公开证据归票。 ")
+        self.assertEqual(engine._last_resp["vote_target"], target)
+        self.assertEqual(engine.reasoning_log[human_seat][-1]["actor_source"], "human")
+
+    def test_human_join_police_form_submits_boolean_flag(self):
+        engine, service, human_seat = self.install_pending_human_action(
+            "good", response_kind="join_police", daytime=True
+        )
+        self.app.run()
+        self.assert_clean()
+        control = next(item for item in self.app.checkbox if item.label == "确认上警")
+        control.check().run()
+        self.click("提交行动")
+        self.assertIs(engine._last_resp["join_police"], True)
+        self.assertEqual(engine.reasoning_log[human_seat][-1]["actor_source"], "human")
+
+    def test_human_withdraw_form_submits_boolean_flag(self):
+        engine, service, human_seat = self.install_pending_human_action(
+            "good", response_kind="withdraw", daytime=True
+        )
+        self.app.run()
+        self.assert_clean()
+        control = next(item for item in self.app.checkbox if item.label == "确认退水")
+        control.check().run()
+        self.click("提交行动")
+        self.assertIs(engine._last_resp["withdraw"], True)
+        self.assertEqual(engine.reasoning_log[human_seat][-1]["actor_source"], "human")
+
+    def test_human_speech_order_form_submits_supported_order(self):
+        engine, service, human_seat = self.install_pending_human_action(
+            "good", response_kind="order", daytime=True
+        )
+        self.app.run()
+        self.assert_clean()
+        control = next(item for item in self.app.selectbox if item.label == "发言顺序")
+        control.set_value("警左").run()
+        self.click("提交行动")
+        self.assertEqual(engine._last_resp["speech"], "警左")
+        self.assertEqual(engine.reasoning_log[human_seat][-1]["actor_source"], "human")
+
+    def test_human_badge_transfer_form_submits_legal_target(self):
+        engine, service, human_seat = self.install_pending_human_action(
+            "good", response_kind="badge_target", daytime=True
+        )
+        self.app.run()
+        self.assert_clean()
+        control = next(item for item in self.app.selectbox if item.label == "警徽处理")
+        target = next(
+            int(str(option).split()[0])
+            for option in control.options
+            if str(option).split()[0].isdigit() and int(str(option).split()[0]) > 0
+        )
+        control.set_value(target).run()
+        self.click("提交行动")
+        self.assertEqual(engine._last_resp["badge_target"], target)
+        self.assertEqual(engine.reasoning_log[human_seat][-1]["actor_source"], "human")
+
+    def test_human_declines_daytime_explosion_through_action_form(self):
+        engine, service, human_seat = self.install_pending_human_action(
+            "wolf", response_kind="react_explode", daytime=True
+        )
+        self.app.run()
+        self.assert_clean()
+        self.click("本次不自爆，继续")
+        self.assertIs(engine._last_resp["is_explode"], False)
+        self.assertEqual(engine.reasoning_log[human_seat][-1]["actor_source"], "human")
 
 if __name__ == "__main__":
     unittest.main()
