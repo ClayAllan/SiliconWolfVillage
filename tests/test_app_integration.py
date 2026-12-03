@@ -861,9 +861,7 @@ class AppIntegrationTests(unittest.TestCase):
         self.assert_clean()
         control = next(item for item in self.app.selectbox if item.label == "警徽处理")
         target = next(
-            int(str(option).split()[0])
-            for option in control.options
-            if str(option).split()[0].isdigit() and int(str(option).split()[0]) > 0
+            seat for seat in engine.pending_human_action["allowed_targets"] if seat > 0
         )
         control.set_value(target).run()
         self.click("提交行动")
