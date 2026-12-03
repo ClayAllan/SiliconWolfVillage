@@ -74,6 +74,9 @@ class AppIntegrationTests(unittest.TestCase):
                 seat for seat, role in engine.roles.items() if role.camp != "狼人"
             )
         engine.human_seat = human_seat
+        if daytime:
+            engine.day = 2
+            engine.phase = "第2天"
         if wolf_talk is not None:
             engine.current_wolf_talk = wolf_talk
         is_wolf = engine.roles[human_seat].camp == "狼人"
