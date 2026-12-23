@@ -253,6 +253,27 @@ class AppIntegrationTests(unittest.TestCase):
         self.assertIsNone(self.app.session_state["game_service"])
 
 
+    def test_save_and_import_select_new_file_without_replacing_game(self):
+        self.start_manual()
+        self.click("⏸️ 暂停")
+        service = self.app.session_state["game_service"]
+        self.click("💾 保存当前进度")
+        original = self.app.selectbox(key="load_pick").value
+        uploader = self.app.file_uploader(key="portable_save_upload")
+        uploader.upload("copy.json", (self.saves / original).read_bytes(), "application/json").run()
+        self.click("📥 导入存档到本会话")
+        imported = self.app.selectbox(key="load_pick").value
+        self.assertTrue(imported.startswith("portable_"))
+        self.assertTrue((self.saves / imported).is_file())
+        self.assertIs(self.app.session_state["game_service"], service)
+        self.click("💾 保存当前进度")
+        picked = self.app.selectbox(key="load_pick")
+        self.assertEqual(set(picked.options) - {original, imported}, {picked.value})
+        picked.select(original).run()
+        self.assertEqual(self.app.selectbox(key="load_pick").value, original)
+        self.assertIs(self.app.session_state["game_service"], service)
+        self.assert_clean()
+
     def test_pending_human_turn_renders_and_submits_the_real_action_form(self):
         engine, service, human_seat = self.install_pending_human_action(1)
         self.app.run()

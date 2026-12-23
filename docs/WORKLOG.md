@@ -45,6 +45,13 @@
 - **Process refinement:** status/work-log-only PRs no longer trigger recursive status-only PRs. Each session must query live GitHub; the snapshot SHA records the state described, while a status-only merge SHA is recorded in this append-only log.
 - **Current open work:** Issue #53 remains the only open issue; no open PRs. Manual human gameplay and browser v6 save acceptance remain unverified.
 
+## 2026-12-23 — Issue #53 browser recovery and selection fix
+
+- Verified main `bf9a2caec2b07477e5278af55a2d581fae5833c4`. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/47187597846) passed 318 tests on Python 3.11/3.12/3.14. [Deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/47187831808) timed out on the sleep page. A separate 2026-12-23 visit confirmed the PR48 READY marker and human-mode controls.
+- [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) branch commits `bd4153530e0607f5667a5e83c9fe5cbcd46e8c88` and `3183297aff7b763bcf881525cb13c2db25b93aa7` add a private local comparison tool, a browser regression and automatic selection after save/import. Previously, downloading after saving could return the earlier imported file.
+- Chrome on Windows with Python 3.12 passed two-session v6 download, import, paused restore, four invalid uploads, state comparison, next-night guard selection and private confirmation. The new AppTest passed. Two unrelated archive tests require symlink permissions unavailable locally. See the associated PR for final CI and review.
+- [DEC-002](decisions/OWNER_DECISIONS.md) waives the live test request. No player game, paid model calls or private saves were used.
+
 ## Append new entries
 
 For each meaningful milestone, record:

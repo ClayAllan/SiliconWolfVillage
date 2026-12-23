@@ -1,8 +1,8 @@
 # SiliconWolfVillage — Project Status
 
-> Snapshot date: 2026-12-02 (UTC)  
+> Snapshot date: 2026-12-23 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `7aca27aab9c950666027875522f4b0dccd93d1e5`
+> Main SHA at snapshot: `bf9a2caec2b07477e5278af55a2d581fae5833c4`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
@@ -15,7 +15,8 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
   - Smoke run [46813564399](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46813564399): `SWV-20261202-PR46-SAVE-READY-V1`, HTTP 200, exact build confirmed.
   - Smoke run [46813872605](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46813872605): same exact READY marker, HTTP 200, exact build confirmed.
 - PR #48 removed temporary public diagnostics and changed the marker to `SWV-20261202-PR48-SAVE-READY-V1`.
-- PR #48 production verification is complete: smoke run [46814697467](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46814697467) confirmed `SWV-20261202-PR48-SAVE-READY-V1`, HTTP 200, and `Deployed Streamlit build confirmed`. Subsequent main-branch smoke runs [46815553974](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46815553974), [46819858045](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46819858045), and latest [46820492246](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46820492246) reconfirmed the exact READY marker and HTTP 200. PRs #50–#58 changed only documentation/tests, not runtime code; the deployed application remains the PR #48 READY build.
+- PR #48 smoke run [46814697467](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46814697467) confirmed `SWV-20261202-PR48-SAVE-READY-V1` and HTTP 200. Subsequent changes through PR #60 left that runtime marker unchanged.
+- The latest main [deployment check](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/47187831808) **failed**. Streamlit served its inactivity page with HTTP 200 for the full timeout. A separate browser visit on 2026-12-23 at approximately 18:17 UTC+8 displayed the exact READY marker. Human mode enabled seat selection, locked the standard board and disabled shared replay. No live game was started.
 - The app fails closed: if the complete v6 validation API cannot load, save import/restore/export remain disabled. Never bypass schema validation.
 
 ## 2. CI and release gates
@@ -28,8 +29,8 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 - PR #56 exact HEAD `06fa2b6b5ecb7c674bcd9ee75def94725ea12ddb` passed Python 3.11/3.12/3.14 and Browser ZIP checks; Codex re-reviewed that exact final HEAD with no findings after a P3 link correction.
 - Main run [46823170626](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823170626) on `5eb747930b59eb5d0d718e3d8d5d39b112cda146`: 311 tests and wheel build passed on all three Python versions.
 - Main run [46823888155](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46823888155) on `43d5a232ad1307e539ad35ac292818bce77719a6`: 311 tests and wheel build passed on all three Python versions.
-- Latest main run [46824520982](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46824520982) on `7aca27aab9c950666027875522f4b0dccd93d1e5`: 311 tests and wheel build passed on all three Python versions.
-- Latest production smoke [46824643094](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46824643094) on `7aca27aab9c950666027875522f4b0dccd93d1e5`: exact `SWV-20261202-PR48-SAVE-READY-V1` marker confirmed, HTTP 200.
+- Earlier main run [46824520982](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46824520982) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46824643094) passed on `7aca27aab9c950666027875522f4b0dccd93d1e5`.
+- [PR #60 checks](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/47187213096) passed on `b98edcdc4458ed1ae9bdf14d08a6a4fec75c4707`, including Browser ZIP. [Main run 47187597846](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/47187597846) on `bf9a2caec2b07477e5278af55a2d581fae5833c4` passed 318 tests and the wheel build on all three versions.
 - Browser ZIP download is required on pull requests and skipped on push-to-main (PR #47). This avoids duplicate Chromium installation after the exact source revision has already passed pre-merge.
 - Full-app Chromium zero-API preview is a separate PR check.
 - Deployment smoke must confirm the exact expected READY marker. HTTP 200 alone is insufficient.
@@ -55,23 +56,22 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 | #56 | Establish GitHub-backed project memory and agent workflow | Merged |
 | #57 | Record project memory system merge and verified main state | Merged |
 | #58 | Synchronize project memory after PR57 | Merged |
+| #59 | Close the status synchronization loop | Merged |
+| #60 | Add seven human action form tests | Merged |
 
 SWV-AUD-010 is complete and is not pending work.
 
 ## 4. Remaining project work
 
 1. **SWV-AUD-013:** CONTRIBUTING.md and SECURITY.md are merged in PR #51. Only the LICENSE decision remains deferred; do not choose MIT, Apache, GPL, or another license without explicit Owner selection.
-2. **Human gameplay acceptance:**
-   - Real-player wolf self-destruct action.
-   - Real-player role-specific skills.
-   - Verify UI action availability, server-side state transition, replay/event record, and win-condition behavior.
-3. After these, continue the next prioritized audit items based on the current repository audit.
+2. The Owner waived the ten live checks in [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) under [DEC-002](decisions/OWNER_DECISIONS.md). They remain unperformed. The local two-session Chrome regression uses synthetic data and a simulated provider.
+3. The #53 branch fixes selection of the newly saved or imported file. The save API marker remains unchanged. To distinguish the UI update after deployment, check for “保存或导入成功后会自动选中新存档” in the save panel.
 
 ## 5. Next actions
 
-1. Complete live online acceptance tracked in [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53), using `docs/manuals/真人入座与存档线上验收清单.md`. This requires a human tester's browser, API key, and manual observations; no result has been claimed yet.
+1. Verify the merged revision and deployment when resuming. Use the [local recovery regression](manuals/真人入座与存档线上验收清单.md) for changes to save UI or human turns.
 2. Obtain Owner's explicit license choice before adding a LICENSE file.
-3. After live gameplay/save acceptance, resume the next prioritized audit items from the current audit records.
+3. Resume the next prioritized audit items from the current audit records.
 4. Keep this file updated when the deployment state or next actions materially change.
 
 ## 6. Handoff instructions

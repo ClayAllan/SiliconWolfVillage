@@ -789,7 +789,7 @@ with st.sidebar:
             if st.button("💾 保存当前进度", use_container_width=True, disabled=_busy):
                 try:
                     nm = ss.game_service.save(SAVE_DIR)
-                    ss.last_saved_filename = nm
+                    ss.load_pick = nm
                     st.success(f"已存档：{nm}")
                     st.toast(f"💾 已保存 {nm}")
                 except Exception as e:
@@ -797,8 +797,7 @@ with st.sidebar:
         else:
             st.caption("开始或读取游戏后可存档。")
 
-        _saves = list_saves()
-        st.caption("进度存档可下载到本地，并在另一个浏览器会话中导入。存档包含真实身份、AI 私密记忆与局势信息，仅应作为私密备份保管；不包含 API Key。")
+        st.caption("保存或导入成功后会自动选中新存档。进度存档可下载到本地，并在另一个浏览器会话中导入。存档包含真实身份、AI 私密记忆与局势信息，仅应作为私密备份保管；不包含 API Key。")
         if not SAVE_PACKAGE_AVAILABLE:
             st.warning(
                 "当前运行实例未加载完整的私密存档校验模块。为避免绕过安全校验，"
@@ -813,10 +812,12 @@ with st.sidebar:
                      disabled=auto_running or uploaded_save is None or not SAVE_PACKAGE_AVAILABLE):
             try:
                 imported_name = _SAVE_PACKAGE.store_uploaded_save(uploaded_save.getvalue(), SAVE_DIR)
-                st.success(f"已安全导入：{imported_name}。选择该存档后点击“读取存档”即可恢复。")
-                st.rerun()
+                ss.load_pick = imported_name
+                st.success(f"已安全导入：{imported_name}。点击“读取存档”即可恢复。")
             except (ValueError, OSError) as _import_error:
                 st.error(f"导入失败：{_import_error}")
+        # Refresh after both operations, before creating the keyed selector.
+        _saves = list_saves()
         if _saves and SAVE_PACKAGE_AVAILABLE:
             pick = st.selectbox("选择存档读取", _saves, key="load_pick")
             try:

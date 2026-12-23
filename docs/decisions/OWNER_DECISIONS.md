@@ -24,6 +24,14 @@
 - **Evidence:** [CONTRIBUTING.md](../../CONTRIBUTING.md), [README.md](../../README.md), [initial audit](../audits/2026-12-02-initial-audit.md), PR #51.
 - **Next action:** Ask the Owner for an explicit license choice only when licensing becomes relevant. Until then, keep the decision deferred.
 
+### DEC-002 — Waive live player acceptance for Issue #53
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-23
+- **Decision:** The Owner waived manual player acceptance for [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) and requested publication and merge after automated verification.
+- **Scope:** This waiver applies only to the live human testing tracked by #53. Retain unchecked items as unperformed and close the live test request as no longer planned. Keep the checklist for optional future testing.
+- **Constraints:** No change to game rules, privacy, save compatibility, paid API authorization, review or CI requirements. Automated tests do not establish live gameplay results.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:
