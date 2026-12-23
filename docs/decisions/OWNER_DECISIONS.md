@@ -51,6 +51,15 @@
 - **Constraints:** No new model requests for guidance or change to rules, permissions, privacy, save compatibility or billing. DEC-002 remains in effect.
 - **Evidence:** Owner priority selection in the project session, tracked in [#78](https://github.com/ClayAllan/SiliconWolfVillage/issues/78).
 
+### DEC-005 — Bind each human action to the current single seat (H0)
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-23
+- **Owner selection:** “多人真人同局，先做原设计的 H0，让每次行动明确绑定座位，暂不开放多人权限”
+- **Scope:** [H0 in §11](../manuals/多人真人入局架构设计.md) only. Bind a pending action and its validation context to the one human seat in the current game. Preserve the current interface, interrupts, recovery and human-only submission.
+- **Constraints:** H1 and later stages remain outside this decision. No new seats, grants, network access, model charges, rules, privacy or save changes.
+- **Evidence:** Owner selection in the project session, tracked in [#84](https://github.com/ClayAllan/SiliconWolfVillage/issues/84).
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:
