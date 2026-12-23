@@ -16,6 +16,20 @@ def ledger():
         yield db
 
 
+def quota(db):
+    configured = db.execute(
+        "select 1 from sqlite_master where type='table' and name='round_limit'"
+    ).fetchone()
+    return db.execute("select tokens from round_limit").fetchone()[0] if configured else LIMIT
+
+
+def used(db):
+    total = db.execute("select coalesce(sum(charge),0) from calls").fetchone()[0]
+    if db.execute("select 1 from sqlite_master where type='table' and name='settled'").fetchone():
+        total += db.execute("select coalesce(sum(charge),0) from settled").fetchone()[0]
+    return total
+
+
 def setup():
     if os.getenv("SWV_CONFIRMED_FREE_BUAA") != "yes":
         raise RuntimeError("Confirm free campus quota first")
@@ -44,10 +58,9 @@ def reserve(tag, n):
     with ledger() as db:
         db.execute("begin immediate")
         check()
-        total, active = db.execute(
-            "select coalesce(sum(charge),0),count(*)-count(data) from calls"
-        ).fetchone()
-        if not 0 < n <= LIMIT - total or active >= 4:
+        total = used(db)
+        active = db.execute("select count(*) from calls where data is null").fetchone()[0]
+        if not 0 < n <= quota(db) - total or active >= 4:
             raise RuntimeError("Capacity reached")
         return db.execute("insert into calls(tag,charge) values(?,?)", (tag, n)).lastrowid
 
@@ -74,9 +87,13 @@ def finish(idx, row):
 
 def rows():
     with ledger() as db:
+        db.execute("begin")
+        sql = "select * from calls"
+        if db.execute("select 1 from sqlite_master where type='table' and name='settled'").fetchone():
+            sql += " union all select * from settled"
         return [
             dict(json.loads(d or "{}"), tag=t, charged=n, id=i)
-            for i, t, n, d in db.execute("select * from calls order by id")
+            for i, t, n, d in db.execute(sql + " order by id")
         ]
 
 

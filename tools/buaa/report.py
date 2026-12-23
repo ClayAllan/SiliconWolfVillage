@@ -5,7 +5,7 @@ import datetime
 import json
 import math
 from statistics import mean, median
-from meter import rows, OUT, buaa, ledger
+from meter import rows, OUT, buaa, ledger, quota
 
 
 def pct(n, d):
@@ -64,12 +64,13 @@ def generate():
     rs = [r for r in all_rows if "status" in r]
     with ledger() as db:
         end, stop = db.execute("select * from budget").fetchone()
+        cap = quota(db)
     report = [
         "# 硅基狼村 · 北航实测数据",
         "",
         "本页由 tools/buaa/report.py 从脱敏记录生成。网关的成功回执、解析和引擎采纳分别计数。未完成的对局不计胜负。",
         "",
-        f'共发出 {len(all_rows)} 次推理请求，收到 {len(rs)} 次结算或错误记录。用量回执合计 {sum(r.get("tokens",0) for r in rs):,} Token，含保守预留合计 {sum(r["charged"] for r in all_rows):,} / 2,000,000 Token。'
+        f'共发出 {len(all_rows)} 次推理请求，收到 {len(rs)} 次结算或错误记录。用量回执合计 {sum(r.get("tokens",0) for r in rs):,} Token，含保守预留合计 {sum(r["charged"] for r in all_rows):,} / {cap:,} Token。'
         f" 预算截止 {datetime.datetime.fromtimestamp(end):%Y-%m-%d %H:%M:%S}（本机时间）。",
         "",
         "## 1　合成投票与并发",

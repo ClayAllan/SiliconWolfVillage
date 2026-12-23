@@ -7,7 +7,7 @@ import time
 import argparse
 import psutil
 from campus import OUT, URL, buaa
-from meter import check, clock, ledger, LIMIT
+from meter import check, clock, ledger, quota, used
 from transport import install
 from probe import ranking
 from agent.ai_agent import AgentManager
@@ -150,8 +150,8 @@ def game(tag, good, wolf, disable_ds_thinking):
             if typ not in ("turn", "compress"):
                 check()
                 with ledger() as db:
-                    used = db.execute("select sum(charge) from calls").fetchone()[0]
-                if used > LIMIT - 55000:
+                    remaining = quota(db) - used(db)
+                if remaining < 55000:
                     result["stop"] = "budget_reserve"
                     break
     except Exception as e:

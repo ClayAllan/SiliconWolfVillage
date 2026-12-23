@@ -42,6 +42,17 @@ class BudgetTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             meter.reserve("sample", 1)
 
+    def test_explicit_round_limit_includes_all_previous_charges(self):
+        with meter.ledger() as db:
+            db.execute("create table round_limit(tokens integer)")
+            db.execute("insert into round_limit values(?)", (meter.LIMIT + 83,))
+            db.execute("create table settled as select * from calls where 0")
+            db.execute("insert into settled values(0,'old',80,'{}')")
+        meter.reserve("next", meter.LIMIT + 3)
+        self.assertEqual(sum(r["charged"] for r in meter.rows()), meter.LIMIT + 83)
+        with self.assertRaises(RuntimeError):
+            meter.reserve("next", 1)
+
     def test_expiry_cannot_be_reset(self):
         with meter.ledger() as db:
             db.execute("update budget set deadline=0")

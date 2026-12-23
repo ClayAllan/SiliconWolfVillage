@@ -6,6 +6,7 @@ from statistics import median
 import markdown
 from report import game_tag, OUT, generate, load
 from campus import buaa
+from meter import ledger, quota
 
 STYLE = """
 *{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#142f36;font:16px/1.75 'Microsoft YaHei',sans-serif}
@@ -28,13 +29,15 @@ svg circle:hover{r:6;fill:#c17124}summary{cursor:pointer;font-weight:bold}
 
 def render():
     generate()
+    with ledger() as db:
+        cap = quota(db)
     data = load(OUT / "calls.json")
     tokens = sum(x.get("tokens", 0) for x in data)
     h = [
         '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
         "<title>北航校园版｜硅基狼村性能实测</title><style>" + STYLE + "</style><main>",
         "<header><p>SiliconWolfVillage　/　北航校园版　·　PR #96</p><h1>真实模型与对局性能实测</h1>",
-        f"<p>已结算或返回错误的推理请求 {len(data)} 次　·　回执 {tokens:,} Token　·　预算 2,000,000 Token</p></header>",
+        f"<p>已结算或返回错误的推理请求 {len(data)} 次　·　回执 {tokens:,} Token　·　额度上限 {cap:,} Token</p></header>",
     ]
     notes = OUT / "结论.md"
 
