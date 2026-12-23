@@ -33,6 +33,15 @@ class SpectatorTests(unittest.TestCase):
         token = self.registry.join(self.room, secret, browser)
         return grant, token
 
+    def test_owner_controls_do_not_fetch_the_latest_view_or_timeline(self):
+        before = self.service.revision
+        with patch.object(self.service.display_replay, "read_packet", side_effect=AssertionError):
+            with self.assertRaises(PermissionError):
+                self.registry.owner_status(self.room, "invalid")
+            self.assertEqual(self.registry.owner_status(self.room, self.owner),
+                             {"revision": before, "issue": "", "done": False})
+        self.assertEqual(self.service.revision, before)
+
     def test_viewer_gets_no_engine_secrets_or_identities(self):
         _, token = self.join()
         packet = self.registry.read(self.room, token, "browser")
