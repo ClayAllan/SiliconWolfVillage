@@ -114,6 +114,11 @@
 - [PR #83](https://github.com/ClayAllan/SiliconWolfVillage/pull/83) merged as `170684a3167e073516d83a6bbba8ce7a0158ad53` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/83#issuecomment-7994106776) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51342144938) on `6c55482dcdd7a83e5bb659245fbb85bb699a1c0f`. [Main CI 51342782559](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51342782559) passed 349 tests and wheels per version. [Smoke 51343001206](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51343001206) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#82](https://github.com/ClayAllan/SiliconWolfVillage/issues/82).
 - [#84](https://github.com/ClayAllan/SiliconWolfVillage/issues/84) implements DEC-005 for the single human seat only. The server retains the validator and rejects stale or forged submissions. H1 and later phases remain outside scope.
 
+## 2026-12-23 — Bind each human action to its single seat (H0)
+
+- [PR #85](https://github.com/ClayAllan/SiliconWolfVillage/pull/85) merged as `a920d8516009ba29250e865dbcf8118099c6899c` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/85#issuecomment-7994358024) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51343778625) on `188bb9a26575f777c4ef5e02e1bfbb89b92bd74a`. [Main CI 51344234040](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51344234040) passed 356 tests and wheels per version. [Smoke 51344491242](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51344491242) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#84](https://github.com/ClayAllan/SiliconWolfVillage/issues/84).
+- [#86](https://github.com/ClayAllan/SiliconWolfVillage/issues/86) introduces independent, expiring player credentials with explicit replacement and per-seat projection. No public entry point.
+
 ## Append new entries
 
 For each meaningful milestone, record:
