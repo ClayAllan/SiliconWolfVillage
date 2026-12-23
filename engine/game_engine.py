@@ -116,6 +116,7 @@ class GameEngine:
         self.fatal_error = ""
         # 真人模式：固定一个真人座位；其余座位仍由 AI 驱动。
         self.human_seat = None
+        self.local_seats = frozenset()
         self.pending_human_action = None
         self._pending_human_context = None
         self._human_explode_requested = False
@@ -453,9 +454,11 @@ class GameEngine:
     def _record_reasoning(self, seat, label, reasoning, speech, response=None, request_id=None):
         response = response or {}
         is_human_action = bool(response.get("_human_action") or response.get("decision_source") == "human")
+        if self.local_seats and not self.is_human(seat):
+            is_human_action = False
         # 安全不变量：真人座位绝不能把模型响应记成自己的行动。
         # 即使将来有新行动路径绕过 _ask 的真人分支，也必须 fail closed。
-        if seat == self.human_seat and not is_human_action:
+        if self.is_human(seat) and not is_human_action:
             raise RuntimeError(f"安全保护：真人席位 {seat:02d} 的行动不是由真人提交，已阻止结算（{label}）。")
         item = {"label": label, "reasoning": reasoning, "speech": speech,
                 "actor_source": "human" if is_human_action else "ai"}
@@ -739,6 +742,8 @@ class GameEngine:
         }
 
     def load_state(self, data: dict):
+        if self.local_seats:
+            raise RuntimeError("本机多人对局不能载入单人存档")
         data = data or {}
         human_seat = data.get("human_seat")
         if human_seat is not None and (type(human_seat) is not int or not 1 <= human_seat <= 12):
@@ -914,6 +919,13 @@ class GameEngine:
     def has_pending_action(self) -> bool:
         return bool(self._active_request_id)
 
+    def is_human(self, seat):
+        if type(seat) is not int:
+            return False
+        if self.local_seats:
+            return seat in self.local_seats
+        return type(self.human_seat) is int and self.human_seat == seat
+
     def _cancel_human_action(self):
         if self._pending_human_context is not None:
             self._last_resp = None
@@ -1068,7 +1080,7 @@ class GameEngine:
         self.public_speaker = seat if public else None
         self._skip_current = False
         action_context = self._action_context(seat, response_kind, allowed_targets)
-        if seat == self.human_seat:
+        if self.is_human(seat):
             action = PendingHumanAction.issue(self, seat, response_kind, action_context)
             request_id = action.action_id
             self._last_resp = None
@@ -1091,7 +1103,7 @@ class GameEngine:
                     self._cancel_human_action()
         else:
             # 第二道防线：真人座位不能进入任何 AI 请求路径。
-            if self.human_seat is not None and seat == self.human_seat:
+            if seat == self.human_seat or seat in self.local_seats:
                 raise RuntimeError(f"安全保护：拒绝为真人席位 {seat:02d} 调用 AI。")
             self.manager.set_hard_facts(seat, self._hard_facts_for(seat))
             if hasattr(self.manager, "set_action_context"):
@@ -2379,7 +2391,7 @@ class GameEngine:
             # ★ 刷新‘绝对真理层’（当前局势）；并在第2夜起触发【记忆压缩】(滚动摘要)。
             self.manager.set_truth(self._truth_state())
             if self.day >= 2:
-                compression_seats = [s for s in self.alive_seats() if s != self.human_seat]
+                compression_seats = [s for s in self.alive_seats() if not self.is_human(s)]
                 self._refresh_hard_facts(compression_seats)
                 self._log_judge(f"🌙 第 {self.day} 夜降临，玩家们正在沉淀思绪（记忆整理中）……")
                 compression_id = self.manager.submit_memory_compression(compression_seats)

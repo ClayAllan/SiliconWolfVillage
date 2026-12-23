@@ -30,6 +30,7 @@ class RoomFixture(unittest.TestCase):
 
 class PlayerAccessTests(RoomFixture):
     def test_static_seats_and_minimal_projection(self):
+        self.room._started = True
         for seat, token, browser in [(1, self.a, "A"), (2, self.b, "B")]:
             view = self.room.read(token, browser)
             self.assertEqual(view["viewer_seat"], seat)
@@ -80,7 +81,13 @@ class PlayerAccessTests(RoomFixture):
         self.assertEqual(self.room.read(self.b, "B")["viewer_seat"], 2)
 
     def test_expiry_room_and_game_binding(self):
-        other, _ = PlayerRoom.create(self.service, [1, 2])
+        with self.assertRaises(ValueError):
+            PlayerRoom.create(self.service, [1, 2])
+        engine = GameEngine(MemoryOnlyManager())
+        engine.setup()
+        service = GameService(engine, self.service._replay_directory)
+        self.addCleanup(service.close)
+        other, _ = PlayerRoom.create(service, [1, 2])
         with self.assertRaises(PermissionError):
             other.read(self.a, "A")
         self.now = 3600

@@ -1,4 +1,5 @@
 """In-process player gateway. Lock order: room, then GameService, then engine."""
+from copy import deepcopy
 from dataclasses import dataclass, field
 import secrets
 import threading
@@ -31,6 +32,9 @@ class PlayerSession:
     browser_hash: str = field(repr=False)
     token_hash: str = field(repr=False)
     last_seen: float
+    pending_id: str = field(default="", repr=False)
+    form_revision: int = -1
+    form_id: str = field(default="", repr=False)
 
 
 class PlayerRoom:
@@ -53,6 +57,15 @@ class PlayerRoom:
         self.room_id = secrets.token_urlsafe(12)
         self.game_id = service._engine.game_id
         self.seats = tuple(sorted(seats))
+        with service._condition:
+            engine = service._engine
+            if (service.revision or service._running or service._closed or service._done
+                    or engine.human_seat is not None or engine.local_seats or engine.pending_human_action
+                    or not service._automatic or not set(seats) <= engine.players.keys()):
+                raise ValueError("需要独立、未启动的自动对局")
+            engine.local_seats = frozenset(self.seats)
+        self._started = False
+        self._paused = False
         self._revision = 0
         self._grants: dict[int, PlayerGrant] = {}
         self._sessions: dict[int, PlayerSession] = {}
@@ -79,9 +92,37 @@ class PlayerRoom:
         return "已入座" if seat in self._sessions else "待加入"
 
     def status(self, owner):
-        with self._lock:
+        with self._lock, self._service._condition:
             self._owner(owner)
-            return {"revision": self._revision, "seats": {s: self._state(s) for s in self.seats}}
+            self._engine()
+            return {"revision": self._revision, "seats": {s: self._state(s) for s in self.seats},
+                    "started": self._started, "paused": self._paused, "done": self._service._done}
+
+    def control(self, owner, expected, command):
+        service = self._service
+        with self._lock, service._condition:
+            self._owner(owner)
+            self._check_revision(expected)
+            engine = self._engine()
+            if service._done:
+                raise RuntimeError("对局已结束")
+            if command == "start" and not self._started:
+                if not all(self._state(s) == "已入座" for s in self.seats):
+                    raise ValueError("请等待所有真人入座")
+                self._started = True
+                service.play()
+            elif command == "pause" and self._started and not self._paused:
+                self._paused = True
+                service.pause()
+            elif command == "resume" and self._paused:
+                self._paused = False
+                if engine.pending_human_action:
+                    service.revision += 1  # New form, same suspended yield.
+                else:
+                    service.play()
+            else:
+                raise ValueError("当前不能执行该操作")
+            self._revision += 1
 
     def invite(self, owner, expected, seat, *, hours=24):
         with self._lock:
@@ -143,7 +184,8 @@ class PlayerRoom:
 
     def _engine(self):
         engine = self._service._engine
-        if self._service._closed or engine.game_id != self.game_id:
+        if (self._service._closed or engine.game_id != self.game_id
+                or engine.local_seats != frozenset(self.seats)):
             raise PermissionError("房间不可用，请重新开局")
         return engine
 
@@ -153,7 +195,37 @@ class PlayerRoom:
             session.last_seen = self._clock()
             seat = session.grant.seat
             engine = self._engine()
+            if not self._started:
+                return {"viewer_seat": seat, "started": False}
+            service = self._service
             view = project_room(engine, include_reasoning=False)
+            view.update(started=True, paused=self._paused, done=service._done, action=None)
+            action = engine._pending_human_context
+            if (not self._paused and not service._done and not service._error
+                    and action and action.seat == seat and engine.pending_human_action):
+                if session.form_revision != service.revision or session.pending_id != action.action_id:
+                    session.pending_id = action.action_id
+                    session.form_revision = service.revision
+                    session.form_id = secrets.token_urlsafe(24)
+                form = deepcopy(engine.pending_human_action)
+                form.update(action_id=session.form_id, revision=session.form_revision)
+                view["action"] = form
             view["viewer_seat"] = seat
             view["players"][str(seat)]["role"] = engine.players[seat]["role"]
             return view
+
+    def submit(self, token, browser, action_id, revision, payload):
+        """Linearize grant checks and consumption. Never advance the generator here."""
+        service = self._service
+        with self._lock, service._condition:
+            session = self._session(token, browser)
+            engine = self._engine()
+            action = engine._pending_human_context
+            if not self._started or self._paused or service._error or service._done:
+                raise RuntimeError("对局未运行")
+            if (not action or action.seat != session.grant.seat or action.action_id != session.pending_id
+                    or type(revision) is not int or revision != service.revision
+                    or revision != session.form_revision or type(action_id) is not str
+                    or not session.form_id or action_id != session.form_id):
+                raise ValueError("行动请求无效或已过期")
+            return service._submit_locked(action.action_id, payload)

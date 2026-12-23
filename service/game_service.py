@@ -172,21 +172,26 @@ class GameService:
     def submit_human_action(self, action_id, payload):
         """校验并提交真人行动；提交后按当前自动/手动模式恢复推进。"""
         with self._condition:
-            if self._closed or self._done:
-                raise RuntimeError("对局已结束，无法提交行动")
-            if not getattr(self._engine, "pending_human_action", None):
-                raise RuntimeError("当前没有等待中的真人行动")
-            self._engine.submit_human_action(action_id, payload)
-            self.revision += 1
-            self._error = ""
-            self._condition.notify_all()
-            if self._automatic:
-                self._running = True
-                self._next_due = 0.0
-                self._ensure_worker_locked()
-            else:
-                self._advance_locked()
-            return True
+            if getattr(self._engine, "local_seats", None):
+                raise PermissionError("请使用独立玩家会话")
+            return self._submit_locked(action_id, payload)
+
+    def _submit_locked(self, action_id, payload):
+        if self._closed or self._done:
+            raise RuntimeError("对局已结束，无法提交行动")
+        if not getattr(self._engine, "pending_human_action", None):
+            raise RuntimeError("当前没有等待中的真人行动")
+        self._engine.submit_human_action(action_id, payload)
+        self.revision += 1
+        self._error = ""
+        self._condition.notify_all()
+        if self._automatic:
+            self._running = True
+            self._next_due = 0.0
+            self._ensure_worker_locked()
+        else:
+            self._advance_locked()
+        return True
 
     def request_human_explode(self, target=0):
         """Accept a human self-explosion and resume the engine to its daytime boundary."""
@@ -324,6 +329,8 @@ class GameService:
 
     def save(self, directory):
         with self._condition:
+            if getattr(self._engine, "local_seats", None):
+                raise RuntimeError("本机多人对局不支持进度存档")
             if self._closed:
                 raise RuntimeError("对局已关闭")
             if (self._running and self._automatic) or self._engine.manager.has_pending():
@@ -438,8 +445,14 @@ class GameService:
     def _human_action_integrity_error(self):
         """Reject continued play if a configured human seat already has an AI-authored action."""
         human_seat = getattr(self._engine, "human_seat", None)
-        if human_seat is None:
-            return ""
+        seats = getattr(self._engine, "local_seats", None) or (() if human_seat is None else (human_seat,))
+        for seat in seats:
+            error = self._seat_integrity_error(seat)
+            if error:
+                return error
+        return ""
+
+    def _seat_integrity_error(self, human_seat):
         history = getattr(self._engine, "reasoning_log", {}).get(human_seat, [])
         for row in history:
             response = row.get("response") or {}
