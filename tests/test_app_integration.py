@@ -104,6 +104,86 @@ class AppIntegrationTests(unittest.TestCase):
         self.app.session_state["game_service"] = service
         return engine, service, human_seat
 
+    def test_setup_guide_keeps_preview_and_ai_only_play_separate(self):
+        def guide():
+            return " ".join(item.value for item in self.app.caption)
+
+        self.assertIn("零 API 示例", guide())
+        with patch.object(AgentManager, "diagnose_connection") as diagnose:
+            self.click("查看示例 · 零 API")
+            self.assertNotIn("展开左上角", guide())
+            self.click("退出示例")
+            self.app.text_input[0].set_value("    ").run()
+            self.click("🎬 开始新游戏")
+            self.assertIsNone(self.app.session_state["game_service"])
+            self.app.text_input[0].set_value("offline-only-secret").run()
+            self.assertIn("已填写密钥", guide())
+            self.assertNotIn("offline-only-secret", guide())
+            self.assertIsNone(self.app.session_state["game_service"])
+            diagnose.assert_not_called()
+        next(c for c in self.app.checkbox if "自动推演" in c.label).uncheck().run()
+        self.click("🎬 开始新游戏")
+        self.assertIsNone(self.app.session_state["engine"].human_seat)
+        # The sidebar configures a future game. It cannot change the live guide.
+        next(t for t in self.app.toggle if "真人入座" in t.label).set_value(True).run()
+        self.assert_clean()
+        self.assertNotIn("已填写密钥", guide())
+        self.assertFalse(any("轮到你" in item.value for item in self.app.markdown))
+
+    def test_next_game_seat_does_not_change_current_player(self):
+        next(t for t in self.app.toggle if "真人入座" in t.label).set_value(True).run()
+        next(box for box in self.app.selectbox if box.label == "真人座位").set_value(3).run()
+        self.assertTrue(any("真人入座 · 03 号" in m.value for m in self.app.markdown))
+        self.start_manual()
+        next(box for box in self.app.selectbox if box.label == "真人座位").set_value(7).run()
+        self.assertEqual(self.app.session_state["viewer_seat"], 3)
+        self.assertEqual(self.app.session_state["engine"].human_seat, 3)
+        self.click("🎬 开始新游戏")
+        self.assertEqual(self.app.session_state["engine"].human_seat, 7)
+        self.assertEqual(self.app.session_state["viewer_seat"], 7)
+
+    def test_first_manual_game_to_guard_submission(self):
+        next(t for t in self.app.toggle if "真人入座" in t.label).set_value(True).run()
+        self.assertTrue(any("真人入座 · 01 号" in m.value for m in self.app.markdown))
+        next(c for c in self.app.checkbox if "自动推演" in c.label).uncheck().run()
+        self.app.text_input[0].set_value("synthetic-first-game").run()
+        self.assertTrue(any("手动推演" in item.value for item in self.app.caption))
+        # Use a fixed deal in this isolated game only. Guard acts before any AI.
+        setup = GameEngine.setup
+
+        def deal_guard(engine, board):
+            engine.rng.seed(4)
+            setup(engine, board)
+
+        with patch.object(GameEngine, "setup", deal_guard):
+            self.click("🎬 开始新游戏")
+        engine = self.app.session_state["engine"]
+        self.assertEqual(engine.human_seat, 1)
+        self.assertEqual(engine.roles[1].role_name, "守卫")
+        self.assertTrue(any("「单步」" in i.value for i in self.app.markdown))
+        self.click("⏸️ 暂停")
+        next(c for c in self.app.checkbox if "自动推演" in c.label).check().run()
+        self.assertTrue(any("「继续」恢复自动推演" in i.value for i in self.app.markdown))
+        next(c for c in self.app.checkbox if "自动推演" in c.label).uncheck().run()
+        self.assertTrue(any("已暂停 · 手动推演" in i.value for i in self.app.markdown))
+        self.click("▶️ 继续")
+        for _ in range(3):
+            self.click("⏭️ 单步")
+        self.assertTrue(any("轮到你行动" in i.value for i in self.app.subheader))
+        self.assertTrue(any("「提交行动」" in i.value for i in self.app.caption))
+        self.assertFalse(any("每点一次" in i.value for i in self.app.markdown))
+        self.assertFalse(any("狼队私密频道" in i.value for i in self.app.subheader))
+        self.assertEqual(self.app.session_state["viewer_mode"], "单一视角")
+        self.assertEqual(self.app.session_state["viewer_seat"], 1)
+        next(box for box in self.app.selectbox if box.label == "守护目标").set_value(5)
+        self.click("提交行动")
+        engine = self.app.session_state["engine"]
+        self.assertIsNone(engine.pending_human_action)
+        self.assertEqual(engine.reasoning_log[1][-1]["actor_source"], "human")
+        self.click("⏭️ 单步")
+        self.assertIn("守卫行动已记录：守护5号。", self.app.session_state["engine"].human_private_messages)
+        self.assertFalse(any("「提交行动」" in i.value for i in self.app.caption))
+
     def test_app_starts_when_save_package_source_cannot_be_loaded(self):
         real_spec_from_file_location = importlib.util.spec_from_file_location
 
@@ -949,6 +1029,8 @@ class AppIntegrationTests(unittest.TestCase):
         )
         self.app.run()
         self.assert_clean()
+        self.assertTrue(any("「本次不自爆，继续」" in c.value for c in self.app.caption))
+        self.assertFalse(any("「提交行动」" in c.value for c in self.app.caption))
         self.click("本次不自爆，继续")
         self.assertIs(engine._last_resp["is_explode"], False)
         self.assertEqual(engine.reasoning_log[human_seat][-1]["actor_source"], "human")
