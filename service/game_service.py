@@ -341,7 +341,10 @@ class GameService:
             }
             temporary = target.with_suffix(".json.tmp")
             try:
-                temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+                # Match v6 import and download so indentation cannot exhaust the byte budget.
+                temporary.write_text(
+                    json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+                )
                 temporary.replace(target)
             finally:
                 temporary.unlink(missing_ok=True)

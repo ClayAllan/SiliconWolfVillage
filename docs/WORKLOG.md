@@ -69,6 +69,11 @@
 - [PR #65](https://github.com/ClayAllan/SiliconWolfVillage/pull/65) merged as `0bcf27036b5f5cfd6788862238ec8dd35c80f67f` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/65#issuecomment-7989982627) and [tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51315577020) on `9c7f596a35323c4890e227a6647996752723d736`. [Main CI 51316200132](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51316200132) passed 322 tests and wheel builds on Python 3.11, 3.12 and 3.14. [Smoke 51316421215](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51316421215) used setup-python v7 and confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#64](https://github.com/ClayAllan/SiliconWolfVillage/issues/64).
 - [Issue #66](https://github.com/ClayAllan/SiliconWolfVillage/issues/66) records an accepted 16 MiB save whose indented export exceeded the cap. AppTest reproduced the missing download before `d13e930804fadac8a4525a3f17ebe308fc87cd62` and passed with compact JSON. Local Chromium downloaded the exact synthetic bytes and rejected one byte over the limit. See the linked PR for final CI and review.
 
+## 2026-12-23 — PR #67 verified and manual save boundary reproduced
+
+- [PR #67](https://github.com/ClayAllan/SiliconWolfVillage/pull/67) merged as `4e775f196d4e557ed105873b605e625ccfc7d39b` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/67#issuecomment-7990227523) and [tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51317219040) on `adf80a6a556373df481a6d72bf8e548920332607`. [Main CI 51321222470](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51321222470) passed 323 tests and wheel builds on Python 3.11, 3.12 and 3.14. [Smoke 51321466268](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51321466268) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#66](https://github.com/ClayAllan/SiliconWolfVillage/issues/66).
+- [#68](https://github.com/ClayAllan/SiliconWolfVillage/issues/68) tracks the separate manual writer. The same normalized fixture produced a 16,780,900-byte manual file before `84bb061c937d89cd58c854b8a387e9ce64d98750`. Compact output passed the 16,777,216-byte readback and import/download tests locally.
+
 ## Append new entries
 
 For each meaningful milestone, record:
