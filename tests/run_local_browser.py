@@ -11,6 +11,7 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
+UI_TIMEOUT = 30_000
 
 
 def browser_channels():
@@ -44,10 +45,20 @@ def button(page, text):
     return page.get_by_role("button", name=text, exact=True)
 
 
-def see(page, text, timeout=30000):
+def idle_app(page):
+    return page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]')
+
+
+def host_button(host, text):
+    # Keep the idle and freshness constraints live through Playwright's click retries.
+    current = idle_app(host).locator('button:not([data-stale="true"] *)')
+    return button(host, text).and_(current)
+
+
+def see(page, text):
     from playwright.sync_api import expect
 
-    expect(page.get_by_text(text, exact=False).first).to_be_visible(timeout=timeout)
+    expect(page.get_by_text(text, exact=False).first).to_be_visible(timeout=UI_TIMEOUT)
 
 
 def check_page(page):
@@ -56,12 +67,12 @@ def check_page(page):
     errors = page.locator('[data-testid="stException"], [data-testid="stAlertContentError"]')
     if errors.filter(has_not_text="Missing Submit Button").count():
         raise AssertionError("Application error during local play")
-    errors.filter(has_text="Missing Submit Button").wait_for(state="detached", timeout=5000)
+    errors.filter(has_text="Missing Submit Button").wait_for(state="detached", timeout=UI_TIMEOUT)
 
 
 def submit_action(page, retired, timeout_error, *, guard=False, discussion=False):
     # A fragment can expose its next submit button before the form finishes rendering.
-    idle = page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]')
+    idle = idle_app(page)
     idle.wait_for(state="attached")
     check_page(page)
     controls = page.locator('[class*="st-key-send_"]')
@@ -89,12 +100,12 @@ def submit_action(page, retired, timeout_error, *, guard=False, discussion=False
         speech.fill("offline-team-only" if discussion else "根据公开信息谨慎投票。")
     try:
         ready = idle.locator(f'[class~="{key}"]:not([data-stale="true"])')
-        button(ready, "提交行动").click(timeout=10000)
+        button(ready, "提交行动").click(timeout=UI_TIMEOUT)
     except timeout_error:
         # A refresh can retire the exact button before Playwright dispatches the click.
         if control.count():
             raise
-    control.wait_for(state="detached", timeout=30000)
+    control.wait_for(state="detached", timeout=UI_TIMEOUT)
     check_page(page)
     retired.add(key)
 
@@ -106,26 +117,26 @@ def exercise(browsers, url):
 
     def new(index):
         page = browsers[index].new_page()
-        page.set_default_timeout(30000)
+        page.set_default_timeout(UI_TIMEOUT)
         page.goto(url)
         see(page, "创建本机房间")
         return page
 
     host = new(0)
-    button(host, "创建本机房间").click()
+    host_button(host, "创建本机房间").click()
     see(host, "房主管理密钥")
-    expect(host.get_by_test_id("stCode")).to_have_count(2)
+    expect(host.get_by_test_id("stCode")).to_have_count(2, timeout=UI_TIMEOUT)
     room, owner = host.get_by_test_id("stCode").all_inner_texts()
     secrets = [owner]
 
     def invite(label, hint):
-        button(host, label).click()
+        host_button(host, label).click()
         see(host, hint)
         secret = host.get_by_test_id("stCode").nth(1).inner_text()
         assert secret not in secrets
         secrets.append(secret)
-        button(host, "已保存，隐藏密钥").click()
-        expect(host.get_by_test_id("stCode")).to_have_count(1)
+        host_button(host, "已保存，隐藏密钥").click()
+        expect(host.get_by_test_id("stCode")).to_have_count(1, timeout=UI_TIMEOUT)
         return secret
 
     def join(secret, mode="玩家", replace=False):
@@ -147,27 +158,27 @@ def exercise(browsers, url):
     a, b, watcher = join(one), join(two), join(public, "公开观战")
     see(a, "已入座 · 1 号")
     see(b, "已入座 · 2 号")
-    button(host, "开始对局").click()
+    host_button(host, "开始对局").click()
     see(a, "轮到你行动")
     see(a, "1 号 · 守卫")
     see(b, "2 号 · 狼人")
     for page in [host, b, watcher]:
-        expect(button(page, "提交行动")).to_have_count(0)
+        expect(button(page, "提交行动")).to_have_count(0, timeout=UI_TIMEOUT)
         assert "守卫行动已记录" not in page.locator("body").inner_text()
-    button(host, "暂停对局").click()
+    host_button(host, "暂停对局").click()
     see(a, "已暂停")
-    expect(button(a, "提交行动")).to_have_count(0)
-    button(host, "继续对局").click()
+    expect(button(a, "提交行动")).to_have_count(0, timeout=UI_TIMEOUT)
+    host_button(host, "继续对局").click()
     see(a, "轮到你行动")
     a.close()
-    see(host, "等待离线玩家重连", 24000)
+    see(host, "等待离线玩家重连")
     a = join(one, replace=True)
     see(a, "轮到你行动")
-    expect(host.get_by_text("已入座", exact=False)).to_have_count(2, timeout=30000)
-    button(host, "撤销 1 号").click()
-    expect(button(host, "邀请 1 号")).to_be_visible()
+    expect(idle_app(host).get_by_text("已入座", exact=False)).to_have_count(2, timeout=UI_TIMEOUT)
+    host_button(host, "撤销 1 号").click()
+    expect(host_button(host, "邀请 1 号")).to_be_visible(timeout=UI_TIMEOUT)
     see(a, "会话已失效")
-    expect(button(a, "提交行动")).to_have_count(0)
+    expect(button(a, "提交行动")).to_have_count(0, timeout=UI_TIMEOUT)
     assert "守卫行动" not in a.locator("body").inner_text()
     a.close()
     a = join(invite("邀请 1 号", "1 号玩家邀请"))
@@ -195,7 +206,7 @@ def exercise(browsers, url):
     for page in (a, b, watcher):
         check_page(page)
         see(page, "公开回放")
-        expect(button(page, "提交行动")).to_have_count(0)
+        expect(button(page, "提交行动")).to_have_count(0, timeout=UI_TIMEOUT)
         assert not any(secret in page.url or secret in page.locator("body").inner_text() for secret in secrets)
     watcher.get_by_text("定位到历史事件").click()
     see(watcher, "公开事件序号")

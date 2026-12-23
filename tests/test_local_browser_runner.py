@@ -43,6 +43,20 @@ class BrowserConfigurationTests(unittest.TestCase):
             runner.wait_for_server(process, 8502)
 
 
+class HostButtonTests(unittest.TestCase):
+    def test_host_click_stays_scoped_to_idle_app_and_current_button(self):
+        host = Mock()
+        runner.host_button(host, "撤销 1 号").click()
+        host.locator.assert_called_once_with('[data-testid="stApp"][data-test-script-state="notRunning"]')
+        idle = host.locator.return_value
+        idle.locator.assert_called_once_with('button:not([data-stale="true"] *)')
+        host.get_by_role.assert_called_once_with("button", name="撤销 1 号", exact=True)
+        role = host.get_by_role.return_value
+        role.and_.assert_called_once_with(idle.locator.return_value)
+        role.and_.return_value.click.assert_called_once()
+        role.click.assert_not_called()
+
+
 class SubmitTests(unittest.TestCase):
     def setUp(self):
         self.page = Mock()
