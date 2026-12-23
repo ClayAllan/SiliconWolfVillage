@@ -173,6 +173,9 @@ def check_next_night(page):
     page.get_by_role("option", name="6 号", exact=True).click()
     button(page, "提交行动").click()
     expect(button(page, "提交行动")).to_have_count(0)
+    # Streamlit can briefly retain the previous disabled controls during a rerun.
+    # Require a unique button before checking its state, never choose a duplicate.
+    expect(step).to_have_count(1)
     expect(step).to_be_enabled()
     step.click()
     expect(page.get_by_text("守卫行动已记录：守护6号。", exact=True)).to_be_visible()
