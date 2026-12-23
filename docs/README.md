@@ -15,7 +15,7 @@
 | [新会话交接模板](SESSION_HANDOFF_TEMPLATE.md) | 开启新 ChatGPT 对话时使用的最小 Prompt。 |
 | [北航校园版](manuals/北航校园版.md) | 本机启动、校园模型、明文 HTTP 风险、模拟投票与零 API 浏览器测速。 |
 | [北航校园实测](reports/北航校园实测.md) · [复现说明](manuals/北航实测复现.md) | 模型比较、真实对局、独立浏览器对照、额度和优化边界。 |
-| [北航校园版主线整合](reports/BUAA_INTEGRATION_REPORT.md) | #96 的冲突处理、入口隔离、三轮回归、并发 403 停止、SDK 兼容与离线性能对照。 |
+| [北航校园版主线整合](reports/BUAA_INTEGRATION_REPORT.md) | #96 的冲突处理、入口隔离、三轮回归、并发 403 停止、夜间摘要暂停、SDK 兼容与离线性能对照。 |
 | [北航优化交接](reports/BUAA_OPTIMIZATION_HANDOFF.md) · [离线图表](reports/BUAA_BENCHMARK.html) | 交接分支、实测与模拟对照、403 线索、回归结果和接手顺序。HTML 下载后在浏览器打开。 |
 | [第一次开局](../README.md#第一次开局) | 从纯 AI 观战或真人选座到首次行动，区分手动、自动与暂停。 |
 | [真人入座与存档线上验收清单](manuals/真人入座与存档线上验收清单.md) | 16 MiB 手动存档与下载边界测试、[双会话浏览器回归](../tests/run_save_recovery_browser_test.py)、[私密存档本地比对](../tests/compare_v6_saves.py)和 DEC-002 豁免的可选真人复测步骤。 |

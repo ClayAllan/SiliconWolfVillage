@@ -190,3 +190,8 @@ Never claim a manual acceptance, review, test, or deployment succeeded without a
 
 - [#95](https://github.com/ClayAllan/SiliconWolfVillage/issues/95) / [draft #96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96) follow-up on `3723205e89a27edcfc764218c341af140a604be6` ([prior CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51418715925)). Main verified at `b0648dc9877b0deac96e3d26440ccf2360ad5129`.
 - `39c1e4db2b52551ddc79ac2a84475ad031e54555` publishes terminal responses before body reads, rechecks the stop before dispatch and selects the SDK-compatible transport. [Incremental evidence](reports/BUAA_INTEGRATION_REPORT.md) covers 19 offline checks on each SDK, 25 targeted tests and browser runs through campus vote, simulated refusal and remote game end. No live calls, merge or deployment. Final checks and review tracked on #96.
+
+### 2026-12-23 UTC · BUAA night summary refusal
+
+- [#95](https://github.com/ClayAllan/SiliconWolfVillage/issues/95) / [draft #96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96) on verified main `b0648dc9877b0deac96e3d26440ccf2360ad5129`. [Earlier PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51424038079) and [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/96#issuecomment-8006803093) cover `e25921f7a412c537b3e1be6aebd703d62d153a01`.
+- `5cb4d0da8b7771ac304d9a184c5a933950decc4c` handles denied summary requests before the next action. 101 targeted tests with 75 subtests passed. The loopback campus workbench paused after a single synthetic denial with one transport slot. See [reproduction](reports/BUAA_INTEGRATION_REPORT.md). No live calls or deployment. Final HEAD checks and review on the PR.
