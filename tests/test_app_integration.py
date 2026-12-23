@@ -695,6 +695,41 @@ class AppIntegrationTests(unittest.TestCase):
         get_registry().release(room, owner)
 
 
+    def test_archive_selection_metadata_error_clears_zip_and_recovers(self):
+        first, second = self.replays / "game2", self.replays / "game1"
+        for archive in (first, second):
+            archive.mkdir()
+            (archive / "manifest.json").write_text('{"metadata": {}}', encoding="utf-8")
+        self.app.run()
+        self.app.checkbox(key="archive_zip_private_acknowledged").check().run()
+        self.assert_clean()
+        state = self.app.session_state
+        self.assertEqual(state[PRIVATE_ARCHIVE_ZIP_CACHE_KEY]["archive_name"], first.name)
+
+        original_lstat = Path.lstat
+
+        def fail_events_check(path):
+            if path == second / "events.jsonl":
+                raise PermissionError
+            return original_lstat(path)
+
+        def download():
+            return next(item for item in self.app.get("download_button") if "ZIP" in item.label)
+
+        with patch.object(Path, "lstat", fail_events_check):
+            self.app.selectbox(key="archive_zip_selected").select(second).run()
+        self.assert_clean()
+        self.assertTrue(any("无法检查档案文件" in item.value for item in self.app.error))
+        self.assertTrue(download().disabled)
+        self.assertNotIn(PRIVATE_ARCHIVE_ZIP_CACHE_KEY, state)
+
+        self.app.run()
+        self.assert_clean()
+        self.assertFalse(download().disabled)
+        with zipfile.ZipFile(io.BytesIO(state[PRIVATE_ARCHIVE_ZIP_CACHE_KEY]["data"])) as package:
+            self.assertIn(f"{second.name}/manifest.json", package.namelist())
+            self.assertNotIn(f"{first.name}/manifest.json", package.namelist())
+
     def test_private_archive_zip_download_requires_owner_consent(self):
         archived = self.replays / "20261029_zip_fixture"
         archived.mkdir()

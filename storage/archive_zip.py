@@ -189,7 +189,11 @@ def get_or_build_cached_private_archive_zip(state, replay_root, archive_director
     on every rerun, preventing the auto-refresh loop from pruning an in-flight
     deferred download.
     """
-    signature = _archive_signature(replay_root, archive_directory)
+    try:
+        signature = _archive_signature(replay_root, archive_directory)
+    except (OSError, ValueError):
+        clear_cached_private_archive_zip(state)
+        raise
     cached = state.get(PRIVATE_ARCHIVE_ZIP_CACHE_KEY)
     if (
         isinstance(cached, dict)

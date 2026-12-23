@@ -96,6 +96,16 @@ class PrivateArchiveZipTests(unittest.TestCase):
         clear_cached_private_archive_zip(state)
         self.assertNotIn(PRIVATE_ARCHIVE_ZIP_CACHE_KEY, state)
 
+    def test_metadata_error_invalidates_previous_zip(self):
+        state = {}
+        get_or_build_cached_private_archive_zip(state, self.root, self.archive)
+        self.assertIn(PRIVATE_ARCHIVE_ZIP_CACHE_KEY, state)
+
+        with patch.object(Path, "lstat", side_effect=PermissionError):
+            with self.assertRaisesRegex(ValueError, "无法检查档案文件"):
+                get_or_build_cached_private_archive_zip(state, self.root, self.archive)
+        self.assertNotIn(PRIVATE_ARCHIVE_ZIP_CACHE_KEY, state)
+
     def test_deferred_download_stream_is_seekable_and_contains_valid_zip(self):
         stream = private_archive_zip_stream(self.root, self.archive)
         self.assertTrue(stream.seekable())
