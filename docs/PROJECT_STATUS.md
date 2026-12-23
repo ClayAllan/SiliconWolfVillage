@@ -4,8 +4,6 @@
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
 > Main SHA at snapshot: `b0648dc9877b0deac96e3d26440ccf2360ad5129`
 
-Pending review for [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102): explicit spectator exit releases the corresponding remote session. Loopback verification only. The deployed site and optional cross-network checklist are unchanged.
-
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
@@ -105,6 +103,8 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 1. [#100](https://github.com/ClayAllan/SiliconWolfVillage/issues/100) tracks the remote website and mobile browser verification under DEC-007. The Owner handles Secrets. [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) tracks optional cross-network observations. #95 and draft #96 are separate.
 2. The Owner waived the ten live checks in [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) under [DEC-002](decisions/OWNER_DECISIONS.md). They remain unperformed. The local two-session Chrome regression uses synthetic data and a simulated provider.
 3. [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) is closed as not planned. The #61 save panel caption “保存或导入成功后会自动选中新存档” was not checked by the production smoke.
+
+[Draft #103](https://github.com/ClayAllan/SiliconWolfVillage/pull/103) releases the corresponding remote session on explicit observer exit. Loopback verification only. The deployed site and optional cross-network checklist are unchanged.
 
 ## 5. Next actions
 

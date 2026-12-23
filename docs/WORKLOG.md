@@ -148,6 +148,11 @@
 
 - [PR #99](https://github.com/ClayAllan/SiliconWolfVillage/pull/99) merged as `3091b4ea41d5fcdf2954b696276ba4180a494a27` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/99#issuecomment-7996749810) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51358781891) on `ff5ed53ec3e6c73a18ae5da560da8bde3711fbc0`. [Main CI 51359277662](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51359277662) passed 398 tests and wheels per version. [Smoke 51359643030](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51359643030) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#98](https://github.com/ClayAllan/SiliconWolfVillage/issues/98).
 - [#100](https://github.com/ClayAllan/SiliconWolfVillage/issues/100) tracks website integration, independent invite flows and a multi-session mobile and desktop game. The Owner configures Secrets. [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) tracks optional live observations, with no assigned tester or release gate.
+- **2026-12-23 UTC · Remote spectator exit** — [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) follow-up on main `b0648dc9877b0deac96e3d26440ccf2360ad5129`. The previous Exit button cleared local state but left the observer token valid and the slot occupied.
+- `15dcfaddd84a037d2d62834c7a22d2d737b12c7c` releases only the matching token and browser through the existing registry. The invitation, other spectators and idle deadline remain unchanged. No change to disconnect policy or permissions.
+- 15 remote service/UI tests passed. On loopback, a 390 px Chromium touch session joined and explicitly exited 35 times with one invitation, beyond the 32 concurrent slots. Closure and credential residue checks passed. No production action or live player acceptance. CI and review tracked on the draft PR.
+- [Draft #103](https://github.com/ClayAllan/SiliconWolfVillage/pull/103) at `10cfc8b3bdb5ee1ef46fc64b46e0b4c2368e02f7` passed [409 tests and wheels per version plus browser recovery](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51426417589), [preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51426417699) and [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/103#issuecomment-8007067961). The remote notes are kept separate from the campus handoff.
+- `6741b02b8acb8e5dc6025f16eee82e120007623d` adds [optional long recovery](manuals/远程联机.md). It passed on loopback with 33 different observer sessions followed by two 194-second disconnects, successful player and host reconnect, complete play and immediate room closure. No production room was created. An additional 5,451-second in-process check passed three cycles of observer exit near the idle limit, room cleanup and final timer shutdown.
 
 ## Append new entries
 
@@ -160,9 +165,3 @@ For each meaningful milestone, record:
 - What is still unverified and who/what must provide the next evidence.
 
 Never claim a manual acceptance, review, test, or deployment succeeded without a corresponding result. Do not store secrets or private game data.
-
-### 2026-12-23 UTC · Remote spectator exit
-
-- [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) follow-up on main `b0648dc9877b0deac96e3d26440ccf2360ad5129`. The previous Exit button cleared local state but left the observer token valid and the slot occupied.
-- `15dcfaddd84a037d2d62834c7a22d2d737b12c7c` releases only the matching token and browser through the existing registry. The invitation, other spectators and idle deadline remain unchanged. No change to disconnect policy or permissions.
-- 15 remote service/UI tests passed. On loopback, a 390 px Chromium touch session joined and explicitly exited 35 times with one invitation, beyond the 32 concurrent slots. Closure and credential residue checks passed. No production action or live player acceptance. CI and review tracked on the draft PR.
