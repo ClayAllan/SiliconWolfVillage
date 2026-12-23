@@ -67,12 +67,12 @@ Before handing off:
 
 Store durable project facts, not secrets or private player data. Never commit API keys, access tokens, room invitations, raw private saves, real player identities, private reasoning, or unredacted runtime logs. Link to GitHub Actions runs and PRs instead of copying large logs.
 
-Do not mark human-in-the-loop tasks complete based on offline tests. Issue #53 remains the canonical record for real human gameplay and v6 save export/import/restore acceptance until those steps are actually performed.
+Do not mark human-in-the-loop tasks complete based on offline tests. The Owner waived the live testing requested by Issue #53 on 2026-12-23. See [DEC-002](decisions/OWNER_DECISIONS.md). Keep unperformed checks unchecked.
 
 ## Current task entry point
 
-- [Issue #53 — Live acceptance: human gameplay and v6 save recovery](https://github.com/ClayAllan/SiliconWolfVillage/issues/53)
-- [Live acceptance checklist](manuals/真人入座与存档线上验收清单.md)
+- [Issue #53 — historical live acceptance scope, waived by DEC-002](https://github.com/ClayAllan/SiliconWolfVillage/issues/53)
+- [Optional live checklist and local browser regression](manuals/真人入座与存档线上验收清单.md)
 - [Current project status](PROJECT_STATUS.md)
 
 This index intentionally avoids duplicating live status values. Always re-query GitHub before acting.
