@@ -135,15 +135,20 @@ def select_feed_window(state, rows, *, show_god, channel, full_history, limit=90
     return visible, unseen, truncated, tail
 
 
-def schedule_page_refresh(st, enabled, interval):
+def schedule_page_refresh(st, enabled, interval, *, still_waiting=None):
     """首次调用正常返回，让整页完成清理；后续定时tick才请求下一次完整刷新。"""
     first_call = True
+    skipped = 0
 
     @st.fragment(run_every=interval if enabled else None)
     def refresh_tick():
-        nonlocal first_call
+        nonlocal first_call, skipped
         if first_call:
             first_call = False
+            return
+        # Check for progress every tick. Refresh elapsed time at least every fourth tick.
+        if still_waiting and skipped < 3 and still_waiting():
+            skipped += 1
             return
         st.rerun(scope="app")
 

@@ -572,6 +572,8 @@ class AgentManager:
         mem = self.agent_memory[seat_number]
         mem["recent"].append({"role": "user", "content": prompt_text})
         messages = self._build_messages(seat_number)
+        if self.provider == "buaa" and response_kind == "vote":
+            messages = buaa.compact_vote(messages)
         contract = mem.pop("_action_context", {})
         messages.append({"role": "user", "content": action_instruction(response_kind, contract)})
         use_model = self._model_for(seat_number)
@@ -605,6 +607,15 @@ class AgentManager:
         finally:
             with self._pending_lock:
                 self._request_guards.pop(request_id, None)
+
+    def when_ready(self, request_id, callback):
+        """Notify the scheduler only. Collection remains on the engine thread."""
+        with self._pending_lock:
+            pending = self._pending.get(request_id)
+            future = pending["future"] if pending else self._compression_pending.get(request_id)
+        # A finished Future calls the callback synchronously. Release the manager lock first.
+        if future is not None:
+            future.add_done_callback(callback)
 
     def poll_ai_response(self, request_id: str):
         """返回 (done, result)。未完成时绝不阻塞；完成时才把有效结果写入短期记忆。"""

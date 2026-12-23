@@ -35,6 +35,61 @@ class CampusTests(unittest.TestCase):
         self.options = dict(base_url=buaa.BASE_URL, good_model=buaa.MODELS[0],
                             wolf_model=buaa.MODELS[-1], api_key="synthetic-campus")
 
+    def test_vote_compaction_only_removes_identical_same_night_context(self):
+        memo = {"role": "user", "content": "【狼队第2夜讨论纪要】甲\n乙"}
+        prompt = {"role": "user", "content": "【第2夜·狼人落刀·盲投】决策\n狼队讨论：\n甲\n乙\n规则"}
+        chain = [{"role": "system", "content": "rules"}, memo, prompt]
+        self.assertEqual(buaa.compact_vote(chain), [chain[0], prompt])
+        self.assertEqual(len(chain), 3)
+        for changed in ({**memo, "role": "assistant"}, {**memo, "content": "【狼队第1夜讨论纪要】甲\n乙"},
+                        {**memo, "content": "【狼队第2夜讨论纪要】丙"}):
+            pair = [changed, prompt]
+            self.assertIs(buaa.compact_vote(pair), pair)
+
+    def test_campus_completion_wakes_only_the_matching_automatic_wait(self):
+        from concurrent.futures import Future
+        from service.game_service import GameService
+
+        for event, field in (("waiting", "_active_request_id"),
+                             ("compress_waiting", "_active_compression_id")):
+            for case in ("ready", "immediate", "paused", "manual", "closed", "stale", "other"):
+                with self.subTest(event=event, case=case):
+                    manager = AgentManager(**self.options)
+                    self.addCleanup(manager.shutdown)
+                    engine = NS(manager=manager, winner=None, **{field: "current"})
+                    service = GameService(engine, None, generator=iter(()))
+                    service._running = True
+                    service._last_event_type = event
+                    service._next_due = 42.0
+                    future = Future()
+                    if event == "waiting":
+                        manager._pending["current"] = {"future": future}
+                    else:
+                        manager._compression_pending["current"] = future
+                    if case == "other":
+                        manager.provider = "generic"
+                    if case == "immediate":
+                        future.set_result(None)
+                    with service._condition, patch.object(future, "add_done_callback",
+                                                           wraps=future.add_done_callback) as add:
+                        service._watch_campus_request()
+                        service._watch_campus_request()
+                        self.assertEqual(add.call_count, 0 if case == "other" else 1)
+                    if case == "paused":
+                        service.pause()
+                    if case == "manual":
+                        service._automatic = False
+                    if case == "closed":
+                        service._closed = True
+                    if case == "stale":
+                        setattr(engine, field, "replacement")
+                    if not future.done():
+                        future.set_result(None)
+                    self.assertEqual(service._next_due, 0 if case in ("ready", "immediate") else 42)
+                    self.assertEqual(manager.get_usage_snapshot()["total_tokens"], 0)
+                    manager._pending.clear()
+                    manager._compression_pending.clear()
+
     def test_launcher_opts_in_on_loopback_only(self):
         with patch.object(buaa, "enabled", False), patch.object(sys, "argv", ["test"]), \
                 patch("streamlit.web.cli.main") as main, patch.dict(os.environ, {}, clear=True):
@@ -68,6 +123,7 @@ class CampusTests(unittest.TestCase):
         self.addCleanup(manager.shutdown)
         self.assertEqual(manager.provider, "buaa")
         self.assertFalse(manager.client._client.follow_redirects)
+        self.assertFalse(manager.client._client.trust_env)
         self.assertEqual(str(manager.client.base_url).rstrip("/"), buaa.BASE_URL)
         self.assertEqual(manager.summary_model, buaa.MODELS[0])
         self.assertFalse(manager.fallback_model)

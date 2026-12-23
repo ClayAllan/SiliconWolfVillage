@@ -1428,9 +1428,16 @@ human_waiting_for_snapshot = bool(
     and getattr(live_engine, "pending_human_action", None) is None
     and auto
 )
+wait_check = None
+if (buaa.enabled and auto and not owner_replay_playing and not playing_as_human
+        and ss.running and ss.last_event_type in {"waiting", "compress_waiting"}
+        and ss.game_service is not None):
+    from functools import partial
+    wait_check = partial(ss.game_service.still_waiting_for_model, ss.advancing_since)
 schedule_page_refresh(
     st,
     bool(owner_replay_playing or (live_engine and ss.running and not ss.done and auto)
          or human_waiting_for_snapshot),
     0.75 if owner_replay_playing else AUTO_POLL_SECONDS,
+    still_waiting=wait_check,
 )
