@@ -116,12 +116,8 @@ def save_and_download(page):
     success = page.get_by_text("已存档：save_D1_")
     expect(success).to_be_visible()
     filename = success.inner_text().split("：", 1)[1].strip()
-    # Streamlit can retain the previous selection after the save list grows.
     pick = page.get_by_role("combobox", name=re.compile("选择存档读取"))
-    if filename not in (pick.get_attribute("aria-label") or ""):
-        pick.click()
-        page.get_by_role("option", name=filename, exact=True).click()
-        expect(success).to_have_count(0)
+    expect(pick).to_have_accessible_name(re.compile(re.escape(filename)))
     with page.expect_download() as result:
         button(page, "📤 下载所选私密进度存档").click()
     download = result.value
@@ -188,6 +184,16 @@ def exercise(browser, url):
     page = first.new_page()
     restore(page, url, encoded(original))
     raw = save_and_download(page)
+    # Import with a local save already selected. Sorted order puts save_ before portable_.
+    upload(page, "another.json", raw)
+    imported = page.get_by_text("已安全导入：portable_D1_")
+    expect(imported).to_be_visible()
+    name = imported.inner_text().split("：", 1)[1].split("。", 1)[0]
+    pick = page.get_by_role("combobox", name=re.compile("选择存档读取"))
+    expect(pick).to_have_accessible_name(re.compile(re.escape(name)))
+    pick.click()
+    page.get_by_role("option", name=re.compile("^save_D1_")).click()
+    expect(pick).to_have_accessible_name(re.compile("save_D1_"))
     first.close()
     check_state(raw, original)
     print("Session A saved and downloaded a validated v6 package", flush=True)
