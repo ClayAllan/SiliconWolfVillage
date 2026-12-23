@@ -1,7 +1,9 @@
-from contextlib import contextmanager, closing
+from contextlib import contextmanager, closing, suppress
 import json
 import os
+import socket
 import sqlite3
+import threading
 import time
 from campus import OUT, Direct, preflight, buaa
 
@@ -115,7 +117,25 @@ def send(route, key, tag, body, timeout=60):
     start = clock()
     deadline = min(end - time.time() - 1, timeout)
     c = Direct(route, deadline)
+    alarm = r = None
     try:
+        if deadline <= 0:
+            raise TimeoutError()
+        c.connect()
+        # Per-read timeouts do not bound trickling headers, bodies or SSE lines.
+        # Keep the socket even when HTTPConnection hands it off to a closing response.
+        sock = c.sock
+
+        def interrupt():
+            with suppress(OSError):
+                sock.shutdown(socket.SHUT_RDWR)
+
+        remaining = deadline - (clock() - start)
+        if remaining <= 0:
+            raise TimeoutError()
+        alarm = threading.Timer(remaining, interrupt)
+        alarm.daemon = True
+        alarm.start()
         c.request(
             "POST",
             "/v1/chat/completions",
@@ -124,6 +144,8 @@ def send(route, key, tag, body, timeout=60):
         )
         r = c.getresponse()
         row.update(status=r.status, headers_ms=round(1000 * (clock() - start), 2))
+        if clock() - start >= deadline:
+            raise TimeoutError()
         result, usage, content = {}, {}, ""
         if r.status != 200:
             # Map known error hints to fixed categories; never log response text.
@@ -163,6 +185,9 @@ def send(route, key, tag, body, timeout=60):
             usage = result.get("usage") or {}
             content = result["choices"][0]["message"].get("content") or ""
             row["length"] = result["choices"][0].get("finish_reason") == "length"
+        # Shutdown may surface as plain EOF instead of an exception.
+        if clock() - start >= deadline:
+            raise TimeoutError()
         if usage:
             p, o = usage["prompt_tokens"], usage["completion_tokens"]
             if type(p) == type(o) == int and p > 0 and o >= 0:
@@ -185,6 +210,12 @@ def send(route, key, tag, body, timeout=60):
         row["error"] = type(e).__name__
         return row, {}
     finally:
-        c.close()
+        if alarm is not None:
+            alarm.cancel()
+        if r is not None:
+            with suppress(OSError):
+                r.close()
+        with suppress(OSError):
+            c.close()
         row["ms"] = round(1000 * (clock() - start), 2)
         finish(idx, row)

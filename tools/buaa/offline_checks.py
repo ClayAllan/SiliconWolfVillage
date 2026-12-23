@@ -1,11 +1,12 @@
 """Fail-closed round-budget checks. No credentials, sockets or live ledger."""
 
 import os
+import socket
 from pathlib import Path
 import tempfile
 import time
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import meter
 
@@ -94,6 +95,62 @@ class BudgetTests(unittest.TestCase):
         meter.finish(meter.reserve("sample", 1), dict(status=307))
         with self.assertRaises(RuntimeError):
             meter.reserve("sample", 1)
+
+    def test_total_timeout_interrupts_incomplete_headers(self):
+        self._check_deadline("headers")
+
+    def test_round_deadline_interrupts_nonstreaming_body(self):
+        self._check_deadline("body")
+
+    def test_total_timeout_interrupts_partial_stream_line(self):
+        self._check_deadline("stream")
+
+    def _check_deadline(self, phase):
+        body = dict(model=meter.buaa.MODELS[0], max_tokens=256, messages=[], stream=phase == "stream")
+        connection = Mock()
+        sock = connection.sock
+        response = MagicMock(status=200)
+        alarm = Mock()
+        now = time.time()
+        with meter.ledger() as db:
+            db.execute("update budget set deadline=?", (now + 11,))
+
+        def stalled_read():
+            # Trigger the watchdog while the reader is still waiting for data.
+            alarm.fire()
+            raise TimeoutError()
+
+        def headers():
+            if phase == "headers":
+                stalled_read()
+            # HTTPConnection relinquishes the socket on Connection: close.
+            connection.sock = None
+            return response
+
+        def timer(interval, callback):
+            self.assertEqual(interval, 10 if phase == "body" else 5)
+            alarm.fire = callback
+            return alarm
+
+        connection.getresponse.side_effect = headers
+        response.read.side_effect = response.__iter__.side_effect = stalled_read
+        with (
+            patch("network.connected", return_value=True),
+            patch.object(meter, "Direct", return_value=connection),
+            patch("threading.Timer", side_effect=timer),
+            patch.object(meter, "clock", return_value=1.0),
+            patch("time.time", return_value=now),
+        ):
+            row, result = meter.send((0, "127.0.0.1"), "offline", "test", body,
+                                     timeout=60 if phase == "body" else 5)
+        alarm.start.assert_called_once()
+        alarm.cancel.assert_called_once()
+        sock.shutdown.assert_called_once_with(socket.SHUT_RDWR)
+        connection.close.assert_called_once()
+        self.assertEqual(result, {})
+        self.assertEqual(row["status"], 0)
+        self.assertEqual(row["error"], "TimeoutError")
+        self.assertEqual(meter.rows()[0]["charged"], row["bytes"] + 4096 + 256)
 
     def test_incomplete_game_stops_batch(self):
         import runpy
