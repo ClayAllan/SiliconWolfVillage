@@ -5,6 +5,7 @@ import os
 import re
 from urllib.parse import urlparse, urlsplit
 
+from agent import buaa
 from engine import config
 
 
@@ -63,6 +64,10 @@ def validate_base_url(value: str) -> str:
     Public deployments allow only HTTPS endpoints explicitly trusted by the
     operator. Private/local endpoints require a deliberate self-hosted opt-in.
     """
+    if buaa.enabled:
+        if value != buaa.BASE_URL:
+            raise ValueError("北航校园版仅允许固定的校园网关")
+        return buaa.BASE_URL
     if not isinstance(value, str) or not value.strip():
         raise ValueError("Base URL 不能为空")
     value = value.strip()
@@ -121,7 +126,9 @@ def output_budget(kind, *, repair=False):
 
 def request_options(provider, kind, *, budget, temperature, thinking=True, effort="low"):
     options = {"max_tokens": int(budget)}
-    if kind != "memory_summary":
+    # Campus models share a chat protocol but may lack native JSON mode.
+    # parse_action still enforces the same JSON contract on the response.
+    if kind != "memory_summary" and provider != "buaa":
         options["response_format"] = {"type": "json_object"}
     enabled = bool(thinking) and kind not in {"memory_summary", "diagnostic", "ack", "order"}
     if provider == "deepseek":

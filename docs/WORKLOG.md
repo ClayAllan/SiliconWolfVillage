@@ -134,6 +134,11 @@
 - [PR #91](https://github.com/ClayAllan/SiliconWolfVillage/pull/91) merged as `cfdf23ee3c32f77d54924c25c75884a39375cb2d` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/91#issuecomment-7994957966) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51348562213) on `a9c5cb6202a6ca708a8014ea754f1a803b1881e1`. [Main CI 51349047044](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51349047044) passed 373 tests and wheels per version. [Smoke 51349292043](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51349292043) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#90](https://github.com/ClayAllan/SiliconWolfVillage/issues/90).
 - [#92](https://github.com/ClayAllan/SiliconWolfVillage/issues/92) adds an opt-in loopback table with offline agents, owner controls, expiring player sessions, pause on timeout, local access and action audit records, public replay and reproducible browser checks.
 
+### 2026-12-23 — Local BUAA workbench proposal
+
+- Verified main `6e6e27368c1c4fdc2c3d54b2a42d717a538d4fc0` after [#93](https://github.com/ClayAllan/SiliconWolfVillage/pull/93). [Main CI 51350797086](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51350797086) passed on three Python versions. [Smoke 51351112933](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51351112933) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1` for that baseline.
+- [#95](https://github.com/ClayAllan/SiliconWolfVillage/issues/95) adds an opt-in loopback launcher, fixed campus gateway, five model presets, manual progression by default and a one-request synthetic vote. Local checks covered the offline model boundary, Streamlit controls, ZIP and recovery browsers and Chromium zero-API preview. See the issue for final branch evidence. No campus request, paid API call or deployment. Real campus latency remains open.
+
 ## Append new entries
 
 For each meaningful milestone, record:

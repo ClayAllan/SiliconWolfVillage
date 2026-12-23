@@ -18,6 +18,7 @@ from engine import config
 from ui import ui_design as design
 from ui.ui_preview import preview_engine
 from service.view_projection import project_view, faction_counts, project_api_health
+from agent import buaa
 from agent.model_protocol import ERROR_LABELS
 from storage.session_storage import storage_paths
 
@@ -477,7 +478,7 @@ def read_log_tail(path: str, max_lines: int = 40, max_bytes: int = 131072) -> st
         return "（暂无日志）"
 
 def test_connection(api_key, base_url, model, **settings):
-    manager = AgentManager(api_key=api_key, base_url=base_url, good_model=model, **settings)
+    manager = AgentManager(api_key=api_key, base_url=base_url, good_model=model, wolf_model=model, **settings)
     try:
         return manager.diagnose_connection()
     finally:
@@ -527,9 +528,14 @@ with st.sidebar:
     if human_mode:
         board = config.DEFAULT_BOARD
         st.caption("真人模式下会隐藏全知视角与上帝干预入口。")
-    default_key = ""  # Public visitors always supply their own key.
-    api_key = st.text_input("DeepSeek API Key", value=default_key, type="password",
-                            help="填写你自己的 API Key；请求由托管服务器转发给所选模型服务。")
+    if buaa.enabled:
+        st.markdown("**北航校园版 · 仅连接校园网关**")
+        st.warning("校园网关使用明文 HTTP，密钥与对局内容均会发送给网关。仅在可信校园网使用。")
+        api_key = st.text_input("北航 API Key", type="password", key="buaa_key",
+                                help="请使用自己的北航算力平台密钥。不要填个人 DeepSeek 密钥。").strip()
+    else:
+        api_key = st.text_input("DeepSeek API Key", value="", type="password",
+                                help="填写你自己的 API Key；请求由托管服务器转发给所选模型服务。")
     key_entered = bool(api_key.strip()) and not api_key.strip().startswith("sk-请")
     if ss.game_service is None:
         if key_entered:
@@ -537,24 +543,32 @@ with st.sidebar:
         else:
             st.caption("填写自己的密钥并按回车。填写时不会调用模型。")
     with st.expander("模型与高级设置", expanded=False):
-        base_url = st.text_input(
-            "Base URL", value=config.BASE_URL,
-            help=("公共托管版仅允许 HTTPS 且域名在部署者允许列表中的模型服务。"
-                  "自定义公网域名需由部署者配置 SWV_ALLOWED_MODEL_HOSTS；"
-                  "本地/私有模型地址仅限可信自托管环境显式开启 SWV_ALLOW_PRIVATE_MODEL_URLS=1。"),
-        )
-        _providers = {"自动识别（仅官方地址启用专用参数）": "auto",
-                      "通用 OpenAI 兼容接口": "generic", "DeepSeek 兼容接口（明确指定）": "deepseek"}
-        provider_mode = _providers[st.selectbox("接口类型", list(_providers), key="provider_mode")]
-        thinking = st.selectbox("DeepSeek 主行动思考", ["保留思考", "关闭隐式思考（省费）"], key="thinking_mode") == "保留思考"
-        reasoning_effort = st.selectbox("DeepSeek 思考强度", ["low", "high", "max"], key="reasoning_effort",
-                                        help="默认 low；思考和最终正文共用有限的输出预算。")
-        st.caption("默认发言预算 8192、投票预算 4096；预算不足时修复上限分别为 12288、6144。确认、定序与摘要关闭隐式思考。")
-        # 🎭 阵营多模型对战(V6.0)：好人/狼人各选一个模型，测试不同 LLM 的撒谎/识谎能力。
-        _mopts = list(dict.fromkeys(list(config.MODEL_OPTIONS) + [config.GOOD_CAMP_MODEL, config.WOLF_CAMP_MODEL]))
-        good_model = st.selectbox("🛡️ 好人阵营模型", _mopts, index=_mopts.index(config.GOOD_CAMP_MODEL),
+        if buaa.enabled:
+            base_url, provider_mode = buaa.BASE_URL, "buaa"
+            thinking, reasoning_effort = False, "low"
+            _mopts = list(buaa.MODELS)
+            default_good = default_wolf = _mopts[0]
+            st.caption(f"固定网关 {base_url}。测试连接和记忆摘要使用好人模型，失败不会切换服务。")
+        else:
+            base_url = st.text_input(
+                "Base URL", value=config.BASE_URL,
+                help=("公共托管版仅允许 HTTPS 且域名在部署者允许列表中的模型服务。"
+                      "自定义公网域名需由部署者配置 SWV_ALLOWED_MODEL_HOSTS；"
+                      "本地/私有模型地址仅限可信自托管环境显式开启 SWV_ALLOW_PRIVATE_MODEL_URLS=1。"),
+            )
+            _providers = {"自动识别（仅官方地址启用专用参数）": "auto",
+                          "通用 OpenAI 兼容接口": "generic", "DeepSeek 兼容接口（明确指定）": "deepseek"}
+            provider_mode = _providers[st.selectbox("接口类型", list(_providers), key="provider_mode")]
+            thinking = st.selectbox("DeepSeek 主行动思考", ["保留思考", "关闭隐式思考（省费）"], key="thinking_mode") == "保留思考"
+            reasoning_effort = st.selectbox("DeepSeek 思考强度", ["low", "high", "max"], key="reasoning_effort",
+                                            help="默认 low；思考和最终正文共用有限的输出预算。")
+            st.caption("默认发言预算 8192、投票预算 4096；预算不足时修复上限分别为 12288、6144。确认、定序与摘要关闭隐式思考。")
+            # 🎭 阵营多模型对战(V6.0)：好人/狼人各选一个模型，测试不同 LLM 的撒谎/识谎能力。
+            _mopts = list(dict.fromkeys(list(config.MODEL_OPTIONS) + [config.GOOD_CAMP_MODEL, config.WOLF_CAMP_MODEL]))
+            default_good, default_wolf = config.GOOD_CAMP_MODEL, config.WOLF_CAMP_MODEL
+        good_model = st.selectbox("🛡️ 好人阵营模型", _mopts, index=_mopts.index(default_good),
                                   help="神职(预/女/猎/守)与平民发往该模型")
-        wolf_model = st.selectbox("🐺 狼人阵营模型", _mopts, index=_mopts.index(config.WOLF_CAMP_MODEL),
+        wolf_model = st.selectbox("🐺 狼人阵营模型", _mopts, index=_mopts.index(default_wolf),
                                   help="4 名狼人发往该模型，可与好人不同以对比撒谎能力")
         temperature = st.slider("Temperature", 0.0, 1.5, float(config.TEMPERATURE), 0.1)
         agent_timeout = st.slider("单步思考上限（秒）", 15, 240, int(config.AGENT_TIMEOUT), 5,
@@ -571,7 +585,7 @@ with st.sidebar:
         react_budget = st.slider("⚡ 反应式抢爆预算/天", 0, 12, int(getattr(config, "EXPLODE_REACT_BUDGET", 3)), 1,
                                  help="白天出现【查杀/归票】时，每个窗口只轮询一只狼，骑士按规则另行判断；这是每天额外 API 调用的硬上限。"
                                       "0=关闭(回到纯自己回合自爆)；调大更灵敏但更多调用/延迟。改了【下一个白天发言阶段】即生效。")
-    auto = st.checkbox("🔁 自动推演", value=True)
+    auto = st.checkbox("🔁 自动推演", value=not buaa.enabled)
     show_god = False if single_view else st.checkbox("👁️ 公屏显示上帝视角(夜间)情报", value=True)
     show_full_history = st.checkbox(
         "📚 渲染完整频道历史",
@@ -609,6 +623,8 @@ with st.sidebar:
                 except Exception as error:
                     st.error(f"应用设置失败：{error}")
         st.caption("修改配置后先应用。连接测试使用已应用配置；继续不会重新生成上一次已记录的兜底响应。")
+    if buaa.enabled:
+        st.caption("测试连接会让好人模型模拟投票一次，最多输出 256 Token，消耗校园额度，不推进对局。")
     if st.button("🔌 测试连接", use_container_width=True,
                  disabled=ss.running or pending_model or (not engine and not api_key),
                  help="仅点击时调用一次模型：最多 256 个输出 Token。验证完整 JSON，不能证明长局稳定。"):
@@ -622,8 +638,12 @@ with st.sidebar:
     if ss.get("connection_diagnostic"):
         ok, msg, diagnostic = ss.connection_diagnostic
         (st.success if ok else st.error)(msg)
+        if buaa.enabled and "duration_ms" in diagnostic:
+            st.caption(f"上次测试 · {diagnostic['model']} · {diagnostic['duration_ms'] / 1000:.2f} 秒")
         if diagnostic.get("usage"):
             st.caption(f"该次诊断用量：{diagnostic['usage']['total_tokens']:,} Token；使用当时配置。")
+        elif buaa.enabled:
+            st.caption("未收到用量回执，实际消耗请以校园平台为准。")
     # ===== 🧮 本局实时 Token =====
     _live_usage = current_token_usage(engine)
     with st.expander("🧮 本局 Token 消耗", expanded=bool(engine)):
