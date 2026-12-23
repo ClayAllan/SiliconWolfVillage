@@ -92,3 +92,14 @@
 ## 交付状态
 
 已通过普通推送更新原 PR，未向主线推送。GitHub 的历史比较保留了 PR 创建时的基准 `6e6e27368c1c4fdc2c3d54b2a42d717a538d4fc0`。核对应用版本的试合并提交，其父提交是最新主线和应用版本，文件树与应用版本一致。可查阅 [相对主线的净差异](https://github.com/ClayAllan/SiliconWolfVillage/compare/main...feat/buaa-campus-api)。最终文档提交的 SHA、检查与审查证据见 [PR #96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96)。保留草稿与开放 Issue，未合并或部署。
+
+## 2026-12-24 北京时间 · 计量工具增量验证
+
+功能提交 `39c1e4db2b52551ddc79ac2a84475ad031e54555`，基于 `3723205e89a27edcfc764218c341af140a604be6`。
+
+- 原实现收到 403 后等待错误正文，期间另一局仍能取得预留。已预留的连接也可能在其他进程触发停止后继续提交，模型列表预检的拒绝则只阻止当前进程。三个合成回归在修改前均失败。现在计量工具收到 401、402、403 或重定向响应头时立即提交共享停止标记，连接后在发送前再次检查。已发出的请求无法撤回，最终检查与实际发送之间仍有并发窗口。无有效回执时维持预扣。
+- 干净安装的 OpenAI 3.76.1 使用 httpx2，旧测量脚本因缺少 httpx 无法加载。计量和慢响应模拟改用与 SDK 匹配的客户端。OpenAI 3.76.1 与 1.109.1（httpx 0.28.1 和 httpx2 共存）各通过 19 项离线检查，包括实际 SDK 客户端经模拟传输收到 403，只发送一次且阻止后续预留。
+- 从仓库根目录运行 `python tools/buaa/offline_checks.py -v`。仅使用临时 SQLite 和合成请求，禁止套接字连接。常规回归通过 `tests/test_buaa.py` 在子进程中执行这组检查。使用已有整局工具时仍需 psutil。
+- 回环 Chromium 通过 `tools/buaa/human.py` 的上警、发言、投票和票型图检查。单次运行 `tools/buaa/render.py` 中的优化后场景，模拟 28 秒后返回 403，页面进入 API 暂停，浏览器记录零错误。测试启动器指定系统 Chromium。
+- 本轮 Linux 云环境未确认可信校园接入，未调用校园服务或读取真实凭证，无新增回执。按历史计量 1,807,479 和本轮上限 2,000,000 计算，最多剩余 192,521 Token。不要把新账本的默认值当作剩余额度。两次历史 403 的服务端原因仍待校方证据。
+- 运行 `python -m pytest tests/test_buaa.py tests/test_remote_ui.py tests/test_remote_game.py -q`，25 项测试、26 个子用例通过。另以四个独立 Chromium 进程执行 `python tests/run_remote_browser.py`，从远程大厅建房到终局、公开回放定位、关房和会话失效全部通过，覆盖房主重连、390 像素触屏及无房间文件或凭证残留。未在生产开房，未替代 #102 的真机跨网络验收。
