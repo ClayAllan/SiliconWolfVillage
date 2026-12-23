@@ -27,6 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 from openai import OpenAI
 
 from engine import config
+from agent import buaa
 from engine.roles import ROLE_CLASSES   # 仅取各身份的 camp(类属性)做阵营路由；roles 不反向 import 本模块
 from agent.model_protocol import (ERROR_LABELS, ResponseProtocolError, provider_for, validate_base_url,
                             output_budget, request_options, message_metadata, validate_content,
@@ -179,7 +180,7 @@ class AgentManager:
 
     def __init__(
         self,
-        api_key: str = config.DEEPSEEK_API_KEY,
+        api_key: str | None = None,
         base_url: str = config.BASE_URL,
         good_model: str = config.GOOD_CAMP_MODEL,
         wolf_model: str = config.WOLF_CAMP_MODEL,
@@ -192,14 +193,22 @@ class AgentManager:
         reasoning_effort: str = "low",
     ):
         base_url = validate_base_url(base_url)
-        self.provider = provider_for(base_url, provider_mode)
+        client_options = {}
+        if buaa.enabled:
+            client_options = buaa.client_options(api_key, good_model, wolf_model)
+            provider_mode, thinking, fallback_model = "buaa", False, ""
+            self.provider = "buaa"
+        else:
+            self.provider = provider_for(base_url, provider_mode)
+            if api_key is None:
+                api_key = config.DEEPSEEK_API_KEY
         if reasoning_effort not in {"low", "high", "max"}:
             raise ValueError("思考强度须为 low、high 或 max")
         self.provider_mode = provider_mode
         self.thinking = bool(thinking)
         self.reasoning_effort = reasoning_effort
         # max_retries=0 ：禁用 SDK 自带重试，确保硬超时不被放大
-        self.client = OpenAI(api_key=api_key, base_url=base_url, max_retries=0)
+        self.client = OpenAI(api_key=api_key, base_url=base_url, max_retries=0, **client_options)
         self.base_url = str(base_url)
         # ★ 阵营多模型(V6.0)：狼人发往 wolf_model，神职/平民发往 good_model；按座位身份动态路由。
         self.good_model = good_model
@@ -563,6 +572,8 @@ class AgentManager:
         mem = self.agent_memory[seat_number]
         mem["recent"].append({"role": "user", "content": prompt_text})
         messages = self._build_messages(seat_number)
+        if self.provider == "buaa" and response_kind == "vote":
+            messages = buaa.compact_vote(messages)
         contract = mem.pop("_action_context", {})
         messages.append({"role": "user", "content": action_instruction(response_kind, contract)})
         use_model = self._model_for(seat_number)
@@ -596,6 +607,15 @@ class AgentManager:
         finally:
             with self._pending_lock:
                 self._request_guards.pop(request_id, None)
+
+    def when_ready(self, request_id, callback):
+        """Notify the scheduler only. Collection remains on the engine thread."""
+        with self._pending_lock:
+            pending = self._pending.get(request_id)
+            future = pending["future"] if pending else self._compression_pending.get(request_id)
+        # A finished Future calls the callback synchronously. Release the manager lock first.
+        if future is not None:
+            future.add_done_callback(callback)
 
     def poll_ai_response(self, request_id: str):
         """返回 (done, result)。未完成时绝不阻塞；完成时才把有效结果写入短期记忆。"""
@@ -827,7 +847,7 @@ class AgentManager:
                     model=use_model, messages=call_messages, timeout=remaining,
                     **request_options(self.provider, response_kind, budget=budget,
                                       temperature=self.temperature, thinking=self.thinking and not repair_mode,
-                                      effort=self.reasoning_effort),
+                                      effort=self.reasoning_effort, model=use_model),
                 )
                 metadata["response_received"] = True
                 usage = self._usage_dict(getattr(completion, "usage", None))
@@ -1006,22 +1026,31 @@ class AgentManager:
         attempt_key = request_id + ":1"
         usage, meta = None, {}
         started = time.monotonic()
-        messages = [{"role": "user", "content": '只回复完整JSON对象：{"ok":1}'}]
+        campus = self.provider == "buaa"
+        prompt = ('模拟狼人杀投票。2号和3号互相指认，请从两人中选一人投票。'
+                  '只回复一个完整 JSON 对象，例如 {"vote_target":2}。'
+                  if campus else '只回复完整JSON对象：{"ok":1}')
+        messages = [{"role": "user", "content": prompt}]
         self._record_api(record_type="submitted", request_id=request_id, status="pending",
                          response_kind="diagnostic", model=self.good_model)
         try:
-            timeout = min(20.0, float(self.agent_timeout))
+            timeout = min(60.0 if campus else 20.0, float(self.agent_timeout))
             completion = self._create_with_hard_timeout(
                 timeout, model=self.good_model, messages=messages, timeout=timeout,
                 request_context={"request_id": request_id, "kind": "diagnostic", "attempt_key": attempt_key},
                 **request_options(self.provider, "diagnostic", budget=output_budget("diagnostic"),
-                                  temperature=0),
+                                  temperature=0, model=self.good_model),
             )
             usage = self._usage_dict(getattr(completion, "usage", None))
             self._accumulate_usage(usage, "diagnostic", attempt_key=attempt_key)
             raw, meta = message_metadata(completion)
             validate_content(raw, meta, usage, output_budget("diagnostic"))
-            parse_action(raw, "diagnostic")
+            if campus:
+                vote = parse_action(raw, "vote", {"allowed_flags": []})
+                if vote["vote_target"] not in (2, 3):
+                    raise ResponseProtocolError("invalid_action", "模拟投票只能选择 2 号或 3 号")
+            else:
+                parse_action(raw, "diagnostic")
             ok, category = True, None
         except Exception as error:
             ok, category = False, error_category(error, self._status_code(error))
@@ -1276,7 +1305,7 @@ class AgentManager:
                 request_context={"request_id": request_id, "kind": "memory_summary", "attempt_key": attempt_key},
                 timeout=self.summary_timeout,
                 **request_options(self.provider, "memory_summary", budget=output_budget("memory_summary"),
-                                  temperature=0.2),
+                                  temperature=0.2, model=self.summary_model),
             )
             usage = self._usage_dict(getattr(completion, "usage", None))
             self._accumulate_usage(usage, "memory_summary", attempt_key=attempt_key)
