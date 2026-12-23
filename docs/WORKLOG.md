@@ -99,6 +99,11 @@
 - [PR #77](https://github.com/ClayAllan/SiliconWolfVillage/pull/77) merged as `409ccfa92eff457c10bcbdaee1b36b8bdf818f0e` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/77#issuecomment-7993205120) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51336386459) on `65391462dd9a1f54b87bf80679c7aeb53b19ef89`. GitHub identified MIT. The sdist and wheel included the exact LICENSE. [Main CI 51336783396](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51336783396) passed 338 tests and wheels per version. [Smoke 51337010464](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51337010464) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#76](https://github.com/ClayAllan/SiliconWolfVillage/issues/76).
 - [#78](https://github.com/ClayAllan/SiliconWolfVillage/issues/78) tracks DEC-004. The original 390 px view placed start below the fold and told a manual player to wait. Local Chromium with simulated models reached the first guard submission from the landing page in manual (390 px) and automatic (1280 px) modes. See the issue for final review, CI and smoke results. No live acceptance claimed.
 
+## 2026-12-23 — First game verified and replay phase navigation
+
+- [PR #79](https://github.com/ClayAllan/SiliconWolfVillage/pull/79) merged as `07cbf997e05a96a6caed7a70c8f645e351a4b339` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/79#issuecomment-7993433046) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51337851568) on `717d14c676a4ab9111d7eaab8526fb22a549a744`. [Main CI 51338233080](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51338233080) passed 341 tests and wheels per version. [Smoke 51338493644](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51338493644) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#78](https://github.com/ClayAllan/SiliconWolfVillage/issues/78).
+- [#80](https://github.com/ClayAllan/SiliconWolfVillage/issues/80) restores phase seeking per §7.2. Local Chromium exercised a synthetic public invitation, playback, phase seek, next event, live return and revocation. See the issue for final checks.
+
 ## Append new entries
 
 For each meaningful milestone, record:

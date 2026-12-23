@@ -23,7 +23,7 @@ def feed_command(state, key, action):
 
 
 def render_board(st, view):
-    st.subheader(f"{view['phase']} · {view['winner'] + '获胜' if view['winner'] else '对局观战'}")
+    st.text(f"{view['phase']} · {view['winner'] + '获胜' if view['winner'] else '对局观战'}")
     st.caption({"public": "公开观众", "omniscient": "全知观众", "seat": f"{view.get('viewer_seat')} 号视角"}[view["view"]]
                + " · 只读观战；播放、回看不控制真实对局")
     cards = []
@@ -36,38 +36,122 @@ def render_board(st, view):
     st.markdown('<div class="wv-matrix">' + "".join(cards) + '</div>', unsafe_allow_html=True)
 
 
+PHASE_PAGE_SIZE = 40
+
+
+def _phase_label(day, phase):
+    # Never copy arbitrary archive text, action names or outcomes into the picker.
+    if day == 0 or phase == "准备中":
+        return "准备阶段"
+    if day is None:
+        return "其他阶段"
+    if phase in (f"第{day}夜", "夜晚"):
+        return f"第{day}夜"
+    if phase in (f"第{day}天", "白天"):
+        return f"第{day}天"
+    return f"第{day}日 · 其他阶段"
+
+
+class _ReplayIndex:
+    """One session's authorized metadata. No views, engine or global frame numbers."""
+
+    def __init__(self, key):
+        self.key = key
+        self.generation = uuid.uuid4().hex
+        self.cursors = []
+        self.positions = {}
+        self.starts = []
+        self.labels = {}
+        self.last_phase = None
+
+    def extend(self, rows):
+        for row in rows:
+            cursor = row["cursor"]
+            if not isinstance(cursor, str) or cursor in self.positions:
+                raise ValueError("展示游标无效")
+            day, phase = row.get("day"), row.get("phase")
+            if type(day) is not int or not 0 <= day <= 9999:
+                day = None
+            if not isinstance(phase, str):
+                phase = ""
+            position = len(self.cursors)
+            if (day, phase) != self.last_phase:
+                self.starts.append(position)
+                self.labels[position] = f"{_phase_label(day, phase)} · 事件 {position + 1}"
+                self.last_phase = day, phase
+            self.positions[cursor] = position
+            self.cursors.append(cursor)
+
+    def refresh(self, read):
+        # One overlapping cursor detects replacement even at the same length.
+        size = len(self.cursors)
+        offset = max(0, size - 1)
+        packet = read(None, timeline_from=offset, include_view=False)
+        rows = packet["timeline"]
+        if size and (not rows or packet["timeline_revision"] < size
+                     or rows[0]["cursor"] != self.cursors[-1]):
+            return False
+        if offset + len(rows) != packet["timeline_revision"]:
+            raise ValueError("展示时间线不连续")
+        self.extend(rows[1:] if size else rows)
+        return True
+
+
+def _player_index(ss, key, read):
+    index = ss.get("_replay_index")
+    if index is not None and index.key == key and index.refresh(read):
+        return index
+    index = _ReplayIndex(key)
+    index.refresh(read)
+    ss["_replay_index"] = index
+    ss[key + "_cursor"] = None
+    ss[key + "_playing"] = False
+    return index
+
+
+def _phase_picker(st, replay):
+    pages = (len(replay.starts) + PHASE_PAGE_SIZE - 1) // PHASE_PAGE_SIZE
+    key = "phase_" + replay.generation
+    page = 1
+    if pages > 1:
+        page = st.number_input(f"阶段页码（共 {pages} 页）", min_value=1, max_value=pages,
+                               value=1, step=1, key=key + "_page")
+    offset = (page - 1) * PHASE_PAGE_SIZE
+    options = replay.starts[offset:offset + PHASE_PAGE_SIZE]
+    choice = st.selectbox("按天 / 阶段定位", options, format_func=replay.labels.__getitem__,
+                          key=f"{key}_{page}", help="跳到该阶段的首个可见事件。")
+    if st.button("跳到阶段起点", key=key + "_go") and choice in options:
+        return choice
+    return None
+
+
 def render_player(st, read, key):
-    """read(cursor, ...) always revalidates authorization, including exports."""
+    """Every refresh, seek and export passes through an authorized reader."""
+    slot = st.empty()
+    try:
+        with slot.container():
+            return _render_player(st, read, key)
+    except (PermissionError, ValueError, RuntimeError):
+        slot.empty()
+        st.session_state.pop("_replay_index", None)
+        st.session_state.pop(key + "_cursor", None)
+        st.session_state.pop(key + "_playing", None)
+        raise
+
+
+def _render_player(st, read, key):
     ss = st.session_state
-    timeline_key, length_key, positions_key = key + "_timeline", key + "_timeline_length", key + "_positions"
+    replay = _player_index(ss, key, read)
+    timeline, positions = replay.cursors, replay.positions
 
-    def fetch_packet(cursor, *, include_view=True):
-        old_length = int(ss.get(length_key, 0) or 0)
-        packet = read(cursor, timeline_from=old_length, include_view=include_view)
-        revision = int(packet.get("timeline_revision", 0) or 0)
-        cached = ss.get(timeline_key)
-        if cached is None or revision < old_length:
-            timeline = list(packet.get("timeline") or [])
-            start_index = 0
-        elif packet.get("timeline"):
-            timeline = list(cached) + list(packet["timeline"])
-            start_index = len(cached)
-        else:
-            timeline = cached
-            start_index = len(timeline)
-        if cached is None or revision < old_length or packet.get("timeline"):
-            ss[timeline_key] = timeline
-            ss[length_key] = revision
-            positions = dict(ss.get(positions_key, {})) if start_index else {}
-            for i in range(start_index, len(timeline)):
-                positions[timeline[i]["cursor"]] = i
-            ss[positions_key] = positions
-        else:
-            positions = ss.get(positions_key, {})
-        packet["timeline_revision"] = revision
-        return packet, ss.get(timeline_key, []), ss.get(positions_key, {})
+    def read_view(cursor):
+        packet = read(cursor, timeline_from=len(timeline), include_view=True)
+        if packet["timeline_revision"] != len(timeline) + len(packet["timeline"]):
+            ss.pop("_replay_index", None)
+            st.rerun()
+        replay.extend(packet["timeline"])
+        return packet
 
-    latest, timeline, positions = fetch_packet(None, include_view=False)
     if not timeline:
         st.info("尚无展示记录")
         return False
@@ -79,35 +163,39 @@ def render_player(st, read, key):
     index = positions.get(cursor, len(timeline) - 1)
     buttons = st.columns(4)
     if buttons[0].button("上一事件", key=key + "_prev", disabled=index == 0):
-        ss[cursor_key], ss[playing_key] = timeline[max(0, index - 1)]["cursor"], False
+        ss[cursor_key], ss[playing_key] = timeline[max(0, index - 1)], False
         st.rerun()
     if buttons[1].button("下一事件", key=key + "_next", disabled=index == len(timeline) - 1):
-        ss[cursor_key], ss[playing_key] = timeline[index + 1]["cursor"], False
+        ss[cursor_key], ss[playing_key] = timeline[index + 1], False
         st.rerun()
     if buttons[2].button("暂停回放" if ss.get(playing_key) else "播放回放", key=key + "_play"):
         ss[playing_key] = not ss.get(playing_key, False)
-        if cursor is None or index == len(timeline) - 1:
-            ss[cursor_key] = timeline[0]["cursor"]
+        if ss[playing_key] and (cursor is None or index == len(timeline) - 1):
+            ss[cursor_key] = timeline[0]
         ss[tick_key] = time.monotonic()
         st.rerun()
     if buttons[3].button("返回直播", key=key + "_live"):
         ss[cursor_key], ss[playing_key] = None, False
         st.rerun()
     speed = st.select_slider("回放速度", options=[0.5, 1.0, 2.0], value=1.0, key=key + "_speed")
-    # Numeric jumping avoids building a huge selectbox containing every frame.
-    choice = st.number_input("跳转到事件序号", min_value=1, max_value=len(timeline),
-                             value=max(1, min(len(timeline), index + 1)), step=1,
-                             key=key + "_jump_position")
-    if st.button("跳到选定事件", key=key + "_jump_button"):
-        ss[cursor_key], ss[playing_key] = timeline[int(choice) - 1]["cursor"], False
+    phase_col, number_col = st.columns(2)
+    with phase_col:
+        target = _phase_picker(st, replay)
+    with number_col:
+        choice = st.number_input("跳转到事件序号", min_value=1, max_value=len(timeline),
+                                 value=index + 1, step=1, key=key + "_jump_position")
+        if st.button("跳到选定事件", key=key + "_jump_button") and 1 <= choice <= len(timeline):
+            target = int(choice) - 1
+    if target is not None:
+        ss[cursor_key], ss[playing_key] = timeline[target], False
         st.rerun()
     if ss.get(playing_key) and time.monotonic() - ss.get(tick_key, 0) >= 1.5 / speed:
         index = min(index + 1, len(timeline) - 1)
-        ss[cursor_key] = cursor = timeline[index]["cursor"]
+        ss[cursor_key] = cursor = timeline[index]
         ss[tick_key] = time.monotonic()
         if index == len(timeline) - 1:
             ss[playing_key] = False
-    packet, timeline, positions = fetch_packet(cursor)
+    packet = read_view(cursor)
     if cursor is not None:
         index = positions.get(cursor, index)
     view = packet["view"]
@@ -154,13 +242,13 @@ def render_player(st, read, key):
                 st.markdown(f"**{seat} 号**")
                 st.markdown(design.reasoning(entries[-1]), unsafe_allow_html=True)
     if st.button("准备当前画面导出", key=key + "_export"):
-        safe_view = fetch_packet(cursor)[0]["view"]
+        safe_view = read_view(cursor)["view"]
         st.download_button("下载已授权画面 JSON", json.dumps(safe_view, ensure_ascii=False, indent=2),
                            file_name="观战画面.json", mime="application/json", key=key + "_download")
     speeches = [r for r in view["public_log"] if r["kind"] == "player"]
     if speeches and st.button("逐字播放最近发言", key=key + "_animate"):
         # Completed and validated speech only; no model streaming or API calls.
-        fresh = fetch_packet(cursor)[0]["view"]
+        fresh = read_view(cursor)["view"]
         speech = next(r["text"] for r in reversed(fresh["public_log"]) if r["kind"] == "player")
         st.caption("已完成发言的播放效果；可关闭此区，不影响对局。")
         st.write_stream((speech[i:i + 8] for i in range(0, len(speech), 8)))
@@ -172,6 +260,7 @@ def spectator_entry(st, room_id):
     ss = st.session_state
     ss.setdefault("spectator_browser", uuid.uuid4().hex)
     if ss.get("spectator_room") != room_id:
+        ss.pop("_replay_index", None)
         ss.pop("spectator_token", None)
         ss["spectator_room"] = room_id
     if not ss.get("spectator_token"):
@@ -199,11 +288,12 @@ def spectator_entry(st, room_id):
             registry.leave(room_id, token, ss.spectator_browser)
         except PermissionError:
             pass
+        ss.pop("_replay_index", None)
         ss.pop("spectator_token", None)
         st.rerun()
     try:
         if ss.get("spectator_is_owner"):
-            current = registry.owner_read(room_id, token)
+            current = registry.owner_status(room_id, token)
             if current["issue"] and current["revision"] is not None and st.button("重试展示记录写入"):
                 registry.control(room_id, token, uuid.uuid4().hex, current["revision"], "retry_display_recording")
                 st.rerun()
@@ -220,6 +310,7 @@ def spectator_entry(st, room_id):
         playing = render_player(st, read,
                                 "viewer_" + hashlib.sha256(token.encode()).hexdigest()[:12])
     except (PermissionError, ValueError, RuntimeError):
+        ss.pop("_replay_index", None)
         # Complete the render to remove old nodes; never leave old private panels mounted.
         st.error("房间或权限已失效，请退出后重新加入。")
     schedule_page_refresh(st, True, 0.75 if playing else 1.5)
@@ -259,7 +350,7 @@ def owner_panel(st, replay_root):
             seat = st.selectbox("邀请席位", list(range(1, 13)), disabled=mode != "seat")
             hours = st.number_input("邀请有效期（小时）", min_value=1, max_value=168, value=24)
             try:
-                current = registry.owner_read(room_id, owner)
+                current = registry.owner_status(room_id, owner)
                 if current["issue"] and current["revision"] is not None and st.button("重试展示记录写入"):
                     registry.control(room_id, owner, uuid.uuid4().hex, current["revision"], "retry_display_recording")
                     st.rerun()
@@ -281,6 +372,7 @@ def owner_panel(st, replay_root):
                     ss.pop("managed_room_id", None)
                     st.rerun()
             except (ValueError, PermissionError) as error:
+                ss.pop("_replay_index", None)
                 st.error(str(error))
         else:
             st.caption("创建新局前开启“共享观战与回放记录”即可生成房间。旧运行对象不自动接入。")

@@ -133,6 +133,17 @@ class RoomRegistry:
             running, done = False, True
         return {**packet, "running": running, "done": done}
 
+    def owner_status(self, room_id, owner):
+        """Authorize the control bar without materializing a timeline or a frame."""
+        room = self._room(room_id)
+        with room.lock:
+            self._owner(room, owner)
+            service = room.service
+            with service._condition if service else nullcontext():
+                return {"issue": room.replay.issue,
+                        "done": bool(service._done) if service else True,
+                        "revision": service.revision if service else None}
+
     def owner_read(self, room_id, owner, audience="omniscient", cursor=None, *,
                    timeline_from=None, include_view=True):
         room = self._room(room_id)
