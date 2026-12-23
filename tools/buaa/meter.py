@@ -45,7 +45,7 @@ def setup():
             (min(time.time(), float(os.getenv("SWV_ROUND_START", time.time()))) + 10800,),
         )
     check()
-    return preflight()
+    return preflight(before_request=check, on_status=stop_on_refusal)
 
 
 def check():
@@ -67,6 +67,17 @@ def reserve(tag, n):
         return db.execute("insert into calls(tag,charge) values(?,?)", (tag, n)).lastrowid
 
 
+def terminal_status(status):
+    return status in (401, 402, 403) or 300 <= status < 400
+
+
+def stop_on_refusal(status):
+    # Publish the stop before waiting for a potentially slow error body.
+    if terminal_status(status):
+        with ledger() as db:
+            db.execute("update budget set stopped='check service'")
+
+
 def finish(idx, row):
     with ledger() as db:
         db.execute("begin immediate")
@@ -80,8 +91,7 @@ def finish(idx, row):
         ]
         if (
             actual > charge
-            or row["status"] in (401, 402, 403)
-            or 300 <= row["status"] < 400
+            or terminal_status(row["status"])
             or (len(last) == 3 and all(s == 429 or s >= 500 or not s for s in last))
         ):
             db.execute("update budget set stopped='check service'")
@@ -136,6 +146,10 @@ def send(route, key, tag, body, timeout=60):
         alarm = threading.Timer(remaining, interrupt)
         alarm.daemon = True
         alarm.start()
+        # Another process may have received a refusal while we connected.
+        check()
+        if clock() - start >= deadline:
+            raise TimeoutError()
         c.request(
             "POST",
             "/v1/chat/completions",
@@ -144,6 +158,7 @@ def send(route, key, tag, body, timeout=60):
         )
         r = c.getresponse()
         row.update(status=r.status, headers_ms=round(1000 * (clock() - start), 2))
+        stop_on_refusal(r.status)
         if clock() - start >= deadline:
             raise TimeoutError()
         result, usage, content = {}, {}, ""

@@ -27,6 +27,20 @@ os.environ["SWV_MAX_CONCURRENT_MODEL_REQUESTS"] = "4"
 logging.disable(logging.CRITICAL)
 
 
+def sdk_httpx():
+    """Use the HTTP implementation accepted by the installed OpenAI client."""
+    try:
+        import httpx2
+        from openai import DefaultHttpxClient
+    except ImportError:
+        pass
+    else:
+        if issubclass(DefaultHttpxClient, httpx2.Client):
+            return httpx2
+    import httpx
+    return httpx
+
+
 def _credential():
     key = os.getenv("BUAA_API_KEY", "").strip()
     if key:
@@ -87,26 +101,30 @@ class Direct(http.client.HTTPConnection):
         self.sock.connect((HOST, PORT))
 
 
-def preflight():
+def preflight(*, before_request=None, on_status=None):
     if os.environ.get("SWV_CONFIRMED_FREE_BUAA") != "yes":
         raise RuntimeError("Confirm free campus quota first")
     route = wifi()
     key = _credential()
     info = {}
     for path in ["/v1/models", "/api/usage/token/"]:
-        c = Direct(route)
-        start = time.perf_counter()
-        c.request("GET", path, headers={"Authorization": "Bearer " + key})
-        r = c.getresponse()
-        data = r.read()
-        info[path] = [r.status, round(1000 * (time.perf_counter() - start), 2)]
-        c.close()
+        with closing(Direct(route)) as c:
+            start = time.perf_counter()
+            c.connect()
+            if before_request:
+                before_request()
+            c.request("GET", path, headers={"Authorization": "Bearer " + key})
+            with closing(c.getresponse()) as r:
+                if on_status:
+                    on_status(r.status)
+                if r.status != 200:
+                    raise RuntimeError("Campus preflight failed")
+                data = r.read()
+                info[path] = [r.status, round(1000 * (time.perf_counter() - start), 2)]
         if path == "/v1/models":
-            if r.status != 200:
-                raise RuntimeError("Campus authentication failed")
             ids = {m["id"] for m in json.loads(data)["data"]}
             info["available"] = [m for m in buaa.MODELS if m in ids]
-        elif r.status == 200 and data.lstrip().startswith(b"{"):
+        elif data.lstrip().startswith(b"{"):
             d = json.loads(data)
             info["quota_fields"] = [
                 k

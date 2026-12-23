@@ -3,6 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -21,6 +22,14 @@ def completion(content):
     return NS(model=buaa.MODELS[0], choices=[NS(
         finish_reason="stop", message=NS(content=content))],
         usage={"prompt_tokens": 43, "completion_tokens": 6, "total_tokens": 49})
+
+
+class MeterTests(unittest.TestCase):
+    def test_isolated_budget_and_sdk_checks(self):
+        # The standalone tools modify process-wide logging and import paths.
+        root = Path(__file__).resolve().parents[1]
+        subprocess.run([sys.executable, "tools/buaa/offline_checks.py"],
+                       cwd=root, check=True, timeout=90)
 
 
 class CampusTests(unittest.TestCase):

@@ -2,12 +2,12 @@
 
 import json
 import threading
-import httpx
-from campus import URL, buaa
+from campus import URL, buaa, sdk_httpx
 from meter import send, setup
 
 
 def install(tag, *, inject=False):
+    httpx = sdk_httpx()
     route, key = setup()
     original = buaa.client_options
     gate = threading.Lock()

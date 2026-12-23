@@ -7,7 +7,7 @@ import sys
 import tempfile
 import time
 import http.client
-from campus import OUT, ROOT
+from campus import OUT, ROOT, sdk_httpx
 from playwright.sync_api import sync_playwright
 
 DELAY = 28
@@ -15,7 +15,7 @@ URL = "http://127.0.0.1:18505"
 
 
 def server(mode):
-    import httpx
+    httpx = sdk_httpx()
     import buaa_play
     import service.live_feed as feed
     from agent import buaa

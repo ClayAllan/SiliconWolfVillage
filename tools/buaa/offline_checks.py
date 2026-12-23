@@ -1,5 +1,6 @@
 """Fail-closed round-budget checks. No credentials, sockets or live ledger."""
 
+import json
 import os
 import socket
 from pathlib import Path
@@ -8,11 +9,13 @@ import time
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 
+import campus
 import meter
 
 
 class BudgetTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.object(socket.socket, "connect", side_effect=AssertionError("offline")))
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.enterContext(patch.object(meter, "DB", Path(tmp.name) / "local.sqlite"))
@@ -91,6 +94,74 @@ class BudgetTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Round stopped"):
             meter.reserve("another game", 1)
 
+    def test_refusal_blocks_other_games_before_error_body_arrives(self):
+        response = Mock(status=403)
+        admitted = []
+
+        def read(size):
+            try:
+                admitted.append(meter.reserve("peer", 1))
+            except RuntimeError:
+                pass
+            return b"permission denied"
+
+        response.read.side_effect = read
+        self._check_refusal(response, "auth")
+        response.read.assert_called_once()
+        self.assertEqual(admitted, [])
+
+    def test_stop_during_connect_prevents_reserved_post(self):
+        body = dict(model=meter.buaa.MODELS[0], max_tokens=256, messages=[])
+        peer = meter.reserve("peer", 1)
+        with patch("network.connected", return_value=True), patch.object(meter, "Direct") as direct:
+            conn = direct.return_value
+            conn.getresponse.return_value.status = 200
+            conn.connect.side_effect = lambda: meter.finish(peer, dict(status=403))
+            row, result = meter.send((0, "127.0.0.1"), "offline", "test", body)
+            conn.request.assert_not_called()
+            conn.close.assert_called_once()
+        self.assertEqual((row["status"], result), (0, {}))
+        self.assertGreater(row["charged"], 256)
+
+    def test_preflight_refusal_stops_shared_round_without_reading_body(self):
+        with (
+            patch.object(meter, "preflight", campus.preflight),
+            patch.object(campus, "wifi", return_value=(0, "127.0.0.1")),
+            patch.object(campus, "_credential", return_value="offline"),
+            patch.object(campus, "Direct") as direct,
+        ):
+            conn = direct.return_value
+            response = conn.getresponse.return_value
+            response.status = 403
+            with self.assertRaises(RuntimeError):
+                meter.setup()
+            conn.request.assert_called_once()
+            response.read.assert_not_called()
+            conn.close.assert_called_once()
+        with self.assertRaisesRegex(RuntimeError, "Round stopped"):
+            meter.reserve("peer", 1)
+
+    def test_preflight_checks_both_routes_without_recording_credentials(self):
+        with (
+            patch.object(meter, "preflight", campus.preflight),
+            patch.object(campus, "OUT", meter.DB.parent),
+            patch.object(campus, "wifi", return_value=(0, "127.0.0.1")),
+            patch.object(campus, "_credential", return_value="offline-secret"),
+            patch.object(campus, "Direct") as direct,
+        ):
+            response = direct.return_value.getresponse.return_value
+            response.status = 200
+            response.read.side_effect = [
+                json.dumps({"data": [{"id": m} for m in campus.buaa.MODELS]}).encode(),
+                b'{"data":{"object":"token_usage","total_available":1}}',
+            ]
+            self.assertEqual(meter.setup(), ((0, "127.0.0.1"), "offline-secret"))
+            report = (campus.OUT / "preflight.json").read_text("utf8")
+            self.assertTrue(json.loads(report)["quota_ok"])
+            self.assertNotIn("offline-secret", report)
+            self.assertEqual(direct.return_value.request.call_count, 2)
+            self.assertEqual(meter.rows(), [])
+
     def test_redirect_is_terminal(self):
         meter.finish(meter.reserve("sample", 1), dict(status=307))
         with self.assertRaises(RuntimeError):
@@ -151,6 +222,32 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(row["status"], 0)
         self.assertEqual(row["error"], "TimeoutError")
         self.assertEqual(meter.rows()[0]["charged"], row["bytes"] + 4096 + 256)
+
+    def test_sdk_uses_metered_transport_and_does_not_retry_refusal(self):
+        from openai import OpenAI, PermissionDeniedError
+        import transport
+
+        key = "synthetic-test-session"
+        model = campus.buaa.MODELS[0]
+        with (
+            patch.object(campus.buaa, "enabled", False),
+            patch.object(campus.buaa, "client_options", campus.buaa.client_options),
+            patch.object(transport, "setup", return_value=((0, "127.0.0.1"), "offline")),
+            patch("network.connected", return_value=True),
+            patch.object(meter, "Direct") as direct,
+        ):
+            response = direct.return_value.getresponse.return_value
+            response.status = 403
+            response.read.return_value = b"permission denied"
+            transport.install("sdk")
+            options = campus.buaa.client_options(key, model, model)
+            with OpenAI(api_key=key, base_url=campus.URL, **options) as client:
+                with self.assertRaises(PermissionDeniedError):
+                    client.chat.completions.create(model=model, messages=[], max_tokens=256)
+            direct.return_value.request.assert_called_once()
+            self.assertEqual([row["status"] for row in meter.rows()], [403])
+            with self.assertRaisesRegex(RuntimeError, "Round stopped"):
+                meter.check()
 
     def test_incomplete_game_stops_batch(self):
         import runpy

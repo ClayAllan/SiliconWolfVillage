@@ -5,7 +5,6 @@ import json
 import re
 import time
 import argparse
-import psutil
 from campus import OUT, URL, buaa
 from meter import check, clock, ledger, quota, used
 from transport import install
@@ -19,6 +18,8 @@ def game(tag, good, wolf, disable_ds_thinking):
     path = OUT / (tag + ".json")
     if path.exists():
         return json.loads(path.read_text("utf8"))["ended"]
+    import psutil
+
     manager = AgentManager(api_key="synthetic-test-session", base_url=URL, good_model=good, wolf_model=wolf)
     engine = GameEngine(manager)
     engine.random_seed = 9612
