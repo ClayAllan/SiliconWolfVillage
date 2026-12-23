@@ -129,6 +129,11 @@
 - [PR #89](https://github.com/ClayAllan/SiliconWolfVillage/pull/89) merged as `e36e874a9eac77fb5a0d040174cbe47b8421797d` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/89#issuecomment-7994803951) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51346634394) on `0a7f5713b3620e3d438365b2ffab565d49ed8a2d`. [Main CI 51347142208](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51347142208) passed 363 tests and wheels per version. [Smoke 51347429482](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51347429482) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#88](https://github.com/ClayAllan/SiliconWolfVillage/issues/88).
 - [#90](https://github.com/ClayAllan/SiliconWolfVillage/issues/90) checks each role and isolates private channels. It also separates technical misses from human abstentions in live and archived vote reports.
 
+## 2026-12-23 — Isolate private role channels and vote outcomes (H3)
+
+- [PR #91](https://github.com/ClayAllan/SiliconWolfVillage/pull/91) merged as `cfdf23ee3c32f77d54924c25c75884a39375cb2d` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/91#issuecomment-7994957966) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51348562213) on `a9c5cb6202a6ca708a8014ea754f1a803b1881e1`. [Main CI 51349047044](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51349047044) passed 373 tests and wheels per version. [Smoke 51349292043](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51349292043) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#90](https://github.com/ClayAllan/SiliconWolfVillage/issues/90).
+- [#92](https://github.com/ClayAllan/SiliconWolfVillage/issues/92) adds an opt-in loopback table with offline agents, owner controls, expiring player sessions, pause on timeout, local access and action audit records, public replay and reproducible browser checks.
+
 ## Append new entries
 
 For each meaningful milestone, record:
