@@ -134,6 +134,11 @@
 - [PR #91](https://github.com/ClayAllan/SiliconWolfVillage/pull/91) merged as `cfdf23ee3c32f77d54924c25c75884a39375cb2d` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/91#issuecomment-7994957966) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51348562213) on `a9c5cb6202a6ca708a8014ea754f1a803b1881e1`. [Main CI 51349047044](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51349047044) passed 373 tests and wheels per version. [Smoke 51349292043](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51349292043) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#90](https://github.com/ClayAllan/SiliconWolfVillage/issues/90).
 - [#92](https://github.com/ClayAllan/SiliconWolfVillage/issues/92) adds an opt-in loopback table with offline agents, owner controls, expiring player sessions, pause on timeout, local access and action audit records, public replay and reproducible browser checks.
 
+## 2026-12-23 — Play mixed local games with offline agents and public replay (H4)
+
+- [PR #93](https://github.com/ClayAllan/SiliconWolfVillage/pull/93) merged as `6e6e27368c1c4fdc2c3d54b2a42d717a538d4fc0` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/93#issuecomment-7995343363) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51350053745) on `194d5426e6ef1e339c169ca987ed79342d935b35`. [Main CI 51350797086](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51350797086) passed 378 tests and wheels per version. [Smoke 51351112933](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51351112933) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#92](https://github.com/ClayAllan/SiliconWolfVillage/issues/92).
+- [#94](https://github.com/ClayAllan/SiliconWolfVillage/issues/94) tracks a Windows refresh race in the local browser runner. The Owner reported that a temporary workaround completed the mixed Chrome and Edge run, including public replay and the archive scan. The committed fix still needs its own Windows rerun.
+
 ## Append new entries
 
 For each meaningful milestone, record:
