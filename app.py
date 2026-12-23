@@ -189,7 +189,7 @@ def render_vote_chart(e: dict) -> str:
     sheriff = int(sheriff) if sheriff not in (None, "", 0) else None
     title = design.text(e.get("title", "票型"))
 
-    by_target, abstain, missing = {}, [], []
+    by_target, abstain, missing, unknown = {}, [], [], []
     sources = {int(k): v for k, v in (e.get("decision_sources") or {}).items()}
     for v, t in votes.items():
         if t and t in totals:
@@ -197,8 +197,10 @@ def render_vote_chart(e: dict) -> str:
         elif not t:
             if sources.get(v) in {"technical_fallback", "manual_skip", "invalid_target"}:
                 missing.append(v)
-            else:
+            elif sources.get(v) in {"human", "model"}:
                 abstain.append(v)
+            else:
+                unknown.append(v)
 
     if not totals:
         inner = '<div style="opacity:.6;font-size:12px;">本轮无有效票，请查看提交状态。</div>'
@@ -222,7 +224,9 @@ def render_vote_chart(e: dict) -> str:
                 '</div>'
             )
     if abstain:
-        inner += f'<div style="font-size:11px;margin-top:4px;">弃票/来源未标注：{"、".join(f"{x}号" for x in sorted(abstain))}</div>'
+        inner += f'<div style="font-size:11px;margin-top:4px;">主动弃票：{"、".join(f"{x}号" for x in sorted(abstain))}</div>'
+    if unknown:
+        inner += f'<div style="font-size:11px;">未投票（来源未标注）：{"、".join(f"{x}号" for x in sorted(unknown))}</div>'
     if missing:
         labels = {"technical_fallback": "技术失票", "manual_skip": "人工跳过", "invalid_target": "无效目标"}
         inner += '<div style="font-size:11px;margin-top:4px;">' + "、".join(

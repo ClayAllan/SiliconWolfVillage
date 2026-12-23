@@ -25,6 +25,7 @@ from collections import Counter
 from datetime import datetime
 
 from engine import config
+from engine.vote_labels import zero_reason
 from engine.human_action import PendingHumanAction
 from storage.replay_recorder import GameRecorder
 from storage.path_validation import validate_archive_basename, validate_game_id
@@ -120,9 +121,11 @@ class GameEngine:
         self.pending_human_action = None
         self._pending_human_context = None
         self._human_explode_requested = False
+        self._human_explode_seat = None
         self._human_explode_target = 0
         self._human_explode_window = None
         self.human_private_messages = []
+        self.seat_messages = {}
         # 当前夜晚已完成的狼队讨论；只通过狼人视角投影给狼队成员。
         self.current_wolf_talk = []
         # 白天自爆的狼人可按本项目规则参与下一夜最后一次讨论与落刀。
@@ -186,6 +189,7 @@ class GameEngine:
         self.pending_wolf_night_day = None
         self.active_last_stand_wolves = []
         self._human_explode_requested = False
+        self._human_explode_seat = None
         self._human_explode_target = 0
         self._human_explode_window = None
         # —— 复盘档案：开篇 + 真身配置 ——
@@ -894,6 +898,7 @@ class GameEngine:
         self._active_compression_id = None
         self._skip_current = False
         self._human_explode_requested = False
+        self._human_explode_seat = None
         self._human_explode_target = 0
         self._human_explode_window = None
         self.fatal_error = ""
@@ -947,10 +952,12 @@ class GameEngine:
 
     def request_human_explode(self, target=0):
         """Queue a deliberate human self-explosion during an eligible daytime window."""
+        return self._queue_human_explode(self.human_seat, target)
+
+    def _queue_human_explode(self, seat, target):
         if self.winner:
             raise RuntimeError("对局已结束，不能自爆")
-        seat = self.human_seat
-        if seat is None or seat not in self.roles:
+        if not self.is_human(seat) or seat not in self.roles:
             raise RuntimeError("当前没有配置真人玩家")
         if not self.players.get(seat, {}).get("alive", False):
             raise RuntimeError("已出局，不能自爆")
@@ -972,6 +979,7 @@ class GameEngine:
                 raise ValueError("白狼王只能带走其他存活玩家")
         else:
             target = 0
+        self._human_explode_seat = seat
         self._human_explode_requested = True
         self._human_explode_target = target
         # 若真人正在填写普通行动，取消该表单；引擎恢复后优先处理自爆指令。
@@ -1027,6 +1035,14 @@ class GameEngine:
         if kind in {"vote", "consolidation"}:
             targets = alive if "夜" in self.phase else alive - {seat}
             targets = targets | {0}
+        # The role parser checks effective players after a magician swap.
+        if self.local_seats and self.is_human(seat) and kind in {"check", "poison", "guard", "charm", "dream"}:
+            forbidden = {getattr(role, "last_guarded", None)} if kind == "guard" else {seat}
+            if kind == "charm":
+                forbidden.add(getattr(role, "charm_target", None))
+            targets = {s for s in alive if self.map_night_target(s) not in forbidden}
+            if kind in {"guard", "poison"}:
+                targets.add(0)
         if allowed_targets is not None:
             targets = set(allowed_targets)
         if targets is not None:
@@ -1052,10 +1068,11 @@ class GameEngine:
     def _vote_detail(detail, sources):
         for seat, source in sources.items():
             if source != "model":
-                reason = {"technical_fallback": "技术性未提交", "manual_skip": "人工跳过",
-                          "invalid_target": "无效目标", "human": "真人玩家主动弃票"}.get(source, "未提交")
+                reason = zero_reason(source)
+                if source != "human":
+                    reason += "（不代表主动弃票）"
                 detail = re.sub(r"(?<!\d)" + re.escape(f"{seat}号->弃票"),
-                                f"{seat}号->{reason}（不代表主动弃票）", detail)
+                                f"{seat}号->{reason}", detail)
         return detail
 
     @staticmethod
@@ -1301,6 +1318,11 @@ class GameEngine:
     # ========================================================
     # ★V6.3 角色行动驱动器（所有 yield 都在引擎；角色方法纯净无 yield）
     # ========================================================
+    def _messages_for(self, seat):
+        if self.local_seats:
+            return self.seat_messages.setdefault(seat, [])
+        return self.human_private_messages
+
     def _run_solo_night(self, role):
         """单座位夜间行动通用驱动：反复 pull 角色子步骤(女巫最多2步/守卫·预言家1步)，每步引擎执行 _ask。"""
         if role is None:
@@ -1316,39 +1338,40 @@ class GameEngine:
             prompt, kind, label = step
             yield from self._ask(seat, prompt, label, response_kind=kind)
             role.parse_night_response(self, self._last_resp)
-            if seat == self.human_seat:
+            if self.is_human(seat):
+                messages = self._messages_for(seat)
                 if kind == "check" and self.night.get("seer_check"):
                     target, result = self.night["seer_check"]
                     target = self.map_night_target(target)
-                    self.human_private_messages.append(f"预言家查验结果：{target}号是【{result}】。")
+                    messages.append(f"预言家查验结果：{target}号是【{result}】。")
                 elif kind == "guard":
                     target = self.map_night_target(self.night.get("guard_target"))
-                    self.human_private_messages.append(f"守卫行动已记录：{'守护' + str(target) + '号' if target else '本夜空守'}。")
+                    messages.append(f"守卫行动已记录：{'守护' + str(target) + '号' if target else '本夜空守'}。")
                 elif kind == "antidote":
                     target = self.map_night_target(self.night.get("witch_save"))
-                    self.human_private_messages.append(
+                    messages.append(
                         f"女巫解药结果：已救回{target}号。" if target
                         else "女巫解药结果：本夜未使用解药。"
                     )
                 elif kind == "poison":
                     target = self.map_night_target(self.night.get("witch_poison"))
-                    self.human_private_messages.append(f"女巫毒药结果：{'毒杀' + str(target) + '号' if target else '本夜未使用毒药'}。")
+                    messages.append(f"女巫毒药结果：{'毒杀' + str(target) + '号' if target else '本夜未使用毒药'}。")
                 elif kind == "charm":
                     target = getattr(role, "charm_target", None)
-                    self.human_private_messages.append(f"狼美人魅惑结果：{'魅惑' + str(target) + '号' if target else '本夜未选定目标'}。")
+                    messages.append(f"狼美人魅惑结果：{'魅惑' + str(target) + '号' if target else '本夜未选定目标'}。")
                 elif kind == "dream":
                     target = self.map_night_target(self.night.get("dream_target"))
-                    self.human_private_messages.append(f"摄梦结果：{'梦游者为' + str(target) + '号' if target else '本夜未选定目标'}。")
+                    messages.append(f"摄梦结果：{'梦游者为' + str(target) + '号' if target else '本夜未选定目标'}。")
                 elif kind == "ack":
                     seat = self.last_exiled_seat
                     camp = self.last_exiled_camp
-                    self.human_private_messages.append(
+                    messages.append(
                         f"守墓人验墓结果：昨日被放逐的{seat}号是{camp}。" if seat is not None and camp
                         else "守墓人验墓结果：当前没有可确认的昨日放逐信息。"
                     )
                 elif kind == "swap":
                     pair = self.night.get("magician_swap")
-                    self.human_private_messages.append(
+                    messages.append(
                         f"魔术师交换结果：{pair[0]}号与{pair[1]}号的号码牌已交换。" if pair
                         else "魔术师交换结果：本夜未执行有效交换。"
                     )
@@ -1455,9 +1478,10 @@ class GameEngine:
         prompt = cupid.get_link_prompt(self)
         yield from self._ask(cupid.seat, prompt, "D0 丘比特连线", response_kind="link")   # public=False：连线静默进行
         cupid.parse_link_response(self, self._last_resp)            # 置 self.lovers + 私下告知双方 + 复盘
-        if cupid.seat == self.human_seat and self.lovers:
+        if self.is_human(cupid.seat) and self.lovers:
+            messages = self._messages_for(cupid.seat)
             a, b = self.lovers
-            self.human_private_messages.append(f"丘比特连线结果：{a}号与{b}号已结为情侣。")
+            messages.append(f"丘比特连线结果：{a}号与{b}号已结为情侣。")
 
     def _run_wolf_pack_night(self, label):
         """狼队集体夜杀；白天自爆者可按本项目规则参加下一夜最后一次讨论与落刀。"""
@@ -1536,12 +1560,12 @@ class GameEngine:
             self._log_god("🐺 狼队本晚【空刀】，无人被刀。")
         elif effective_kill in self.wolves:
             note = f"自刀 {kill_label}（骗取好人信任）"
-            for w in wolf_participants:
+            for w in (living_wolves if self.local_seats else wolf_participants):
                 self.manager.inject(w, f"【狼队决议】今晚狼队执行【自刀】，目标为{kill_label}。")
             self._log_god(f"🐺 狼队最终目标：【自刀】{kill_label}！")
         else:
             note = f"刀 {kill_label}"
-            for w in wolf_participants:
+            for w in (living_wolves if self.local_seats else wolf_participants):
                 self.manager.inject(w, f"【狼队决议】今晚狼队最终出刀目标为{kill_label}。")
             self._log_god(f"🐺 狼队最终目标：{kill_label}")
         # 写入“夜间作战板”：kill 保存实际玩家，declared_kill 保留狼队选择的号码牌。
@@ -1846,13 +1870,15 @@ class GameEngine:
             yield from self._run_election_impl()
             self._raise_human_explode_interrupt()
         except _HumanExplodeInterrupt:
+            seat = self._human_explode_seat
+            self._human_explode_seat = None
             target = self._human_explode_target
             self._human_explode_requested = False
             self._human_explode_target = 0
-            if self._day_interrupted or not self.players.get(self.human_seat, {}).get("alive", False):
+            if self._day_interrupted or not self.players.get(seat, {}).get("alive", False):
                 return
             self._last_resp = {"explode_target": target}
-            yield from self._handle_election_explode(self.human_seat, entry_resumed)
+            yield from self._handle_election_explode(seat, entry_resumed)
         finally:
             self._human_explode_window = None
 
@@ -2225,13 +2251,15 @@ class GameEngine:
             yield from self._run_day_discussion_and_vote_impl(deaths, peace_first)
             self._raise_human_explode_interrupt()
         except _HumanExplodeInterrupt:
+            seat = self._human_explode_seat
+            self._human_explode_seat = None
             target = self._human_explode_target
             self._human_explode_requested = False
             self._human_explode_target = 0
-            if self._day_interrupted or not self.players.get(self.human_seat, {}).get("alive", False):
+            if self._day_interrupted or not self.players.get(seat, {}).get("alive", False):
                 return
             self._last_resp = {"explode_target": target}
-            yield from self._handle_regular_explode(self.human_seat)
+            yield from self._handle_regular_explode(seat)
         finally:
             self._human_explode_window = None
 

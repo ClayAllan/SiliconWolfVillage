@@ -7,6 +7,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from engine.vote_labels import zero_votes
+
 MAX_REVIEW_MANIFEST_BYTES = 2 * 1024 * 1024
 MAX_REVIEW_SUMMARY_BYTES = 2 * 1024 * 1024
 MAX_REVIEW_EVENT_TAIL_BYTES = 2 * 1024 * 1024
@@ -64,6 +66,7 @@ def _public_event(entry):
             if str(seat).isdigit() and 1 <= int(seat) <= 12
             and type(value) in (int, float) and 0 <= value <= 1000
         }
+        row["zero_votes"] = zero_votes({"votes": row["votes"], "decision_sources": entry.get("decision_sources")})
         row["winner"] = _seat(entry.get("winner"))
         row["sheriff"] = _seat(entry.get("sheriff"))
     else:
