@@ -87,15 +87,15 @@ def render():
         if not calls:
             continue
         h.append(
-            f"<h2>第 {i} 局逐请求变化</h2><section><small>横轴为请求序号。悬停数据点可查看单次值。</small>"
+            f"<h2>第 {i} 局逐请求变化</h2><section><small>横轴为请求序号。悬停查看单次值。输入量缺少回执时留空。</small>"
         )
         for title, values, color in [
             ("请求总耗时（秒）", [r["ms"] / 1000 for r in calls], "#1a8279"),
-            ("输入 Token", [r.get("prompt", 0) for r in calls], "#395b99"),
+            ("输入 Token", [r.get("prompt") for r in calls], "#395b99"),
         ]:
-            maximum = max(1, max(values))
+            maximum = max([1] + [v for v in values if v is not None])
             points = [
-                (65 + 920 * j / max(1, len(values) - 1), 168 - 135 * v / maximum)
+                (65 + 920 * j / max(1, len(values) - 1), 168 - 135 * (v or 0) / maximum)
                 for j, v in enumerate(values)
             ]
             h.append(f'<p>{title}</p><svg viewBox="0 0 1010 205" role="img" aria-label="{title}">')
@@ -104,14 +104,15 @@ def render():
                 h.append(
                     f'<path d="M65,{y} H985" stroke="#dbe4e2"/><text x="54" y="{y+5}" text-anchor="end">{maximum*f:,.1f}</text>'
                 )
-            h.append(
-                '<polyline stroke="'
-                + color
-                + '" stroke-width="2" fill="none" points="'
-                + " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
-                + '"/>'
-            )
+            path = []
             for j, ((x, y), v) in enumerate(zip(points, values)):
+                if v is not None:
+                    op = "M" if j == 0 or values[j - 1] is None else "L"
+                    path.append(f"{op}{x:.1f},{y:.1f}")
+            h.append(f'<path stroke="{color}" stroke-width="2" fill="none" d="{" ".join(path)}"/>')
+            for j, ((x, y), v) in enumerate(zip(points, values)):
+                if v is None:
+                    continue
                 h.append(
                     f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.8" fill="{color}"><title>第 {j+1} 次 · {v:,.2f}</title></circle>'
                 )
