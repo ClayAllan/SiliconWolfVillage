@@ -937,7 +937,7 @@ class AppIntegrationTests(unittest.TestCase):
         self.assert_clean()
         self.click("读取结构化复盘")
 
-        self.assertTrue(any("验收测试板 · 好人" in item.value for item in self.app.subheader))
+        self.assertTrue(any("验收测试板 · 好人" in item.value for item in self.app.text))
         self.assertTrue(any(item.label == "总 Token" and item.value == "123" for item in self.app.metric))
         rendered = "\n".join(
             [item.value for item in self.app.markdown]
