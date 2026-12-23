@@ -16,7 +16,7 @@
 
 ### DEC-001 — Repository license selection
 
-- **State:** DEFERRED
+- **State:** SUPERSEDED by DEC-003 (originally DEFERRED)
 - **Recorded:** 2026-12-02
 - **Decision:** No repository license has been selected. Do not add a LICENSE file or describe the repository as open source until the Owner explicitly selects and authorizes a license.
 - **Scope:** Repository licensing and redistribution/reuse permissions.
@@ -31,6 +31,16 @@
 - **Decision:** The Owner waived manual player acceptance for [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) and requested publication and merge after automated verification.
 - **Scope:** This waiver applies only to the live human testing tracked by #53. Retain unchecked items as unperformed and close the live test request as no longer planned. Keep the checklist for optional future testing.
 - **Constraints:** No change to game rules, privacy, save compatibility, paid API authorization, review or CI requirements. Automated tests do not establish live gameplay results.
+
+### DEC-003 — Release project code under MIT
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-23
+- **Owner selection:** “MIT，允许商用和闭源再发布，须保留版权及许可声明”
+- **Decision:** Publish the standard [MIT License](../../LICENSE) with Copyright (c) 2026 Clay Allan. Include the copyright and permission notices in all copies or substantial portions of the software.
+- **Scope:** Project code and associated documentation. No additional contributor agreement or change to third-party terms.
+- **Supersedes:** DEC-001. Its original deferral remains above for context.
+- **Evidence:** Owner selection in the project session, recorded in [#76](https://github.com/ClayAllan/SiliconWolfVillage/issues/76). The [first commit](https://github.com/ClayAllan/SiliconWolfVillage/commit/558b68e97f7f4904180246616c6add3193223329) dates to 2026 and Clay Allan was the only author on main through #75.
 
 ## Standing governance constraints
 
