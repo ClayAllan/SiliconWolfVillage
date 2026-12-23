@@ -150,3 +150,10 @@ For each meaningful milestone, record:
 - What is still unverified and who/what must provide the next evidence.
 
 Never claim a manual acceptance, review, test, or deployment succeeded without a corresponding result. Do not store secrets or private game data.
+
+## 2026-12-23 UTC — BUAA campus benchmark on an isolated branch
+
+- Verified main b0648dc9877b0deac96e3d26440ccf2360ad5129 with [CI 51364026389](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364026389) and [smoke 51364370160](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364370160). [Draft #96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96) had head 7fa002d5b967441f3117aee59e5cfb70fd84ee38, base 6e6e27368c1c4fdc2c3d54b2a42d717a538d4fc0 and passing [CI 51354048492](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51354048492).
+- [Issue #95](https://github.com/ClayAllan/SiliconWolfVillage/issues/95) remains open. The [report](reports/北航校园实测.md) covers five models, 366 calls, 1,671,751 receipted tokens and 135,728 reserved for missing receipts. Only Qwen solo finished. Two BUAA DeepSeek 403 responses interrupted the remaining matchups. No further requests after the second rejection.
+- Python 3.12.3 on 695317e40d389a31a95e2a13c6103e538e4a5c17 passed 383 tests with 5 skips. Wheel and ZIP browser checks passed. Two-session recovery passed twice at 72c1468f1d2c8cb5adecf1666db6e5083a552ff3 after a wait for a unique control. One full rerun reported one unidentified error. All four module groups subsequently passed with 383 passes and 5 skips. Retain the intermittent failure for investigation.
+- Local code c00858a5472eae1c16d697fa59b26e9cd96123f2 includes campus-only prompt, scheduling and rendering changes and [reproduction scripts](manuals/北航实测复现.md). Nine budget and batch checks passed. No remote checks, review or deployment of this branch. Investigate gateway refusals before any new live round.
