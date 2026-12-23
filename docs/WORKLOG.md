@@ -139,6 +139,11 @@
 - [PR #93](https://github.com/ClayAllan/SiliconWolfVillage/pull/93) merged as `6e6e27368c1c4fdc2c3d54b2a42d717a538d4fc0` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/93#issuecomment-7995343363) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51350053745) on `194d5426e6ef1e339c169ca987ed79342d935b35`. [Main CI 51350797086](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51350797086) passed 378 tests and wheels per version. [Smoke 51351112933](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51351112933) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#92](https://github.com/ClayAllan/SiliconWolfVillage/issues/92).
 - [#94](https://github.com/ClayAllan/SiliconWolfVillage/issues/94) tracks a Windows refresh race in the local browser runner. The Owner reported that a temporary workaround completed the mixed Chrome and Edge run, including public replay and the archive scan. The committed fix still needs its own Windows rerun.
 
+## 2026-12-23 — Browser runner verification and remote room authorization
+
+- [PR #97](https://github.com/ClayAllan/SiliconWolfVillage/pull/97) merged as `dcff4bd70a6077a3dfc0d476a2b866c11f3fb201` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/97#issuecomment-7996144776) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51354963004) on `b076d192036f4d8bad2c6409f6c162170c18348c`. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51355872008) passed 389 tests and wheels on each version. [Smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51356200248) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. [#94](https://github.com/ClayAllan/SiliconWolfVillage/issues/94) closed after the four-process Chromium game passed on main.
+- [DEC-007](decisions/OWNER_DECISIONS.md) authorizes a separate invite-only website mode. [#98](https://github.com/ClayAllan/SiliconWolfVillage/issues/98) covers process memory isolation and automatic expiry before the website entry.
+
 ## Append new entries
 
 For each meaningful milestone, record:

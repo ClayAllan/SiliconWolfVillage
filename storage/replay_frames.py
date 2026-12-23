@@ -348,3 +348,25 @@ class DisplayReplay:
                         replay.issue = "记录存在缺口，仅展示已校验的前缀。"
                         break
         return replay
+
+
+class PublicMemoryReplay(DisplayReplay):
+    """Remote games have no private timelines, replay files or recovery path."""
+
+    MAX_FRAMES = 2048
+    MAX_BYTES = 8 * 1024 * 1024
+
+    def __init__(self, game_id):
+        super().__init__(game_id)
+        self.timelines = {"public": []}
+        self._cursor_indexes = {"public": {}}
+
+    def _append(self, name, value):
+        size = len(canonical(value).encode("utf-8")) + 1
+        if self.bytes + size > self.MAX_BYTES:
+            raise OSError("公开回放达到容量上限")
+        self.bytes += size
+
+    def _project_public_logs(self, engine):
+        # Reuse the public chain intern table, without retaining a reference to raw rows.
+        return _project_public_log(engine), None, None, None

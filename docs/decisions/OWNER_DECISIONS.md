@@ -70,6 +70,16 @@
 - **Evidence:** Owner selection in the project session, tracked from [#86](https://github.com/ClayAllan/SiliconWolfVillage/issues/86).
 - **Supersedes:** Only the H0 implementation limit in DEC-005. Preserve its single-human mode.
 
+### DEC-007 — Invite-only remote games on the existing website
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-23
+- **Owner selection:** “用现有 Streamlit 网站加远程房间，朋友跨网络用浏览器加入，我的电脑可以关机。接受云端进程重启时房间失效”。“只允许持有开房密钥的人建房，朋友用房间链接和各自的席位邀请码加入”。“仅在房间存续期间保留，关房或超时后清理，公开回放只给受邀者”。
+- **Decision:** The Owner manages and rotates the top-level SWV_REMOTE_HOST_KEY string in Streamlit Secrets. Disable creation when missing or weak. Require at least 32 characters, recommend 256 random bits. Close immediately on host request, expire after 30 minutes without a host or player, or at six hours from creation. Observers and failed requests cannot renew a room.
+- **Scope:** Extend DEC-006 only for a separate hosted mode. Reuse the existing single-engine seat permissions and offline stand-ins. The link grants no rights. The host manages a specific room with its own key. Each player needs a separate invitation. Observers need a separate read-only public replay invitation. Server cleanup cannot recall data already delivered to clients.
+- **Constraints:** Keep the existing local launcher loopback-only. No remote persistence, external model calls, gateway, new paid services, rule or save changes. No production configuration by the agent. The Owner will independently verify a live hosted game.
+- **Evidence:** Explicit selections in the project session, tracked in [#98](https://github.com/ClayAllan/SiliconWolfVillage/issues/98).
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:
