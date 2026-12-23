@@ -1,6 +1,5 @@
 import importlib.util
 import json
-import os
 import sys
 import tempfile
 import types
@@ -134,6 +133,11 @@ def valid_payload_at_size_limit():
     for index, memory in enumerate(memories.values()):
         memory["summary"] = "局" * (size // 3) + "x" * (size % 3 + (index < extra))
     return payload, compact()
+
+if __package__:
+    from .symlink_support import create_test_symlink
+else:
+    from symlink_support import create_test_symlink
 
 
 class PortableSaveTests(unittest.TestCase):
@@ -359,7 +363,7 @@ class PortableSaveTests(unittest.TestCase):
         self.assertTrue(normalized["engine"]["published_alive"]["12"])
         self.assertEqual(len(normalized["manager"]["agent_memory"]), 12)
 
-    def test_load_save_file_rejects_traversal_and_symlink(self):
+    def test_load_save_file_rejects_traversal(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "save_D0_20261202_090000_abcd1234.json"
             path.write_bytes(encoded(valid_payload()))
@@ -368,13 +372,15 @@ class PortableSaveTests(unittest.TestCase):
                 load_save_file("../outside.json", directory)
             with self.assertRaisesRegex(ValueError, "文件名无效"):
                 load_save_file(r"..\\outside.json", directory)
-            outside = Path(directory).parent / (Path(directory).name + "-outside.json")
+
+    def test_load_save_file_rejects_symlink(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            directory = Path(workspace) / "saves"
+            directory.mkdir()
+            outside = Path(workspace) / "outside.json"
             outside.write_bytes(encoded(valid_payload()))
-            link = Path(directory) / "save_D0_20261202_090001_deadbeef.json"
-            try:
-                os.symlink(outside, link)
-            except (OSError, NotImplementedError):
-                self.skipTest("当前平台不支持创建符号链接")
+            link = directory / "save_D0_20261202_090001_deadbeef.json"
+            create_test_symlink(link, outside)
             with self.assertRaisesRegex(ValueError, "符号链接"):
                 load_save_file(link.name, directory)
 

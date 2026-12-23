@@ -16,6 +16,11 @@ from storage.archive_zip import (
     recent_archive_directories,
 )
 
+if __package__:
+    from .symlink_support import create_test_symlink
+else:
+    from symlink_support import create_test_symlink
+
 
 class PrivateArchiveZipTests(unittest.TestCase):
     def setUp(self):
@@ -111,7 +116,7 @@ class PrivateArchiveZipTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_private_archive_zip(self.root, self.root / ".." / self.archive.name)
 
-    def test_rejects_missing_corrupt_manifest_and_symlinks(self):
+    def test_rejects_missing_or_corrupt_manifest(self):
         manifest = self.archive / "manifest.json"
         manifest.write_text("{bad", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "损坏"):
@@ -119,11 +124,12 @@ class PrivateArchiveZipTests(unittest.TestCase):
         manifest.unlink()
         with self.assertRaisesRegex(ValueError, "缺少 manifest"):
             build_private_archive_zip(self.root, self.archive)
-        manifest.write_text('{"metadata": {}}', encoding="utf-8")
+
+    def test_rejects_symlinked_archive_file(self):
         outside = self.root / "other"
         outside.write_text("PRIVATE_OUTSIDE", encoding="utf-8")
         (self.archive / "runtime.log").unlink()
-        (self.archive / "runtime.log").symlink_to(outside)
+        create_test_symlink(self.archive / "runtime.log", outside)
         with self.assertRaisesRegex(ValueError, "符号链接"):
             build_private_archive_zip(self.root, self.archive)
 
@@ -146,8 +152,10 @@ class PrivateArchiveZipTests(unittest.TestCase):
         (self.root / "20261030_game2").mkdir()
         archived = recent_archive_directories(self.root)
         self.assertEqual(archived, [self.archive])
+
+    def test_recent_archives_exclude_directory_symlinks(self):
         alias = self.root / "20261031_alias"
-        alias.symlink_to(self.archive, target_is_directory=True)
+        create_test_symlink(alias, self.archive, target_is_directory=True)
         self.assertEqual(recent_archive_directories(self.root), [self.archive])
 
 
