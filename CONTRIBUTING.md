@@ -39,4 +39,4 @@ Never weaken save schema validation, path validation, secret handling, or specta
 
 ## Licensing
 
-A repository license has not yet been selected by the project owner. Until a LICENSE file is added, do not assume that the repository grants permission to redistribute, relicense, or reuse its code beyond rights provided by applicable law. Contributions are submitted for review; no additional contributor license agreement is implied by this guide.
+The [MIT License](LICENSE) applies to this project's code. Include the copyright and permission notices in all copies or substantial portions of the software. Contributions are submitted for review. This guide does not impose a separate contributor license agreement.

@@ -154,4 +154,8 @@ python -m unittest discover -s tests -v
 
 ## Contributing, security, and licensing
 
-Contribution workflow and development checks are documented in [CONTRIBUTING.md](CONTRIBUTING.md). Please report suspected vulnerabilities privately according to [SECURITY.md](SECURITY.md), not in public issues. A repository license has not yet been selected by the project owner; no open-source license is implied until an explicit LICENSE file is added.
+Contribution workflow and development checks are documented in [CONTRIBUTING.md](CONTRIBUTING.md). Please report suspected vulnerabilities privately according to [SECURITY.md](SECURITY.md), not in public issues.
+
+## 许可证
+
+本项目采用 [MIT 许可证](LICENSE)，允许商业使用和闭源再发布。分发软件副本或其实质部分时，须保留版权声明和许可声明。

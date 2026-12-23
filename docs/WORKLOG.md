@@ -89,6 +89,11 @@
 - [PR #73](https://github.com/ClayAllan/SiliconWolfVillage/pull/73) merged as `9b7034e99e873387596cd5581411a99007d02442` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/73#issuecomment-7991990017) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51328601775) on `c4571562244183d7653a420ffbd193dceb2a43cf`. [Main CI 51329052408](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51329052408) passed 336 tests and wheels on Python 3.11, 3.12 and 3.14. [Smoke 51329282505](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51329282505) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1` in the same attempt. Closed [#72](https://github.com/ClayAllan/SiliconWolfVillage/issues/72).
 - [#74](https://github.com/ClayAllan/SiliconWolfVillage/issues/74) tracks `593d211fa63de7d9bce5fa327cbf6014e0aa1ca2`. Two offline regressions reproduced stale ZIP bytes after a metadata error. The UI already disabled the download. Both helpers now clear the failed selection's cache. All 13 focused tests passed on Python 3.11, 3.12 and 3.14, including recovery with the selected ZIP. See the issue for final review, CI and deployment results.
 
+## 2026-12-23 — ZIP recovery verified and MIT selected
+
+- [PR #75](https://github.com/ClayAllan/SiliconWolfVillage/pull/75) merged as `9ac8397c9d4056d9e30a5c52d34e3831851f3316` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/75#issuecomment-7992154660) and [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51329648856) on `6560bc3ac9868106235e2818e271a3d2ed9ea182`. [Main CI 51330041097](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51330041097) passed 338 tests and wheels per version. [Smoke 51330279604](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51330279604) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#74](https://github.com/ClayAllan/SiliconWolfVillage/issues/74).
+- [#76](https://github.com/ClayAllan/SiliconWolfVillage/issues/76) records the Owner's MIT selection, superseding the earlier deferral under DEC-003. The main history starts in 2026 and lists Clay Allan as the sole author across 225 commits. See the issue for release artifact and deployment checks.
+
 ## Append new entries
 
 For each meaningful milestone, record:

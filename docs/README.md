@@ -8,6 +8,7 @@
 | :--- | :--- |
 | [项目长期记忆入口](PROJECT_MEMORY.md) | 定义 GitHub 为项目长期记忆的事实源、文档职责、会话开始/结束流程及来源优先级。 |
 | [当前项目状态](PROJECT_STATUS.md) | 最新核验后的简明快照、部署/CI 状态、开放任务和交接入口。每次开始工作仍须重新核验 GitHub。 |
+| [MIT 许可证](../LICENSE) | 项目代码的使用与再发布条款，见 DEC-003。 |
 | [Owner 决策登记册](decisions/OWNER_DECISIONS.md) | 记录明确的 Owner 决策、延后决策及不可擅自越过的边界。 |
 | [工程工作日志](WORKLOG.md) | 按时间记录重要交付、精确 SHA、PR、Issue、CI 和部署证据；不保存聊天流水账。 |
 | [Streamlit 部署恢复与冒烟测试](audits/2026-12-02-streamlit-deployment-recovery.md) | 部署故障分析、HTTP 200 与 READY 标记的联合检查和离线回归命令。 |
