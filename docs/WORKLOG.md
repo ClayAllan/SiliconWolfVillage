@@ -52,6 +52,12 @@
 - Chrome on Windows with Python 3.12 passed two-session v6 download, import, paused restore, four invalid uploads, state comparison, next-night guard selection and private confirmation. The new AppTest passed. Two unrelated archive tests require symlink permissions unavailable locally. See the associated PR for final CI and review.
 - [DEC-002](decisions/OWNER_DECISIONS.md) waives the live test request. No player game, paid model calls or private saves were used.
 
+## 2026-12-23 — Main verification and automated save recovery
+
+- [PR #61](https://github.com/ClayAllan/SiliconWolfVillage/pull/61) merged as `6bdd0f90e4ab7bf8838102364e3bd1b651d3a2a8`. [Main CI 51310989144](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51310989144) and a fresh Cloud checkout each passed 322 tests and wheel builds on Python 3.11, 3.12 and 3.14. [Smoke 51311227847](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51311227847) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1`.
+- Local Linux Chromium passed two ZIP downloads, three zero-API previews and synthetic v6 recovery. [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) closed as not planned under DEC-002. No live checks were performed.
+- [Issue #62](https://github.com/ClayAllan/SiliconWolfVillage/issues/62) tracks `e19fe2f6bfa867a0deb9ca0ad455f13312003722`. The updated browser test passed locally with multiple saves and verifies that four rejected uploads preserve selection. See the linked PR for final CI and review evidence.
+
 ## Append new entries
 
 For each meaningful milestone, record:

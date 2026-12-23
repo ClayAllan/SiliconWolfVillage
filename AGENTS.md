@@ -67,7 +67,7 @@ At the end of each meaningful task:
 
 ## Human acceptance boundary
 
-Offline unit tests, AppTest, CI, and a READY deployment marker do not prove a real browser/player workflow. Mark Issue #53 items complete only after the relevant human operation is performed and sanitized evidence is recorded. If an action requires the Owner's browser, API key, or manual observation, prepare the steps and wait for evidence; do not simulate or claim completion.
+Automated checks and a READY deployment marker do not prove live player acceptance. [DEC-002](docs/decisions/OWNER_DECISIONS.md) waived the live checks in Issue #53. Leave unperformed items unchecked and do not wait for them. For separate tasks requiring the Owner's browser, API key, or manual observation, prepare the steps and wait for evidence before claiming completion.
 
 ## Communication
 

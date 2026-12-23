@@ -47,11 +47,13 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - name: Install Streamlit and Playwright
+      - name: Install project dependencies and Playwright
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "streamlit>=1.57,<1.58" "starlette==1.4.1" playwright
+          python -m pip install -r requirements.txt playwright
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
       - name: Verify repeated ZIP downloads in a real browser
         run: python tests/run_download_button_browser_test.py
+      - name: Verify two-session v6 save recovery with a simulated provider
+        run: python tests/run_save_recovery_browser_test.py

@@ -134,7 +134,7 @@ def check_state(raw, before):
     assert saved["manager"]["agent_memory"] == before["manager"]["agent_memory"]
 
 
-def check_rejections(page):
+def check_rejections(page, pick, selected_name):
     cases = [
         ("broken", b"{", "无法解析 JSON 存档"),
         ("legacy", b'{"version":"v5"}', "不支持的存档版本"),
@@ -144,6 +144,7 @@ def check_rejections(page):
     for name, raw, reason in cases:
         upload(page, f"{name}.json", raw)
         expect(page.get_by_text("导入失败：" + reason)).to_be_visible()
+        expect(pick).to_have_accessible_name(re.compile(re.escape(selected_name)))
         expect(page.get_by_text(PRIVATE, exact=True)).to_be_visible()
         expect(page.get_by_text("已暂停 · 已读档，将从第2夜继续")).to_be_visible()
         print(f"Rejected {name} while paused", flush=True)
@@ -191,16 +192,18 @@ def exercise(browser, url):
     name = imported.inner_text().split("：", 1)[1].split("。", 1)[0]
     pick = page.get_by_role("combobox", name=re.compile("选择存档读取"))
     expect(pick).to_have_accessible_name(re.compile(re.escape(name)))
+    # With only one save, resetting the selection to the first option would go unnoticed.
+    check_rejections(page, pick, name)
     pick.click()
     page.get_by_role("option", name=re.compile("^save_D1_")).click()
     expect(pick).to_have_accessible_name(re.compile("save_D1_"))
+    check_state(save_and_download(page), original)
     first.close()
     check_state(raw, original)
     print("Session A saved and downloaded a validated v6 package", flush=True)
     second = browser.new_context()
     page = second.new_page()
     restore(page, url, raw)
-    check_rejections(page)
     check_state(save_and_download(page), validate_save_payload(raw))
     check_next_night(page)
     second.close()
