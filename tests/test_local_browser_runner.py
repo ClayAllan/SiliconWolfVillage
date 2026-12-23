@@ -44,6 +44,13 @@ class BrowserConfigurationTests(unittest.TestCase):
 
 
 class HostButtonTests(unittest.TestCase):
+    def test_no_host_mutation_if_fragment_stalls(self):
+        host = Mock()
+        host.locator.return_value.evaluate.return_value = False
+        with self.assertRaises(TimeoutError):
+            runner.click_host_control(host, "邀请 1 号")
+        host.get_by_role.assert_not_called()
+
     def test_host_click_stays_scoped_to_idle_app_and_current_button(self):
         host = Mock()
         runner.host_button(host, "撤销 1 号").click()

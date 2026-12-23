@@ -89,6 +89,14 @@ def wait_for_fragment(idle):
         raise TimeoutError("No completed fragment refresh")
 
 
+def click_host_control(host, label):
+    # Host commands depend on the latest room revision. The control can still
+    # look enabled immediately after another browser changes a seat.
+    wait_for_fragment(idle_app(host))
+    check_page(host)
+    host_button(host, label).click()
+
+
 def submit_action(page, retired, timeout_error, *, guard=False, discussion=False):
     # A fragment can expose its next submit button before the form finishes rendering.
     idle = idle_app(page)
@@ -178,7 +186,7 @@ def exercise(browsers, url, *, remote_key=None):
         link = url + room[len(site):]
 
     def invite(label, hint):
-        host_button(host, label).click()
+        click_host_control(host, label)
         see(host, hint)
         secret = host.get_by_test_id("stCode").nth(1).inner_text()
         assert secret not in secrets
@@ -219,17 +227,17 @@ def exercise(browsers, url, *, remote_key=None):
     a, b, watcher = join(one), join(two), join(public, "公开观战")
     see(a, "已入座 · 1 号")
     see(b, "已入座 · 2 号")
-    host_button(host, "开始对局").click()
+    click_host_control(host, "开始对局")
     see(a, "轮到你行动")
     see(a, "1 号 · 守卫")
     see(b, "2 号 · 狼人")
     for page in [host, b, watcher]:
         expect(button(page, "提交行动")).to_have_count(0, timeout=UI_TIMEOUT)
         assert "守卫行动已记录" not in page.locator("body").inner_text()
-    host_button(host, "暂停对局").click()
+    click_host_control(host, "暂停对局")
     see(a, "已暂停")
     expect(button(a, "提交行动")).to_have_count(0, timeout=UI_TIMEOUT)
-    host_button(host, "继续对局").click()
+    click_host_control(host, "继续对局")
     see(a, "轮到你行动")
     mobile_layout(a)
     a.close()
@@ -245,7 +253,7 @@ def exercise(browsers, url, *, remote_key=None):
     host.locator(f'[class~="{old}"]').wait_for(state="detached", timeout=UI_TIMEOUT)
     see(a, "轮到你行动")
     expect(idle_app(host).get_by_text("已入座", exact=False)).to_have_count(2, timeout=UI_TIMEOUT)
-    host_button(host, "撤销 1 号").click()
+    click_host_control(host, "撤销 1 号")
     expect(host_button(host, "邀请 1 号")).to_be_visible(timeout=UI_TIMEOUT)
     see(a, "会话已失效")
     expect(button(a, "提交行动")).to_have_count(0, timeout=UI_TIMEOUT)
@@ -287,7 +295,7 @@ def exercise(browsers, url, *, remote_key=None):
         mobile_layout(watcher)
         mobile_layout(a)
         host.get_by_text("确认结束并关闭本房间", exact=True).click()
-        host_button(host, "关闭房间").click()
+        click_host_control(host, "关闭房间")
         see(host, "房间已关闭")
         for page in (a, b, watcher):
             see(page, "会话已失效")
