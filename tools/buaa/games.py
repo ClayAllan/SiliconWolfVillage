@@ -193,4 +193,4 @@ if __name__ == "__main__":
         state["tag"] = f"game{index}" + ("-fast" if fast else "")
         buaa.disable_ds_thinking = fast
         if not game(state["tag"], good, wolf, fast):
-            break
+            raise SystemExit("Game incomplete. Check the local report before continuing.")

@@ -70,6 +70,21 @@ class BudgetTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             meter.reserve("sample", 1)
 
+    def test_incomplete_game_stops_batch(self):
+        import runpy
+        import sys
+
+        folder = meter.DB.parent
+        (folder / "game1.json").write_text('{"ended": false}', encoding="utf8")
+        with (
+            patch("campus.OUT", folder),
+            patch("probe.ranking", return_value=list(meter.buaa.MODELS)),
+            patch("transport.install", return_value={}),
+            patch.object(sys, "argv", ["games.py"]),
+            self.assertRaisesRegex(SystemExit, "Game incomplete"),
+        ):
+            runpy.run_path(str(Path(__file__).with_name("games.py")), run_name="__main__")
+
     def test_no_authorization_no_request(self):
         with patch.dict(os.environ, {"SWV_CONFIRMED_FREE_BUAA": ""}):
             with self.assertRaises(RuntimeError):
