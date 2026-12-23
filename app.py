@@ -14,6 +14,13 @@ from pathlib import Path
 
 import streamlit as st
 
+# Route before loading archives, AI clients, owner state or diagnostic panels.
+if "remote" in st.query_params.get_all("play"):
+    st.set_page_config(page_title="远程联机 · 硅基狼村", page_icon="🐺", layout="centered")
+    from ui.remote_table import render_remote
+    render_remote()
+    st.stop()
+
 from engine import config
 from ui import ui_design as design
 from ui.ui_preview import preview_engine
@@ -1114,6 +1121,8 @@ if live_engine is not None and getattr(live_engine, "human_seat", None) is not N
 
 with st.container(key="playback"):
     heading_slot = st.container()
+    st.link_button("🌐 远程联机", "https://siliconwolfvillage.streamlit.app/?play=remote",
+                   type="primary", width="stretch")
     # Keep the next action above spectator settings on narrow screens.
     playing_as_human = getattr(live_engine, "human_seat", None) is not None
     human_pending = bool(live_engine and getattr(live_engine, "pending_human_action", None))

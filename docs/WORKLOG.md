@@ -144,6 +144,11 @@
 - [PR #97](https://github.com/ClayAllan/SiliconWolfVillage/pull/97) merged as `dcff4bd70a6077a3dfc0d476a2b866c11f3fb201` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/97#issuecomment-7996144776) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51354963004) on `b076d192036f4d8bad2c6409f6c162170c18348c`. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51355872008) passed 389 tests and wheels on each version. [Smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51356200248) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. [#94](https://github.com/ClayAllan/SiliconWolfVillage/issues/94) closed after the four-process Chromium game passed on main.
 - [DEC-007](decisions/OWNER_DECISIONS.md) authorizes a separate invite-only website mode. [#98](https://github.com/ClayAllan/SiliconWolfVillage/issues/98) covers process memory isolation and automatic expiry before the website entry.
 
+## 2026-12-23 — Isolate hosted games in expiring process memory
+
+- [PR #99](https://github.com/ClayAllan/SiliconWolfVillage/pull/99) merged as `3091b4ea41d5fcdf2954b696276ba4180a494a27` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/99#issuecomment-7996749810) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51358781891) on `ff5ed53ec3e6c73a18ae5da560da8bde3711fbc0`. [Main CI 51359277662](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51359277662) passed 398 tests and wheels per version. [Smoke 51359643030](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51359643030) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#98](https://github.com/ClayAllan/SiliconWolfVillage/issues/98).
+- [#100](https://github.com/ClayAllan/SiliconWolfVillage/issues/100) tracks website integration, independent invite flows and a multi-session mobile and desktop game. The Owner configures Secrets. [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) tracks optional live observations, with no assigned tester or release gate.
+
 ## Append new entries
 
 For each meaningful milestone, record:

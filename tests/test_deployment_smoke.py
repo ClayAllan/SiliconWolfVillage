@@ -69,3 +69,33 @@ class DeploymentSmokeTests(unittest.TestCase):
         code, page = self.run_smoke([200], visible=False, body="SWV-20261202-PR48-SAVE-DEGRADED-V1")
         self.assertIn("not accepted in degraded mode", str(code))
         self.assertEqual(page.goto.call_count, 1)
+
+
+class RemoteLobbySmokeTests(unittest.TestCase):
+    def run_lobby(self, status, visible, configured):
+        source = WORKFLOW.read_text(encoding="utf-8")
+        blocks = re.findall(r"^ +python - <<'PY'\n(.*?)^ +PY$", source, re.MULTILINE | re.DOTALL)
+        script = textwrap.dedent(blocks[1])
+        clock = Mock()
+        clock.monotonic.side_effect = itertools.count(0, 100)
+        api = MagicMock()
+        page = api.sync_playwright.return_value.__enter__.return_value.chromium.launch.return_value.new_page.return_value
+        page.goto.return_value.status = status
+        frame = Mock()
+        page.frames = [frame]
+        frame.get_by_role.side_effect = lambda role, **_: Mock(
+            is_visible=Mock(return_value=visible if role == "heading" else configured))
+        frame.get_by_text.return_value.is_visible.return_value = not configured
+        with (patch.dict(sys.modules, {"time": clock, "playwright.sync_api": api}),
+              redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as stopped):
+            exec(compile(script, str(WORKFLOW), "exec"), {})
+        self.assertEqual(page.goto.call_args.args[0], "https://siliconwolfvillage.streamlit.app/?play=remote")
+        return stopped.exception.code
+
+    def test_accepts_lobby_with_or_without_owner_configuration(self):
+        for configured in (True, False):
+            self.assertEqual(self.run_lobby(200, True, configured), 0)
+
+    def test_http_and_lobby_required(self):
+        self.assertNotEqual(self.run_lobby(503, True, True), 0)
+        self.assertNotEqual(self.run_lobby(200, False, True), 0)
