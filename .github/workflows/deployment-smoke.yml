@@ -40,7 +40,6 @@ jobs:
           marker = f"部署验收标记：{os.environ['EXPECTED_MARKER']}"
           deadline = time.monotonic() + 600
           last_error = "marker not checked yet"
-          status = "not available"
           attempt = 0
 
           def frame_diagnostics(page):
@@ -75,9 +74,14 @@ jobs:
               page = browser.new_page()
               while time.monotonic() < deadline:
                   attempt += 1
+                  status = "unavailable"
                   try:
                       response = page.goto(url, wait_until="domcontentloaded", timeout=90000)
-                      status = response.status if response else "no HTTP response"
+                      if response is None:
+                          raise RuntimeError("navigation returned no HTTP response")
+                      status = response.status
+                      if status != 200:
+                          raise RuntimeError(f"expected HTTP 200, received HTTP {status}")
                       marker_frame = find_marker_frame(page, marker, timeout_seconds=20)
                       if marker_frame is None:
                           raise TimeoutError(f"build marker not found in any of {len(page.frames)} frames")
@@ -130,7 +134,7 @@ jobs:
                               f"{body[:1600]}"
                           )
 
-                      print(f"Deployment marker not visible yet (attempt {attempt}): {last_error}")
+                      print(f"Deployment not confirmed yet (attempt {attempt}): {last_error}")
                       time.sleep(20)
 
               try:

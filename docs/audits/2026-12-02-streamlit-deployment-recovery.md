@@ -150,3 +150,9 @@ Production recovery was confirmed by exact READY markers:
 PR #48 removed the temporary public diagnostic caption/helper after recovery. Normal server-side exception logging and fail-closed behavior remain. Current main at this audit update: `2a5109c6f393689646ea24ffd15fc9ec16a8e9a0`.
 
 **Disposition:** production deployment recovery is accepted. This confirms the save validation API loaded in the deployed application; it does not replace separate end-to-end acceptance of manual human gameplay workflows.
+
+## 2026-12-23 — Deployment smoke response status
+
+[Issue #72](https://github.com/ClayAllan/SiliconWolfVillage/issues/72) records a synthetic Chromium response that returned HTTP 503 with the expected READY text. The prior workflow logged the 503 but exited successfully. This reproduction used a local interception and does not invalidate the HTTP 200 results above.
+
+The smoke check now requires HTTP 200 from the top-level navigation and the exact visible READY marker in a page frame on that attempt. Missing and non-200 responses retry within the existing budget. An observed degraded build or startup error remains terminal. Run `python -m unittest discover -s tests -p test_deployment_smoke.py -v` to exercise the workflow with offline fixtures.
