@@ -148,6 +148,39 @@ jobs:
               )
           PY
 
+      - name: Verify the deployed remote lobby without creating a room
+        run: |
+          python - <<'PY'
+          import time
+          from playwright.sync_api import sync_playwright
+
+          url = "https://siliconwolfvillage.streamlit.app/?play=remote"
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch()
+              page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True)
+              deadline = time.monotonic() + 300
+              while time.monotonic() < deadline:
+                  try:
+                      response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
+                      if response is not None and response.status == 200:
+                          for _ in range(20):
+                              for frame in page.frames:
+                                  if (frame.get_by_role("heading", name="远程联机", exact=True).is_visible()
+                                          and frame.get_by_role("heading", name="创建房间", exact=True).is_visible()
+                                          and (frame.get_by_role("button", name="创建远程房间").is_visible()
+                                               or frame.get_by_text("远程开房暂未启用", exact=False).is_visible())):
+                                      print("Remote lobby confirmed: HTTP 200, 390px, no credentials or room creation")
+                                      browser.close()
+                                      raise SystemExit(0)
+                              time.sleep(1)
+                  except Exception:
+                      # Do not log frame contents, URLs or browser diagnostics.
+                      pass
+                  time.sleep(10)
+              browser.close()
+              raise SystemExit("Remote lobby did not become visible within five minutes.")
+          PY
+
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v7

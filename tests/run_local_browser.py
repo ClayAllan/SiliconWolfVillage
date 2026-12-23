@@ -110,24 +110,46 @@ def submit_action(page, retired, timeout_error, *, guard=False, discussion=False
     retired.add(key)
 
 
-def exercise(browsers, url):
+def exercise(browsers, url, *, remote_key=None):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout, expect
 
     retired = set()
 
-    def new(index):
-        page = browsers[index].new_page()
+    remote = remote_key is not None
+    site = "https://siliconwolfvillage.streamlit.app/?play=remote"
+
+    def mobile_layout(page):
+        if remote and page.viewport_size["width"] == 390:
+            assert page.evaluate("""() => window.innerWidth === 390 &&
+                document.documentElement.scrollWidth <= 390 &&
+                [...document.querySelectorAll('button, textarea, input')].every(el =>
+                    !el.offsetWidth || el.getBoundingClientRect().right <= 391)""")
+
+    def new(index, link=None):
+        options = {}
+        if remote and index in (1, 3):
+            options = dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        page = browsers[index].new_page(**options)
         page.set_default_timeout(UI_TIMEOUT)
-        page.goto(url)
-        see(page, "创建本机房间")
+        page.goto(link or url)
+        see(page, "凭邀请加入" if link else "创建远程房间" if remote else "创建本机房间")
+        mobile_layout(page)
         return page
 
     host = new(0)
-    host_button(host, "创建本机房间").click()
+    if remote:
+        host.get_by_label("开房密钥", exact=True).fill(remote_key)
+    host_button(host, "创建远程房间" if remote else "创建本机房间").click()
     see(host, "房主管理密钥")
     expect(host.get_by_test_id("stCode")).to_have_count(2, timeout=UI_TIMEOUT)
     room, owner = host.get_by_test_id("stCode").all_inner_texts()
     secrets = [owner]
+    link = None
+    if remote:
+        assert re.fullmatch(re.escape(site) + r"&table=[a-zA-Z0-9_-]{16}", room)
+        assert remote_key not in host.locator("body").inner_text()
+        secrets.append(remote_key)
+        link = url + room[len(site):]
 
     def invite(label, hint):
         host_button(host, label).click()
@@ -140,21 +162,34 @@ def exercise(browsers, url):
         return secret
 
     def join(secret, mode="玩家", replace=False):
-        page = new(3 if mode == "公开观战" else 2 if secret == two else 1)
-        page.get_by_role("tab", name="凭邀请加入").click()
+        page = new(0 if mode == "房主" else 3 if mode == "公开观战" else 2 if secret == two else 1, link)
+        if not remote:
+            page.get_by_role("tab", name="凭邀请加入").click()
+            page.get_by_label("房间编号").fill(room)
         if mode != "玩家":
             page.get_by_text(mode, exact=True).click()
-        page.get_by_label("房间编号").fill(room)
         page.get_by_label("邀请或管理密钥").fill(secret)
         if replace:
             page.get_by_text("替换我的旧玩家会话", exact=False).click()
         button(page, "进入房间").click()
-        see(page, "公开回放" if mode == "公开观战" else "离开席位")
+        see(page, {"公开观战": "公开回放", "房主": "真人席位", "玩家": "离开席位"}[mode])
+        mobile_layout(page)
         return page
 
     one = invite("邀请 1 号", "1 号玩家邀请")
     two = invite("邀请 2 号", "2 号玩家邀请")
     public = invite("邀请公开观战", "公开观战邀请")
+    if remote:
+        stranger = new(3, link)
+        assert not button(stranger, "提交行动").count()
+        assert not stranger.get_by_text("公开回放", exact=True).count()
+        stranger.get_by_label("邀请或管理密钥").fill(public)
+        button(stranger, "进入房间").click()
+        see(stranger, "邀请无效")
+        stranger.close()
+        host.close()
+        host = join(owner, "房主")
+        assert host.get_by_test_id("stCode").inner_text() == room
     a, b, watcher = join(one), join(two), join(public, "公开观战")
     see(a, "已入座 · 1 号")
     see(b, "已入座 · 2 号")
@@ -170,9 +205,18 @@ def exercise(browsers, url):
     expect(button(a, "提交行动")).to_have_count(0, timeout=UI_TIMEOUT)
     host_button(host, "继续对局").click()
     see(a, "轮到你行动")
+    mobile_layout(a)
     a.close()
-    see(host, "等待离线玩家重连")
+    if not remote:
+        see(host, "等待离线玩家重连")
+    # Both sessions can look seated throughout a quick replacement. Wait for
+    # the host's revision-specific revoke control to change before acting.
+    revoke = host_button(host, "撤销 1 号")
+    old = revoke.evaluate("""button => [...button.closest('[class*="st-key-revoke_1_"]').classList]
+        .find(key => /^st-key-revoke_1_[0-9]+$/.test(key))""")
+    assert old and re.fullmatch(r"st-key-revoke_1_[0-9]+", old)
     a = join(one, replace=True)
+    host.locator(f'[class~="{old}"]').wait_for(state="detached", timeout=UI_TIMEOUT)
     see(a, "轮到你行动")
     expect(idle_app(host).get_by_text("已入座", exact=False)).to_have_count(2, timeout=UI_TIMEOUT)
     host_button(host, "撤销 1 号").click()
@@ -213,6 +257,17 @@ def exercise(browsers, url):
     assert "offline-team-only" not in watcher.locator("body").inner_text()
     assert "守卫行动已记录" not in watcher.locator("body").inner_text()
     print("PASS actual game end, public replay and credential isolation", flush=True)
+    if remote:
+        mobile_layout(watcher)
+        mobile_layout(a)
+        host.get_by_text("确认结束并关闭本房间", exact=True).click()
+        host_button(host, "关闭房间").click()
+        see(host, "房间已关闭")
+        for page in (a, b, watcher):
+            see(page, "会话已失效")
+            expect(button(page, "提交行动")).to_have_count(0, timeout=UI_TIMEOUT)
+            assert "offline-team-only" not in page.locator("body").inner_text()
+        print("PASS 390px touch, host reconnect, independent invitations and immediate close", flush=True)
     return [room, *secrets]
 
 
