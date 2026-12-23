@@ -74,6 +74,11 @@
 - [PR #67](https://github.com/ClayAllan/SiliconWolfVillage/pull/67) merged as `4e775f196d4e557ed105873b605e625ccfc7d39b` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/67#issuecomment-7990227523) and [tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51317219040) on `adf80a6a556373df481a6d72bf8e548920332607`. [Main CI 51321222470](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51321222470) passed 323 tests and wheel builds on Python 3.11, 3.12 and 3.14. [Smoke 51321466268](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51321466268) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#66](https://github.com/ClayAllan/SiliconWolfVillage/issues/66).
 - [#68](https://github.com/ClayAllan/SiliconWolfVillage/issues/68) tracks the separate manual writer. The same normalized fixture produced a 16,780,900-byte manual file before `84bb061c937d89cd58c854b8a387e9ce64d98750`. Compact output passed the 16,777,216-byte readback and import/download tests locally.
 
+## 2026-12-23 — Manual v6 saves deployed and Windows privilege failure reproduced
+
+- [PR #69](https://github.com/ClayAllan/SiliconWolfVillage/pull/69) merged as `151383c81889d58d2b001e3fc1fcba29d4cdd678` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/69#issuecomment-7990978942) and [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51322131804) on `69867e23f98d0e1ee2ec98c2ea075862d08ba88e`. [Main CI 51326826761](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51326826761) passed 324 tests and wheel builds on Python 3.11, 3.12 and 3.14. [Smoke 51327087282](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51327087282) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#68](https://github.com/ClayAllan/SiliconWolfVillage/issues/68).
+- [#70](https://github.com/ClayAllan/SiliconWolfVillage/issues/70) tracks `57275fb51972ce5f536fb741f2851653865d347f`. Simulated WinError 1314 reproduced two ZIP errors on Linux. After isolation, only the five link-dependent cases skipped under simulation. Real Linux file and directory links passed. Native Windows was not run in Cloud.
+
 ## Append new entries
 
 For each meaningful milestone, record:
