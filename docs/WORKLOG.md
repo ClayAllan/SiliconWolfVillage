@@ -94,6 +94,11 @@
 - [PR #75](https://github.com/ClayAllan/SiliconWolfVillage/pull/75) merged as `9ac8397c9d4056d9e30a5c52d34e3831851f3316` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/75#issuecomment-7992154660) and [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51329648856) on `6560bc3ac9868106235e2818e271a3d2ed9ea182`. [Main CI 51330041097](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51330041097) passed 338 tests and wheels per version. [Smoke 51330279604](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51330279604) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#74](https://github.com/ClayAllan/SiliconWolfVillage/issues/74).
 - [#76](https://github.com/ClayAllan/SiliconWolfVillage/issues/76) records the Owner's MIT selection, superseding the earlier deferral under DEC-003. The main history starts in 2026 and lists Clay Allan as the sole author across 225 commits. See the issue for release artifact and deployment checks.
 
+## 2026-12-23 — MIT release verified and first-game guidance
+
+- [PR #77](https://github.com/ClayAllan/SiliconWolfVillage/pull/77) merged as `409ccfa92eff457c10bcbdaee1b36b8bdf818f0e` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/77#issuecomment-7993205120) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51336386459) on `65391462dd9a1f54b87bf80679c7aeb53b19ef89`. GitHub identified MIT. The sdist and wheel included the exact LICENSE. [Main CI 51336783396](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51336783396) passed 338 tests and wheels per version. [Smoke 51337010464](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51337010464) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#76](https://github.com/ClayAllan/SiliconWolfVillage/issues/76).
+- [#78](https://github.com/ClayAllan/SiliconWolfVillage/issues/78) tracks DEC-004. The original 390 px view placed start below the fold and told a manual player to wait. Local Chromium with simulated models reached the first guard submission from the landing page in manual (390 px) and automatic (1280 px) modes. See the issue for final review, CI and smoke results. No live acceptance claimed.
+
 ## Append new entries
 
 For each meaningful milestone, record:

@@ -135,9 +135,9 @@ def stylesheet(theme="light"):
 
 def header(engine, *, demo=False, running=False):
     badge, cls = ("示例预览 · 零 API", "demo") if demo else (
-        ("正在推演", "live") if running else ("对局结束", "") if engine and engine.winner
-        else ("已暂停", "") if engine else ("本地工作台", ""))
-    session = f"SESSION / {engine.game_id[:8].upper()}" if engine and not demo else "12 AGENTS · ONE VILLAGE"
+        ("对局进行中", "live") if running else ("对局结束", "") if engine and engine.winner
+        else ("等待操作", "") if engine else ("本地工作台", ""))
+    session = f"SESSION / {engine.game_id[:8].upper()}" if engine and not demo else "12 SEATS · ONE VILLAGE"
     return (f'<div class="wv-header"><div class="wv-brand"><div class="wv-emblem">{icon("wolf",28)}</div>'
             '<div><div class="wv-brand-name">硅基狼村</div><div class="wv-eyebrow">Silicon Wolf Village / AI Arena</div></div></div>'
             f'<div class="wv-header-right"><span class="wv-badge {cls}">{badge}</span>'

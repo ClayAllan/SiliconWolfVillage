@@ -2,7 +2,7 @@
 
 > Snapshot date: 2026-12-23 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `9ac8397c9d4056d9e30a5c52d34e3831851f3316`
+> Main SHA at snapshot: `409ccfa92eff457c10bcbdaee1b36b8bdf818f0e`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
@@ -16,7 +16,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
   - Smoke run [46813872605](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46813872605): same exact READY marker, HTTP 200, exact build confirmed.
 - PR #48 removed temporary public diagnostics and changed the marker to `SWV-20261202-PR48-SAVE-READY-V1`.
 - PR #48 smoke run [46814697467](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46814697467) confirmed `SWV-20261202-PR48-SAVE-READY-V1` and HTTP 200. Subsequent changes through PR #60 left that runtime marker unchanged.
-- [Deployment smoke 51330279604](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51330279604) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1` in the run for #75. The marker covers save API readiness. It does not distinguish UI changes.
+- [Deployment smoke 51337010464](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51337010464) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1` in the run for #77. The marker covers save API readiness. It does not distinguish UI changes.
 - The app fails closed: if the complete v6 validation API cannot load, save import/restore/export remain disabled. Never bypass schema validation.
 
 ## 2. CI and release gates
@@ -40,6 +40,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 - Full-app Chromium zero-API preview is a separate PR check.
 - [PR #73](https://github.com/ClayAllan/SiliconWolfVillage/pull/73) tightened deployment verification. [Main CI 51329052408](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51329052408) passed 336 tests and wheel builds on each Python version. [Issue #72](https://github.com/ClayAllan/SiliconWolfVillage/issues/72) closed after the updated smoke passed.
 - [PR #75](https://github.com/ClayAllan/SiliconWolfVillage/pull/75) — Clear the ZIP cache on metadata errors. [Main CI 51330041097](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51330041097) passed 338 tests and wheel builds on each Python version. [Issue #74](https://github.com/ClayAllan/SiliconWolfVillage/issues/74) closed after deployment verification.
+- [PR #77](https://github.com/ClayAllan/SiliconWolfVillage/pull/77) — Publish the MIT license under DEC-003. [Main CI 51336783396](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51336783396) passed 338 tests and wheel builds on each Python version. [Issue #76](https://github.com/ClayAllan/SiliconWolfVillage/issues/76) closed after deployment verification.
 - Deployment smoke must confirm HTTP 200 and the exact visible READY marker on the same navigation. See the [deployment audit](audits/2026-12-02-streamlit-deployment-recovery.md).
 - Code changes go through isolated branches and PRs; request Codex review on the exact final HEAD before merge.
 
@@ -73,18 +74,19 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 | #71 | Isolate Windows symlink privilege skips and retain Linux real-link coverage | Merged |
 | #73 | Require HTTP 200 and visible READY on the same attempt | Merged |
 | #75 | Clear the ZIP cache on metadata errors | Merged |
+| #77 | Publish the MIT license under DEC-003 | Merged |
 
-SWV-AUD-010 is complete and is not pending work.
+SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and the [MIT License](../LICENSE) from #77.
 
 ## 4. Remaining project work
 
-1. **SWV-AUD-013:** CONTRIBUTING.md and SECURITY.md are merged in PR #51. The Owner selected [MIT](../LICENSE) in DEC-003, superseding DEC-001. [#76](https://github.com/ClayAllan/SiliconWolfVillage/issues/76) tracks publication and artifact verification.
+1. The Owner prioritized first-game guidance in DEC-004. [#78](https://github.com/ClayAllan/SiliconWolfVillage/issues/78) tracks setup, seating and the first action.
 2. The Owner waived the ten live checks in [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) under [DEC-002](decisions/OWNER_DECISIONS.md). They remain unperformed. The local two-session Chrome regression uses synthetic data and a simulated provider.
 3. [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) is closed as not planned. The #61 save panel caption “保存或导入成功后会自动选中新存档” was not checked by the production smoke.
 
 ## 5. Next actions
 
-1. Check [#76](https://github.com/ClayAllan/SiliconWolfVillage/issues/76) and its linked PR for MIT license publication and post-merge run evidence. Check live open work before selecting another item.
+1. Check [#78](https://github.com/ClayAllan/SiliconWolfVillage/issues/78) and its linked PR for onboarding tests and post-merge run evidence. Check live open work before selecting another item.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Resume the next prioritized audit items from the current audit records.
 4. Keep this file updated when the deployment state or next actions materially change.

@@ -9,9 +9,18 @@
 
 > 本地启动说明（2026-10-27）：`启动硅基狼村.bat` 从脚本所在目录运行，默认使用 `127.0.0.1:8503`；当前仓库只提供这一个启动脚本。直接运行下方命令也会显式指定 8503。`--check` 只检查项目路径和端口，不启动网页，也不会停止其他项目。Streamlit Community Cloud 使用平台管理的端口。
 
-**十二个 AI 同桌玩狼人杀，你在上帝视角看它们推理、伪装、投票和翻盘。**
+**观看十二个 AI 同桌推理，或亲自入座，与十一位 AI 一起玩狼人杀。**
 
 规则由 Python 引擎裁决，模型负责发言、推理和行动选择。访客填写自己的 API Key，好人和狼人可分别选择模型。
+
+## 第一次开局
+
+想先熟悉界面，可以点「查看示例 · 零 API」，无需密钥。
+
+1. 展开左上角「对局设置」。默认是纯 AI 观战。想自己玩，开启「真人入座模式」并选择座位。身份随机分配，「代入席位」只改变观战视角。
+2. 在密码框填写自己的 API Key，按回车后回到主界面，点「开始新游戏」。填写时不会调用模型。「测试连接」可选，测试和实际对局都可能产生费用。
+3. 自动推演会在轮到你时停下，暂停后点「继续」恢复。关闭自动推演时，反复点「单步」才会推进。
+4. 出现「轮到你行动」时，按表单选择目标或填写发言，点「提交行动」。手动模式提交后再点「单步」查看后续进展。遇到自爆询问时，如不发动，点「本次不自爆，继续」。
 
 ## 运行与部署
 
@@ -22,7 +31,7 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8503
 ```
 
-在侧边栏填写 Key、Base URL 和双方模型，先测试连接，再开始对局。公共托管版默认只允许 HTTPS 的 `api.deepseek.com` 和 `api.openai.com`；自定义公网服务必须由部署者将精确域名加入 `SWV_ALLOWED_MODEL_HOSTS`（逗号分隔）。本地或私有模型地址仅限可信自托管环境显式设置 `SWV_ALLOW_PRIVATE_MODEL_URLS=1`，绝不能在公共部署中开启。每个 Python 进程默认最多同时执行 24 个模型 HTTP 请求，可通过 `SWV_MAX_CONCURRENT_MODEL_REQUESTS` 调整。
+可在侧栏的「模型与高级设置」中调整 Base URL 和双方模型。公共托管版默认只允许 HTTPS 的 `api.deepseek.com` 和 `api.openai.com`；自定义公网服务必须由部署者将精确域名加入 `SWV_ALLOWED_MODEL_HOSTS`（逗号分隔）。本地或私有模型地址仅限可信自托管环境显式设置 `SWV_ALLOW_PRIVATE_MODEL_URLS=1`，绝不能在公共部署中开启。每个 Python 进程默认最多同时执行 24 个模型 HTTP 请求，可通过 `SWV_MAX_CONCURRENT_MODEL_REQUESTS` 调整。
 
 可部署在自己的云服务器，或通过 [Streamlit Community Cloud](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app) 选择仓库、分支及入口 `app.py`。在云服务器上向外提供服务时，由反向代理接入 Streamlit，并支持 WebSocket；目前每局只在创建它的 Python 进程中执行。
 

@@ -500,7 +500,8 @@ if engine is not None and ss.done and not ss.last_archive and not ss.archive_err
 # ---------------- 侧边栏：配置 + 操作 ----------------
 with st.sidebar:
     st.markdown("### 对局设置")
-    st.caption("选择板子与模型，然后在工作台开始对局。")
+    if ss.game_service is None:
+        st.caption("选座以真人身份加入，或保持关闭观看 AI 对局。")
     # 🎲 游戏板子选择(V6.4)：开新局/读档前切换，决定本局发什么身份(如含白狼王)。
     _boards = list(config.GAME_BOARDS.keys())
     human_mode = st.toggle("🎮 真人入座模式（1 真人 + 11 AI）", value=bool(getattr(ss.engine, "human_seat", None)),
@@ -513,7 +514,7 @@ with st.sidebar:
             st.caption("当前实际对局：纯 AI 模式（没有真人座位）。")
         else:
             st.caption(f"当前实际对局：真人入座模式，{current_human_seat:02d} 号为真人。")
-    human_seat = st.selectbox("真人座位", list(range(1, 13)), index=0,
+    selected_seat = st.selectbox("真人座位", list(range(1, 13)), index=0,
                               format_func=lambda seat: f"{seat:02d} 号", disabled=not human_mode)
     board = st.selectbox("🎲 游戏板子", _boards,
                          index=_boards.index(config.DEFAULT_BOARD) if config.DEFAULT_BOARD in _boards else 0,
@@ -525,6 +526,12 @@ with st.sidebar:
     default_key = ""  # Public visitors always supply their own key.
     api_key = st.text_input("DeepSeek API Key", value=default_key, type="password",
                             help="填写你自己的 API Key；请求由托管服务器转发给所选模型服务。")
+    key_entered = bool(api_key.strip()) and not api_key.strip().startswith("sk-请")
+    if ss.game_service is None:
+        if key_entered:
+            st.caption("回到主界面点「开始新游戏」。测试连接可选，会调用模型。")
+        else:
+            st.caption("填写自己的密钥并按回车。填写时不会调用模型。")
     with st.expander("模型与高级设置", expanded=False):
         base_url = st.text_input(
             "Base URL", value=config.BASE_URL,
@@ -962,13 +969,24 @@ if live_engine is not None and getattr(live_engine, "human_seat", None) is not N
     if pending and pending.get("seat") == live_engine.human_seat:
         st.subheader("🎮 轮到你行动")
         st.caption(f"{pending.get('label', '当前行动')} · {pending.get('phase', '')} · {pending.get('seat')} 号")
-        with st.expander("本次行动说明", expanded=(pending.get("kind") == "ack")):
-            st.write(pending.get("prompt", "请按规则完成当前行动。"))
         kind = pending.get("kind", "speech")
+        with st.expander("本次行动说明", expanded=(kind == "ack")):
+            st.write(pending.get("prompt", "请按规则完成当前行动。"))
         targets = pending.get("allowed_targets") or []
         payload = {}
         form_valid = True
         with st.form(f"human_action_{pending['action_id']}"):
+            if kind not in {"react_explode", "ack"}:
+                if kind == "speech":
+                    instruction = "写下发言"
+                elif kind == "consolidation":
+                    instruction = "写下发言并选择归票目标"
+                elif kind in {"join_police", "withdraw", "antidote", "react_duel"}:
+                    instruction = "同意就勾选，放弃则留空"
+                else:
+                    instruction = "确认下方选择"
+                follow_up = "" if auto else "提交后点「单步」继续。"
+                st.caption(f"{instruction}，再点「提交行动」。{follow_up}")
             if kind in {"speech", "consolidation"}:
                 payload["speech"] = st.text_area("你的发言", key=f"human_speech_{pending['action_id']}",
                                                   placeholder="请根据已公开的信息进行判断。")
@@ -1019,7 +1037,7 @@ if live_engine is not None and getattr(live_engine, "human_seat", None) is not N
                 payload["use_antidote"] = st.checkbox("使用解药", key=f"human_antidote_{pending['action_id']}")
             elif kind == "ack":
                 payload["speech"] = "已确认"
-                st.caption("请先阅读上方私密验墓信息，确认后继续。")
+                st.caption("阅读上方私密验墓信息后，点「提交行动」确认。")
             elif kind in {"join_police", "withdraw"}:
                 payload[kind] = st.checkbox("确认上警" if kind == "join_police" else "确认退水",
                                             key=f"human_flag_{pending['action_id']}")
@@ -1033,7 +1051,7 @@ if live_engine is not None and getattr(live_engine, "human_seat", None) is not N
                     key=f"human_badge_{pending['action_id']}")
             elif kind == "react_explode":
                 payload["is_explode"] = False
-                st.caption("如需自爆，请使用上方常驻按钮；提交本项表示本次不自爆。")
+                st.caption("如需自爆，请点上方「自爆」。否则点「本次不自爆，继续」。")
             elif kind == "react_duel":
                 payload["is_duel"] = st.checkbox("立即发动骑士决斗", key=f"human_duel_{pending['action_id']}")
                 if payload["is_duel"]:
@@ -1064,10 +1082,13 @@ if live_engine is not None and getattr(live_engine, "human_seat", None) is not N
     elif live_engine.players.get(live_engine.human_seat, {}).get("alive") is False:
         st.info("你已出局。可以继续观看本局后续进程；不会再向你请求行动。")
     elif not ss.done:
-        if ss.running:
-            st.info("真人模式已启用；当前是其他玩家的回合，轮到你时会显示行动输入面板。")
+        if not auto:
+            mode = "手动推演" if ss.running else "已暂停 · 手动推演"
+            st.markdown(f"**{mode}**　每点一次「单步」推进一步，直到出现「轮到你行动」。")
+        elif ss.running:
+            st.markdown("**自动推演中，请等待。** 出现「轮到你行动」时，对局会停下来等你提交。")
         else:
-            st.info("真人模式已启用，但对局当前已暂停。点击“继续”推进到你的回合。")
+            st.markdown("**对局已暂停。** 点「继续」恢复自动推演，或点「单步」推进一步。")
     human_role = live_engine.roles.get(live_engine.human_seat) if live_engine.human_seat in live_engine.roles else None
     human_has_wolf_access = bool(
         human_role is not None
@@ -1088,16 +1109,21 @@ if live_engine is not None and getattr(live_engine, "human_seat", None) is not N
                 st.write(talk_text)
 
 with st.container(key="playback"):
-    # 先预留位置，让头部和状态条位于操作按钮上方。
     heading_slot = st.container()
+    # Keep the next action above spectator settings on narrow screens.
+    playing_as_human = getattr(live_engine, "human_seat", None) is not None
+    human_pending = bool(live_engine and getattr(live_engine, "pending_human_action", None))
+    if live_engine is None:
+        start_col, demo_col = st.columns(2)
+    playback_controls = st.container() if playing_as_human else None
     overview_slot = st.empty()
     with st.container(key="view_controls"):
         mode_col, seat_col, theme_col = st.columns([1.3,1,1.2])
-        if getattr(live_engine, "human_seat", None) is not None:
-            mode_col.info(f"真人玩家：{live_engine.human_seat:02d} 号（受限玩家视角）")
+        if playing_as_human:
+            mode_col.markdown(f"**真人玩家：{live_engine.human_seat:02d} 号**（受限玩家视角）")
             st.session_state.viewer_mode = "单一视角"
             st.session_state.viewer_seat = live_engine.human_seat
-            seat_col.caption(f"当前玩家：{live_engine.human_seat:02d} 号")
+            seat_col.caption("切换座位仅在新游戏生效。")
         else:
             mode_col.radio("观战视角", ["全知视角", "单一视角"], horizontal=True, key="viewer_mode")
             seat_col.selectbox("代入席位", list(range(1,13)), key="viewer_seat",
@@ -1106,43 +1132,48 @@ with st.container(key="playback"):
         theme_col.caption("右上角 ⋮ → Theme；Light 浅色 / Dark 深色 / System 跟随系统")
         reveal_counts = st.checkbox("显示全知阵营人数", value=False, key="reveal_factions",
                                     help="显示真实剩余阵营人数，可能通过人数变化推断出局者阵营。") if single_view else False
-    start_col, pause_col, step_col, skip_col, reset_col, demo_col = st.columns([1.3,1,1,1.4,1,1.4])
+    if live_engine is not None:
+        if playback_controls is None:
+            playback_controls = st.container()
+        start_col, pause_col, step_col, skip_col, reset_col, demo_col = playback_controls.columns(
+            [1.3, 1, 1, 1.4, 1, 1.4]
+        )
     if start_col.button("🎬 开始新游戏", use_container_width=True, type="primary"):
-        if not api_key or api_key.startswith("sk-请"):
-            st.error("请展开左上角侧栏，填写自己的 API Key 后开始；也可先查看零 API 示例。")
+        if not key_entered:
+            start_col.error("请先在「对局设置」填写自己的 API Key。")
         else:
             try:
                 start_game(api_key, base_url, good_model, wolf_model, temperature, agent_timeout, board,
                            automatic=auto, delay=delay, turbo=is_turbo,
                            provider_mode=provider_mode, thinking=thinking, reasoning_effort=reasoning_effort,
-                           human_seat=human_seat if human_mode else None)
+                           human_seat=selected_seat if human_mode else None)
                 st.rerun()
             except (ValueError, RuntimeError) as error:
                 st.error(str(error))
-    pause_label = "⏸️ 暂停" if ss.running else "▶️ 继续"
-    human_pending = bool(live_engine and getattr(live_engine, "pending_human_action", None))
-    if pause_col.button(pause_label, use_container_width=True,
-                        disabled=live_engine is None or ss.done or (not ss.running and human_pending)):
-        if ss.running:
-            ss.game_service.pause()
-        else:
-            ss.game_service.play()
-        st.rerun()
-    if step_col.button("⏭️ 单步", use_container_width=True,
-                       disabled=live_engine is None or ss.done or auto_running or human_pending):
-        advance_step()
-        st.rerun()
-    can_skip = bool(live_engine and not ss.done and live_engine.has_pending_action())
-    if skip_col.button("⏭️ 跳过当前玩家", use_container_width=True, disabled=not can_skip):
-        ss.game_service.request_skip_current()
-        st.rerun()
-    if reset_col.button("🔄 重置", use_container_width=True, disabled=auto_running):
-        if ss.game_service is not None:
-            ss.game_service.close("manual_reset")
-        for key in ("game_service","engine","running","done","status","error","advancing_since","last_event_type","runtime_diagnostics"):
-            ss.pop(key, None)
-        ss.preview_mode = False
-        st.rerun()
+    if live_engine is not None:
+        pause_label = "⏸️ 暂停" if ss.running else "▶️ 继续"
+        if pause_col.button(pause_label, use_container_width=True,
+                            disabled=ss.done or (not ss.running and human_pending)):
+            if ss.running:
+                ss.game_service.pause()
+            else:
+                ss.game_service.play()
+            st.rerun()
+        if step_col.button("⏭️ 单步", use_container_width=True,
+                           disabled=ss.done or auto_running or human_pending):
+            advance_step()
+            st.rerun()
+        can_skip = not ss.done and live_engine.has_pending_action()
+        if skip_col.button("⏭️ 跳过当前玩家", use_container_width=True, disabled=not can_skip):
+            ss.game_service.request_skip_current()
+            st.rerun()
+        if reset_col.button("🔄 重置", use_container_width=True, disabled=auto_running):
+            if ss.game_service is not None:
+                ss.game_service.close("manual_reset")
+            for key in ("game_service","engine","running","done","status","error","advancing_since","last_event_type","runtime_diagnostics"):
+                ss.pop(key, None)
+            ss.preview_mode = False
+            st.rerun()
     preview_label = "退出示例" if ss.preview_mode else "查看示例 · 零 API"
     if demo_col.button(preview_label, use_container_width=True, disabled=live_engine is not None):
         ss.preview_mode = not ss.preview_mode
@@ -1162,7 +1193,18 @@ current = engine.current_speaker if engine else None
 sheriff = engine.sheriff if engine else None
 with heading_slot:
     st.markdown(design.header(engine, demo=is_preview, running=ss.running and not is_preview), unsafe_allow_html=True)
-    st.markdown('<div class="wv-intro"><div><h1>让推理，发生在圆桌之上。</h1><p>十二个 AI 的身份博弈，从每一句发言开始。</p></div></div>', unsafe_allow_html=True)
+    if engine is None:
+        if human_mode:
+            st.markdown(f"**真人入座 · {selected_seat:02d} 号**　随机身份，与 11 位 AI 同局。")
+        else:
+            st.markdown("**纯 AI 观战**　想亲自玩？在侧栏开启真人入座并选座。")
+        if key_entered:
+            pace = "开局后自动推演" if auto else "手动推演，开局后点「单步」"
+            st.caption(f"已填写密钥 · {pace}。模型调用可能产生费用。")
+        else:
+            st.caption("展开左上角「对局设置」填写 API Key，或直接查看零 API 示例。")
+    else:
+        st.markdown('<div class="wv-intro"><div><h1>让推理，发生在圆桌之上。</h1></div></div>', unsafe_allow_html=True)
     st.caption(f"部署验收标记：{APP_BUILD_MARKER}")
 with overview_slot:
     st.markdown(design.overview(engine, current_token_usage(live_engine), demo=is_preview), unsafe_allow_html=True)
@@ -1172,11 +1214,14 @@ lines = []
 if is_preview:
     lines.append("示例预览 · 固定编写的第 2 天快照，用于体验界面，不代表真实对局结果，不调用模型。")
 elif engine:
-    state_label = "自动推进" if auto_running else "手动推进" if ss.running else "已暂停"
+    if human_pending:
+        state_label = "等待你提交"
+    elif ss.running:
+        state_label = "自动推进" if auto else "手动推进"
+    else:
+        state_label = "已暂停"
     visible_status = "夜间行动进行中" if single_view and "夜" in engine.phase and engine.current_speaker != ss.viewer_seat else ss.status
     lines.append(f"{state_label} · {visible_status} · {speed_mode}")
-else:
-    lines.append("首次使用：左上角展开对局设置 → 填写 API Key → 开始新游戏。也可先查看零 API 示例。")
 
 if single_view:
     lines.append(f"当前代入 {ss.viewer_seat:02d} 号：展示自己的身份、技能与推理；狼人还可查看队友身份和作战板，其他私密信息隐藏。")

@@ -42,6 +42,15 @@
 - **Supersedes:** DEC-001. Its original deferral remains above for context.
 - **Evidence:** Owner selection in the project session, recorded in [#76](https://github.com/ClayAllan/SiliconWolfVillage/issues/76). The [first commit](https://github.com/ClayAllan/SiliconWolfVillage/commit/558b68e97f7f4904180246616c6add3193223329) dates to 2026 and Clay Allan was the only author on main through #75.
 
+### DEC-004 — Prioritize the first game experience
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-23
+- **Owner selection:** “优化首次开局体验，让新玩家更容易完成配置、入座和首次行动”
+- **Scope:** Contextual Chinese guidance for setup, optional human seating, game start, waiting and the first action. Retain the AI-only and zero-API preview paths.
+- **Constraints:** No new model requests for guidance or change to rules, permissions, privacy, save compatibility or billing. DEC-002 remains in effect.
+- **Evidence:** Owner priority selection in the project session, tracked in [#78](https://github.com/ClayAllan/SiliconWolfVillage/issues/78).
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:
