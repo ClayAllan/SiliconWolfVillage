@@ -367,6 +367,11 @@ class PlayerRoom:
         with self._lock:
             self._owner(owner)
             self._check_revision(expected)
+            self._shutdown()
+
+    def _shutdown(self):
+        """Internal teardown for an authorized close or the server's expiry timer."""
+        with self._lock:
             self._audit("close")
             self._sessions.clear()
             self._grants.clear()

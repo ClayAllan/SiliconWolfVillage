@@ -25,6 +25,7 @@ from collections import Counter
 from datetime import datetime
 
 from engine import config
+from engine.game_logging import game_logger
 from engine.vote_labels import zero_reason
 from engine.human_action import PendingHumanAction
 from storage.replay_recorder import GameRecorder
@@ -58,7 +59,8 @@ class _HumanExplodeInterrupt(Exception):
 
 
 class GameEngine:
-    def __init__(self, manager):
+    def __init__(self, manager, *, memory_only=False):
+        self.memory_only = memory_only
         self.manager = manager
         self.game_id = uuid.uuid4().hex[:12]
         self.started_at = datetime.now().astimezone().isoformat(timespec="seconds")
@@ -328,6 +330,8 @@ class GameEngine:
 
     def enable_recording(self, directory) -> GameRecorder:
         """开启实时逐事件归档。重复调用幂等，读档后会继续写入同一局目录。"""
+        if self.memory_only:
+            raise PermissionError("远程对局仅保存在内存中")
         if self.recorder is None:
             self.recorder = GameRecorder(
                 root=directory,
@@ -372,7 +376,7 @@ class GameEngine:
         try:
             self.recorder.record_event(event, state=self._compact_state(), **payload)
         except Exception as exc:
-            config.get_logger().exception(
+            game_logger(self).exception(
                 "RECORDER event write failed event=%s error=%s", event, exc
             )
 
@@ -384,7 +388,7 @@ class GameEngine:
         player["alive"] = False
         if "夜" not in cause and "夜" not in self.phase and "读档" not in cause:
             self.published_alive[seat] = False
-        config.get_logger().info(f"DEATH seat={seat} role={player.get('role')} cause={cause or '未标注'}")
+        game_logger(self).info(f"DEATH seat={seat} role={player.get('role')} cause={cause or '未标注'}")
         self._record_event(
             "player_died",
             seat=seat,
@@ -685,6 +689,8 @@ class GameEngine:
     # 上帝复盘档案：只记真身与关键动作，可一键导出 Markdown
     # ========================================================
     def _add_replay(self, text: str):
+        if self.memory_only:
+            return
         self.replay_logs.append(text)
         self._record_event("replay_line", text=text)
 
@@ -699,6 +705,8 @@ class GameEngine:
     #   字典 int 键转 str 以兼容 JSON；读档时转回 int。
     # ========================================================
     def export_state(self) -> dict:
+        if self.memory_only:
+            raise PermissionError("远程对局不可导出")
         return {
             "game_id": self.game_id,
             "started_at": self.started_at,
@@ -911,7 +919,7 @@ class GameEngine:
         if not self._active_request_id:
             return False
         self._skip_current = True
-        config.get_logger().warning(
+        game_logger(self).warning(
             f"SKIP→ 请求跳过座位{self.current_speaker} request={self._active_request_id[:8]}"
         )
         self._record_event(
@@ -984,7 +992,7 @@ class GameEngine:
         self._human_explode_target = target
         # 若真人正在填写普通行动，取消该表单；引擎恢复后优先处理自爆指令。
         self._cancel_human_action()
-        config.get_logger().info(
+        game_logger(self).info(
             f"HUMAN_EXPLODE_REQUEST seat={seat} target={target} window={self._human_explode_window}"
         )
         self._record_event(
@@ -1119,7 +1127,7 @@ class GameEngine:
                 self.manager.set_action_context(seat, action_context)
             if hasattr(self.manager, "set_public_evidence"):
                 self.manager.set_public_evidence(seat, self._public_evidence())
-            config.get_logger().info(f"ASK [{label}] 座位{seat}({self.players[seat]['role']}) kind={response_kind}")
+            game_logger(self).info(f"ASK [{label}] 座位{seat}({self.players[seat]['role']}) kind={response_kind}")
             request_id = self.manager.submit_ai_response(seat, prompt, response_kind=response_kind)
             self._active_request_id = request_id
             yield self._ev("turn", f"{seat}号正在思考…")

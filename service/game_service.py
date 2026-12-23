@@ -12,7 +12,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from engine import config
+from engine.game_logging import game_logger
 from storage.game_archive import archive_game
 from ui.ui_runtime import rerun_delay
 
@@ -51,7 +51,12 @@ class GameService:
     """同一对局的 next(gen)、控制、存档及快照共用一把锁。"""
 
     def __init__(self, engine, replay_directory, *, automatic=True, delay=0.6, turbo=False,
-                 generator=None, record_display=False):
+                 generator=None, record_display=False, memory_only=False):
+        self._memory_only = memory_only
+        if memory_only is not (getattr(engine, "memory_only", False) is True):
+            raise ValueError("引擎与服务的存储方式不一致")
+        if memory_only and (replay_directory is not None or engine.recorder is not None or record_display):
+            raise ValueError("远程对局不允许磁盘记录")
         self._engine = engine
         self._generator = None if engine.winner else (generator if generator is not None else engine.run())
         self._replay_directory = replay_directory
@@ -79,7 +84,11 @@ class GameService:
         self._archive_error = ""
         self.revision = 0
         self.display_replay = None
-        if record_display:
+        if memory_only:
+            from storage.replay_frames import PublicMemoryReplay
+            self.display_replay = PublicMemoryReplay(engine.game_id)
+            self.display_replay.capture(engine)
+        elif record_display:
             from storage.replay_frames import DisplayReplay
             directory = engine.recorder.directory if engine.recorder else Path(replay_directory) / engine.game_id
             self.display_replay = DisplayReplay(engine.game_id, directory)
@@ -335,6 +344,8 @@ class GameService:
             )
 
     def save(self, directory):
+        if self._memory_only:
+            raise PermissionError("远程对局不可存档")
         with self._condition:
             if getattr(self._engine, "local_seats", None):
                 raise RuntimeError("本机多人对局不支持进度存档")
@@ -422,6 +433,7 @@ class GameService:
                 if not self._closed and not self._done:
                     self._running = False
                     self._error = (
+                        "后台推进异常" if self._memory_only else
                         f"后台推进线程异常，已暂停：{type(error).__name__}: {error}"
                     )
                     self._status = "后台推进异常，已暂停"
@@ -430,7 +442,7 @@ class GameService:
                 if self._worker is current_thread:
                     self._worker = None
                 self._condition.notify_all()
-            config.get_logger().exception("后台推进线程意外退出：%s", error)
+            game_logger(self._engine).exception("后台推进线程意外退出：%s", error)
         finally:
             with self._condition:
                 if self._worker is current_thread:
@@ -479,7 +491,7 @@ class GameService:
             self._status = "真人行动完整性检查失败，已暂停"
             self._last_event_type = "human_action_integrity_error"
             self.revision += 1
-            config.get_logger().error(integrity_error)
+            game_logger(self._engine).error(integrity_error)
             return False
         if self.display_replay is not None and self.display_replay.issue:
             if not self._publish_display():
@@ -507,7 +519,7 @@ class GameService:
             elif self._last_event_type not in waiting_events:
                 self._waiting_since = 0.0
             if self._last_event_type not in waiting_events:
-                config.get_logger().info(f"STEP✓ {self._last_event_type} '{self._status}'")
+                game_logger(self._engine).info(f"STEP✓ {self._last_event_type} '{self._status}'")
             fatal = getattr(self._engine, "fatal_error", "")
             if fatal:
                 self._engine.fatal_error = ""
@@ -531,16 +543,18 @@ class GameService:
         except Exception as error:
             self._running = False
             self._done = True
-            self._error = f"引擎崩溃: {type(error).__name__}: {error}"
+            self._error = "引擎异常" if self._memory_only else f"引擎崩溃: {type(error).__name__}: {error}"
             self._status = "引擎崩溃"
-            config.get_logger().exception(self._error)
+            game_logger(self._engine).exception(self._error)
             self._archive_locked("engine_error")
             return False
 
     def _archive_locked(self, reason):
+        if self._memory_only:
+            return
         try:
             self._last_archive = archive_game(self._engine, self._replay_directory, reason=reason)
             self._archive_error = ""
         except Exception as error:
             self._archive_error = f"自动归档失败: {type(error).__name__}: {error}"
-            config.get_logger().exception(self._archive_error)
+            game_logger(self._engine).exception(self._archive_error)
