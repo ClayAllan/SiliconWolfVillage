@@ -109,6 +109,11 @@
 - [PR #81](https://github.com/ClayAllan/SiliconWolfVillage/pull/81) merged as `3be421239195045a6c8f9890c6d1f053f7387f70` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/81#issuecomment-7993940513) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51341107696) on `5165561aa3c819cdbb891198bbbf335e6320e70d`. [Main CI 51341626592](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51341626592) passed 346 tests and wheels per version. [Smoke 51341888434](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51341888434) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#80](https://github.com/ClayAllan/SiliconWolfVillage/issues/80).
 - [#82](https://github.com/ClayAllan/SiliconWolfVillage/issues/82) adds speech, vote and keyword filters. Local Chromium checked match navigation, adjacent public context, empty results and switching archives with no remote image loads. See the issue for final evidence.
 
+## 2026-12-23 — Filter the loaded public archive timeline
+
+- [PR #83](https://github.com/ClayAllan/SiliconWolfVillage/pull/83) merged as `170684a3167e073516d83a6bbba8ce7a0158ad53` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/83#issuecomment-7994106776) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51342144938) on `6c55482dcdd7a83e5bb659245fbb85bb699a1c0f`. [Main CI 51342782559](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51342782559) passed 349 tests and wheels per version. [Smoke 51343001206](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51343001206) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#82](https://github.com/ClayAllan/SiliconWolfVillage/issues/82).
+- [#84](https://github.com/ClayAllan/SiliconWolfVillage/issues/84) implements DEC-005 for the single human seat only. The server retains the validator and rejects stale or forged submissions. H1 and later phases remain outside scope.
+
 ## Append new entries
 
 For each meaningful milestone, record:

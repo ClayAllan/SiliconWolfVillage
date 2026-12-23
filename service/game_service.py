@@ -233,7 +233,10 @@ class GameService:
             # 多个界面可各自持有一份快照，渲染不与后台修改共享 list/dict。
             view = copy.copy(self._engine)
             for key, value in vars(self._engine).items():
-                if key not in {"manager", "recorder"}:
+                if key == "_pending_human_context":
+                    # copy.copy also copied the server validator. Keep only the detached form.
+                    view._pending_human_context = None
+                elif key not in {"manager", "recorder"}:
                     setattr(view, key, copy.deepcopy(value))
             view.manager = _UsageSnapshot(self._engine.manager)
             view.recorder = None

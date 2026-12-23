@@ -25,6 +25,7 @@ from collections import Counter
 from datetime import datetime
 
 from engine import config
+from engine.human_action import PendingHumanAction
 from storage.replay_recorder import GameRecorder
 from storage.path_validation import validate_archive_basename, validate_game_id
 from storage.immutable_log import freeze_log_row
@@ -137,6 +138,7 @@ class GameEngine:
         src = validate_board_roles(
             config.GAME_BOARDS[config.DEFAULT_BOARD] if board_roles is None else board_roles
         )
+        self._cancel_human_action()
         # ★V6.6.2：按【本局真实板子】生成身份名单，注入 System Prompt(治变体板被告知"白狼王不存在"的降智)。
         self._roster = "、".join(f"{r}×{src.count(r)}" for r in dict.fromkeys(src))
         roles = list(src)
@@ -762,8 +764,7 @@ class GameEngine:
             raise ValueError("存档中的真人私密通知格式无效")
         self.human_seat = human_seat
         self.human_private_messages = list(private_messages)
-        self.pending_human_action = None
-        self._pending_human_context = None
+        self._cancel_human_action()
         self.published_alive = {int(k): v for k, v in data.get("published_alive", {}).items()}
         self.war_board_recipients = list(data.get("war_board_recipients", []))
         incoming_game_id = data.get("game_id")
@@ -913,27 +914,23 @@ class GameEngine:
     def has_pending_action(self) -> bool:
         return bool(self._active_request_id)
 
-    def submit_human_action(self, action_id, payload):
-        """提交真人当前行动；只接受与当前待处理请求完全匹配的动作。"""
-        from agent.model_protocol import parse_action
-
-        pending = self.pending_human_action
-        if pending is None:
-            raise RuntimeError("当前没有等待中的真人行动")
-        if action_id != pending["action_id"]:
-            raise ValueError("行动请求已过期，请刷新页面后重试")
-        if pending["seat"] != self.human_seat:
-            raise ValueError("真人行动席位不匹配")
-        if not isinstance(payload, dict):
-            raise ValueError("行动内容必须是对象")
-        response = parse_action(json.dumps(payload, ensure_ascii=False), pending["kind"], self._pending_human_context)
-        response.setdefault("reasoning", "真人玩家提交")
-        response["_human_action"] = True
-        response["decision_source"] = "human"
-        self._last_resp = response
-        # 一旦成功提交立即消费请求令牌，阻止重复点击覆盖已提交动作。
+    def _cancel_human_action(self):
+        if self._pending_human_context is not None:
+            self._last_resp = None
         self.pending_human_action = None
         self._pending_human_context = None
+
+    def submit_human_action(self, action_id, payload):
+        """Only the current request can deliver one answer to the waiting generator."""
+        action = self._pending_human_context
+        form = self.pending_human_action
+        if action is None or form is None or self._last_resp is not None:
+            raise RuntimeError("当前没有等待中的真人行动")
+        if (type(form.get("seat")) is not int or form["seat"] != action.seat
+                or form.get("kind") != action.kind or form.get("action_id") != action.action_id):
+            raise ValueError("真人行动表单与请求不匹配")
+        self._last_resp = action.validate(self, action_id, payload)
+        self.pending_human_action = None
         return True
 
     def request_human_explode(self, target=0):
@@ -966,8 +963,7 @@ class GameEngine:
         self._human_explode_requested = True
         self._human_explode_target = target
         # 若真人正在填写普通行动，取消该表单；引擎恢复后优先处理自爆指令。
-        self.pending_human_action = None
-        self._pending_human_context = None
+        self._cancel_human_action()
         config.get_logger().info(
             f"HUMAN_EXPLODE_REQUEST seat={seat} target={target} window={self._human_explode_window}"
         )
@@ -1066,31 +1062,33 @@ class GameEngine:
 
     def _ask(self, seat: int, prompt: str, label: str, public: bool = False, response_kind: str = "speech", allowed_targets=None):
         self._raise_human_explode_interrupt()
+        if self._pending_human_context is not None:
+            raise RuntimeError("引擎已存在未完成的真人行动")
         self.current_speaker = seat
         self.public_speaker = seat if public else None
         self._skip_current = False
         action_context = self._action_context(seat, response_kind, allowed_targets)
         if seat == self.human_seat:
-            if self.pending_human_action is not None:
-                raise RuntimeError("引擎已存在未完成的真人行动")
-            request_id = f"human:{uuid.uuid4().hex}"
+            action = PendingHumanAction.issue(self, seat, response_kind, action_context)
+            request_id = action.action_id
             self._last_resp = None
-            self.pending_human_action = {
-                "action_id": request_id, "seat": seat, "kind": response_kind,
-                "label": label, "phase": self.phase, "day": self.day, "prompt": prompt,
-                "public": bool(public), "allowed_targets": action_context.get("allowed_targets"),
-                "allowed_flags": action_context.get("allowed_flags", []),
-            }
-            self._pending_human_context = action_context
-            yield self._ev("human_input_required", f"等待真人玩家：{label}")
-            while self._last_resp is None:
-                self._raise_human_explode_interrupt()
-                yield self._ev("human_waiting", f"等待真人玩家：{label}")
-            self._raise_human_explode_interrupt()
-            resp = self._last_resp
-            self._last_resp = None
-            self.pending_human_action = None
-            self._pending_human_context = None
+            self._pending_human_context = action
+            self.pending_human_action = action.form(label, prompt, public)
+            try:
+                yield self._ev("human_input_required", f"等待真人玩家：{label}")
+                while True:
+                    self._raise_human_explode_interrupt()
+                    # A restored game can already have another request for the same seat.
+                    if self._pending_human_context is not action:
+                        raise RuntimeError("真人行动请求已取消")
+                    if self._last_resp is not None:
+                        action.check_turn(self)
+                        resp = self._last_resp
+                        break
+                    yield self._ev("human_waiting", f"等待真人玩家：{label}")
+            finally:
+                if self._pending_human_context is action:
+                    self._cancel_human_action()
         else:
             # 第二道防线：真人座位不能进入任何 AI 请求路径。
             if self.human_seat is not None and seat == self.human_seat:
