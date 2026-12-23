@@ -64,6 +64,11 @@
 - Squash commit `c3b295dc0cd4182734d70fd0a1ec8e8620592616` has the same tree. [Main CI 51314966159](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51314966159) passed 322 tests and wheel builds on each of Python 3.11, 3.12 and 3.14. [Smoke 51315146474](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51315146474) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1`.
 - Both workflows reported deprecated Node.js 20 actions. [Issue #64](https://github.com/ClayAllan/SiliconWolfVillage/issues/64) tracks replacing the references in five workflows and checking the updated runs.
 
+## 2026-12-23 — Node.js 24 deployment verified and v6 download limit reproduced
+
+- [PR #65](https://github.com/ClayAllan/SiliconWolfVillage/pull/65) merged as `0bcf27036b5f5cfd6788862238ec8dd35c80f67f` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/65#issuecomment-7989982627) and [tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51315577020) on `9c7f596a35323c4890e227a6647996752723d736`. [Main CI 51316200132](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51316200132) passed 322 tests and wheel builds on Python 3.11, 3.12 and 3.14. [Smoke 51316421215](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51316421215) used setup-python v7 and confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#64](https://github.com/ClayAllan/SiliconWolfVillage/issues/64).
+- [Issue #66](https://github.com/ClayAllan/SiliconWolfVillage/issues/66) records an accepted 16 MiB save whose indented export exceeded the cap. AppTest reproduced the missing download before `d13e930804fadac8a4525a3f17ebe308fc87cd62` and passed with compact JSON. Local Chromium downloaded the exact synthetic bytes and rejected one byte over the limit. See the linked PR for final CI and review.
+
 ## Append new entries
 
 For each meaningful milestone, record:
