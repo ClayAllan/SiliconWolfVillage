@@ -101,6 +101,34 @@ class CampusTests(unittest.TestCase):
             self.assertIn("--server.port=8510", sys.argv)
             self.assertEqual(validate_base_url(buaa.BASE_URL), buaa.BASE_URL)
 
+    def test_standard_private_opt_in_does_not_enable_campus(self):
+        from urllib.parse import urlsplit
+
+        host = urlsplit(buaa.BASE_URL).hostname
+        with patch.object(buaa, "enabled", False), patch.dict(
+            os.environ, {"SWV_ALLOW_PRIVATE_MODEL_URLS": "1", "SWV_ALLOWED_MODEL_HOSTS": host}
+        ), patch("agent.ai_agent.OpenAI") as client:
+            for url in (buaa.BASE_URL, f"https://{host}/", f"http://{host}.:3000/v1/",
+                        f"http://[::ffff:{host}]:3000/v1"):
+                with self.subTest(url=url), self.assertRaisesRegex(ValueError, "校园版"):
+                    AgentManager(api_key="offline", base_url=url)
+            self.assertEqual(validate_base_url("http://127.0.0.1:11434/v1"),
+                             "http://127.0.0.1:11434/v1")
+            client.assert_not_called()
+
+    def test_campus_process_never_opens_hosted_rooms(self):
+        with patch("ui.remote_table.render_remote") as remote, \
+                patch("storage.session_storage.storage_paths") as storage:
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"))
+            app.query_params.update(play="remote")
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertTrue(any("校园版仅支持本机" in w.value for w in app.warning))
+            self.assertFalse(app.text_input)
+            remote.assert_not_called()
+            storage.assert_not_called()
+            self.create.assert_not_called()
+
     def test_only_fixed_endpoint_campus_models_and_explicit_key(self):
         with patch.dict(os.environ, {"SWV_ALLOW_PRIVATE_MODEL_URLS": "1"}), \
                 patch("agent.ai_agent.OpenAI") as client:

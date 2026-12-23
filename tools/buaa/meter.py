@@ -178,7 +178,11 @@ def send(route, key, tag, body, timeout=60):
             row.update(json=False, vote=False)
         return row, result
     except Exception as e:
-        row.update(status=0, error=type(e).__name__)
+        # A failed body read must not erase a refusal or redirect already received.
+        # Only a broken success response counts as a transport failure here.
+        if row["status"] == 200:
+            row["status"] = 0
+        row["error"] = type(e).__name__
         return row, {}
     finally:
         c.close()

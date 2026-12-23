@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import meter
 
@@ -64,6 +64,31 @@ class BudgetTests(unittest.TestCase):
             meter.finish(meter.reserve("sample", 1), dict(status=status))
         with self.assertRaises(RuntimeError):
             meter.check()
+
+    def test_403_stops_shared_budget_even_when_error_body_is_unreadable(self):
+        response = Mock(status=403)
+        response.read.side_effect = TimeoutError("synthetic detail")
+        self._check_refusal(response, None)
+
+    def test_403_records_only_a_sanitized_hint_and_stops_batch(self):
+        response = Mock(status=403)
+        response.read.return_value = b"permission denied: synthetic detail"
+        self._check_refusal(response, "auth")
+
+    def _check_refusal(self, response, hint):
+        body = dict(model=meter.buaa.MODELS[0], max_tokens=256, messages=[])
+        with patch("network.connected", return_value=True), patch.object(meter, "Direct") as direct:
+            direct.return_value.getresponse.return_value = response
+            row, result = meter.send((0, "127.0.0.1"), "offline", "test", body)
+            direct.return_value.request.assert_called_once()
+            direct.return_value.close.assert_called_once()
+        self.assertEqual(result, {})
+        self.assertEqual(row["status"], 403)
+        self.assertEqual(row.get("hint"), hint)
+        self.assertGreater(row["charged"], body["max_tokens"])
+        self.assertNotIn("synthetic detail", str(meter.rows()))
+        with self.assertRaisesRegex(RuntimeError, "Round stopped"):
+            meter.reserve("another game", 1)
 
     def test_redirect_is_terminal(self):
         meter.finish(meter.reserve("sample", 1), dict(status=307))

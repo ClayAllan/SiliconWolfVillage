@@ -14,9 +14,14 @@ from pathlib import Path
 
 import streamlit as st
 
+from agent import buaa
+
 # Route before loading archives, AI clients, owner state or diagnostic panels.
 if "remote" in st.query_params.get_all("play"):
     st.set_page_config(page_title="远程联机 · 硅基狼村", page_icon="🐺", layout="centered")
+    if buaa.enabled:
+        st.warning("校园版仅支持本机对局。远程联机请使用标准版。")
+        st.stop()
     from ui.remote_table import render_remote
     render_remote()
     st.stop()
@@ -25,7 +30,6 @@ from engine import config
 from ui import ui_design as design
 from ui.ui_preview import preview_engine
 from service.view_projection import project_view, faction_counts, project_api_health
-from agent import buaa
 from agent.model_protocol import ERROR_LABELS
 from storage.session_storage import storage_paths
 
@@ -1143,8 +1147,9 @@ if live_engine is not None and getattr(live_engine, "human_seat", None) is not N
 
 with st.container(key="playback"):
     heading_slot = st.container()
-    st.link_button("🌐 远程联机", "https://siliconwolfvillage.streamlit.app/?play=remote",
-                   type="primary", width="stretch")
+    if not buaa.enabled:
+        st.link_button("🌐 远程联机", "https://siliconwolfvillage.streamlit.app/?play=remote",
+                       type="primary", width="stretch")
     # Keep the next action above spectator settings on narrow screens.
     playing_as_human = getattr(live_engine, "human_seat", None) is not None
     human_pending = bool(live_engine and getattr(live_engine, "pending_human_action", None))

@@ -87,6 +87,16 @@ def validate_base_url(value: str) -> str:
         raise ValueError("Base URL 不允许嵌入用户名或密码")
     if parsed.query or parsed.fragment:
         raise ValueError("Base URL 不允许包含查询参数或片段")
+    # The generic private-host opt-in is not the campus launcher's opt-in.
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+            address = address.ipv4_mapped
+        if str(address) == urlsplit(buaa.BASE_URL).hostname:
+            raise ValueError("北航校园网关只能通过本机校园版使用")
     allow_private = os.getenv("SWV_ALLOW_PRIVATE_MODEL_URLS", "").strip().lower() in {"1", "true", "yes"}
     configured = {
         item.strip().lower().rstrip(".")
