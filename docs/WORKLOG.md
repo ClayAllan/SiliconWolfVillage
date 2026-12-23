@@ -149,6 +149,11 @@
 - [PR #99](https://github.com/ClayAllan/SiliconWolfVillage/pull/99) merged as `3091b4ea41d5fcdf2954b696276ba4180a494a27` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/99#issuecomment-7996749810) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51358781891) on `ff5ed53ec3e6c73a18ae5da560da8bde3711fbc0`. [Main CI 51359277662](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51359277662) passed 398 tests and wheels per version. [Smoke 51359643030](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51359643030) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#98](https://github.com/ClayAllan/SiliconWolfVillage/issues/98).
 - [#100](https://github.com/ClayAllan/SiliconWolfVillage/issues/100) tracks website integration, independent invite flows and a multi-session mobile and desktop game. The Owner configures Secrets. [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) tracks optional live observations, with no assigned tester or release gate.
 
+### 2026-12-23 — Local BUAA workbench proposal
+
+- Verified main `6e6e27368c1c4fdc2c3d54b2a42d717a538d4fc0` after [#93](https://github.com/ClayAllan/SiliconWolfVillage/pull/93). [Main CI 51350797086](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51350797086) passed on three Python versions. [Smoke 51351112933](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51351112933) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1` for that baseline.
+- [#95](https://github.com/ClayAllan/SiliconWolfVillage/issues/95) adds an opt-in loopback launcher, fixed campus gateway, five model presets, manual progression by default and a one-request synthetic vote. Local checks covered the offline model boundary, Streamlit controls, ZIP and recovery browsers and Chromium zero-API preview. See the issue for final branch evidence. No campus request, paid API call or deployment. Real campus latency remains open.
+
 ## Append new entries
 
 For each meaningful milestone, record:
@@ -160,3 +165,38 @@ For each meaningful milestone, record:
 - What is still unverified and who/what must provide the next evidence.
 
 Never claim a manual acceptance, review, test, or deployment succeeded without a corresponding result. Do not store secrets or private game data.
+
+## 2026-12-23 UTC — BUAA campus benchmark on an isolated branch
+
+- Verified main b0648dc9877b0deac96e3d26440ccf2360ad5129 with [CI 51364026389](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364026389) and [smoke 51364370160](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364370160). [Draft #96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96) had head 7fa002d5b967441f3117aee59e5cfb70fd84ee38, base 6e6e27368c1c4fdc2c3d54b2a42d717a538d4fc0 and passing [CI 51354048492](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51354048492).
+- [Issue #95](https://github.com/ClayAllan/SiliconWolfVillage/issues/95) remains open. The [report](reports/北航校园实测.md) covers five models, 366 calls, 1,671,751 receipted tokens and 135,728 reserved for missing receipts. Only Qwen solo finished. Two BUAA DeepSeek 403 responses interrupted the remaining matchups. No further requests after the second rejection.
+- Python 3.12.3 on 695317e40d389a31a95e2a13c6103e538e4a5c17 passed 383 tests with 5 skips. Wheel and ZIP browser checks passed. Two-session recovery passed twice at 72c1468f1d2c8cb5adecf1666db6e5083a552ff3 after a wait for a unique control. One full rerun reported one unidentified error. All four module groups subsequently passed with 383 passes and 5 skips. Retain the intermittent failure for investigation.
+- Local code c00858a5472eae1c16d697fa59b26e9cd96123f2 includes campus-only prompt, scheduling and rendering changes and [reproduction scripts](manuals/北航实测复现.md). Nine budget and batch checks passed. No remote checks, review or deployment of this branch. Investigate gateway refusals before any new live round.
+
+## 2026-12-23 UTC — BUAA optimization handoff for cloud Codex
+
+- Verified main `b0648dc9877b0deac96e3d26440ccf2360ad5129` ([CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364026389), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364370160)). Preserved the ten commits after [draft #96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96) head `7fa002d5b967441f3117aee59e5cfb70fd84ee38` for [#95](https://github.com/ClayAllan/SiliconWolfVillage/issues/95). Added the [handoff](reports/BUAA_OPTIMIZATION_HANDOFF.md) and [offline charts](reports/BUAA_BENCHMARK.html).
+- Retested `aae293761fedd5675e290abda02787c201078f85` on Windows Python 3.12.3. Three full runs each passed 383 with 5 symlink skips. The earlier unidentified error did not recur. All 9 budget checks, wheel build after adding temporary build tools, ZIP, two recovery runs, campus preview, simulated human, scheduler and rendering checks passed.
+- No live model requests or deployment. [Branch CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/workflows/tests.yml?query=branch%3Abench%2Fbuaa-96) runs on push. Cloud integration, conflict resolution, final review and campus 403 diagnosis remain open.
+
+## 2026-12-23 UTC — BUAA integration and offline regression
+
+- Integrated [#95](https://github.com/ClayAllan/SiliconWolfVillage/issues/95) in [draft #96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96) at `faa106114dcdb6e421e4850696802c4715570c6d` with parents `b0648dc9877b0deac96e3d26440ccf2360ad5129` and `d122d24020a672c26c9329ef061abd27dae7dc38`. Reconciled the README, project status and both histories. The original optimization branch, reports and main are unchanged.
+- `6023a0389be7062bf089ed861d4bebc48d181739` isolates campus and remote entry points and retains refusal status during body read failures. Three fresh Python 3.12 processes each passed 419 tests without skips. The unidentified historical error did not recur. [PR CI 51415836859](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51415836859) passed.
+- [Review follow-up](https://github.com/ClayAllan/SiliconWolfVillage/pull/96#discussion_r5037439699) in `fedb165cdb6299065004babdd0ae6f01f7e627fc` interrupts trickling responses at the metered deadline. 14 offline budget checks, four local socket-pair cases, [matrix, wheel and recovery 51416906542](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51416906542) and [preview 51416906537](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51416906537) passed. See the [integration report](reports/BUAA_INTEGRATION_REPORT.md) and PR for final documentation HEAD, checks and review.
+- No live model access or deployment. The [main smoke 51364370160](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364370160) covers #101 only. The campus 403 cause remains unknown. Keep #95 open.
+
+### 2026-12-23 UTC · Shared refusal and SDK checks
+
+- [#95](https://github.com/ClayAllan/SiliconWolfVillage/issues/95) / [draft #96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96) follow-up on `3723205e89a27edcfc764218c341af140a604be6` ([prior CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51418715925)). Main verified at `b0648dc9877b0deac96e3d26440ccf2360ad5129`.
+- `39c1e4db2b52551ddc79ac2a84475ad031e54555` publishes terminal responses before body reads, rechecks the stop before dispatch and selects the SDK-compatible transport. [Incremental evidence](reports/BUAA_INTEGRATION_REPORT.md) covers 19 offline checks on each SDK, 25 targeted tests and browser runs through campus vote, simulated refusal and remote game end. No live calls, merge or deployment. Final checks and review tracked on #96.
+
+### 2026-12-23 UTC · BUAA night summary refusal
+
+- [#95](https://github.com/ClayAllan/SiliconWolfVillage/issues/95) / [draft #96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96) on verified main `b0648dc9877b0deac96e3d26440ccf2360ad5129`. [Earlier PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51424038079) and [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/96#issuecomment-8006803093) cover `e25921f7a412c537b3e1be6aebd703d62d153a01`.
+- `5cb4d0da8b7771ac304d9a184c5a933950decc4c` handles denied summary requests before the next action. 101 targeted tests with 75 subtests passed. The loopback campus workbench paused after a single synthetic denial with one transport slot. See [reproduction](reports/BUAA_INTEGRATION_REPORT.md). No live calls or deployment. Final HEAD checks and review on the PR.
+
+### 2026-12-23 UTC · Campus and hosted lifecycle checks
+
+- [Draft #96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96) at `e16d7f000f6961765b118a695489957336aa0c4c` passed [424 tests per Python version, wheels and recovery](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51426704716), [preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51426704760) and [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/96#issuecomment-8007107229). Separate [development-tree soak](reports/BUAA_INTEGRATION_REPORT.md) completed 192 synthetic summary batches in 10,349 seconds. No live provider requests.
+- [Draft #103](https://github.com/ClayAllan/SiliconWolfVillage/pull/103) tracks the independent remote spectator fix. Both branches target `b0648dc9877b0deac96e3d26440ccf2360ad5129`. The status introduction was moved below the handoff note so both branches can update their snapshots without replacing each other's evidence. No merge or deployment.

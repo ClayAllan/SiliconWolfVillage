@@ -158,6 +158,21 @@ class LiveFeedTests(unittest.TestCase):
         self.assertEqual(ui.requested, "app")
         self.assertEqual(ui.interval, 1.5)
 
+        for ticks in (1, 2, 3, 4):
+            ui = UI()
+            waiting = iter([True] * (ticks - 1) + [False])
+            schedule_page_refresh(ui, True, 1.5, still_waiting=lambda: next(waiting))
+            for _ in range(ticks - 1):
+                ui.tick()
+                self.assertFalse(hasattr(ui, "requested"))
+            ui.tick()
+            self.assertEqual(ui.requested, "app")
+        ui = UI()
+        schedule_page_refresh(ui, True, 1.5, still_waiting=lambda: True)
+        for _ in range(4):
+            ui.tick()
+        self.assertEqual(ui.requested, "app")
+
     def test_bounded_feed_window_matches_channel_and_counts_unread_without_full_projection(self):
         rows = [
             {"event_seq": i, "kind": "player" if i % 3 == 0 else "judge", "text": str(i)}

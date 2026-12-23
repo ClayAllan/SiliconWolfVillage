@@ -2435,11 +2435,15 @@ class GameEngine:
                         break
                     yield self._ev("compress_waiting", "🧠 记忆整理中…")
                 self._active_compression_id = None
-                self._log_god(
-                    f"🧠 记忆压缩完成：{stats['compressed']}人成功摘要 / "
-                    f"{stats['fallback']}人兜底截断 / {stats.get('skipped', 0)}人上下文未达阈值跳过"
-                )
-                yield self._ev("compress_done", "记忆已整理，入夜")
+                if stats.get("fatal_error"):
+                    self.fatal_error = stats["fatal_error"]
+                    self._log_god(f"🧠 记忆压缩暂停：{self.fatal_error}")
+                else:
+                    self._log_god(
+                        f"🧠 记忆压缩完成：{stats['compressed']}人成功摘要 / "
+                        f"{stats['fallback']}人兜底截断 / {stats.get('skipped', 0)}人上下文未达阈值跳过"
+                    )
+                yield self._ev("compress_done", self.fatal_error or "记忆已整理，入夜")
 
             # ★V6.3/6.5 夜晚执行：守卫→守墓人→狼队(集体)→狼美人魅惑→女巫→预言家。
             #   solo 行动统一由 _run_solo_night 驱动(所有 yield 仍在引擎；角色纯净无 yield)；
