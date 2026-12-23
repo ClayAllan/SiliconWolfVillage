@@ -91,6 +91,26 @@ class RemoteTests(unittest.TestCase):
             self.handle.join(self.invites[2], "2")
         self.assertIs(self.service, self.tables._rooms[self.locator].room._service)
 
+    def test_observer_exit_releases_only_own_slot_and_never_renews_room(self):
+        self.create()
+        invitation = self.handle.public_invite(self.owner, self.revision())
+        sessions = [self.handle.watch(invitation, str(i)) for i in range(32)]
+        with self.assertRaises(PermissionError):
+            self.handle.watch(invitation, "waiting")
+        self.handle.unwatch(sessions[0], "wrong-browser")
+        self.handle.replay(sessions[0], "0", observer=True)
+        self.handle.unwatch(sessions[0], "0")
+        with self.assertRaises(PermissionError):
+            self.handle.replay(sessions[0], "0", observer=True)
+        new = self.handle.watch(invitation, "waiting")
+        self.handle.replay(new, "waiting", observer=True)
+        self.handle.replay(sessions[1], "1", observer=True)
+        self.now = IDLE - 1
+        self.handle.unwatch(new, "waiting")
+        self.now = IDLE
+        with self.assertRaises(PermissionError):
+            self.handle.replay(sessions[1], "1", observer=True)
+
     def test_observers_and_invalid_operations_never_renew(self):
         self.create()
         self.seats()

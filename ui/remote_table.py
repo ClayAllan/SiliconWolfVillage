@@ -123,6 +123,8 @@ def _connected():
         if st.button("离开席位" if mode == "玩家" else "退出页面"):
             if mode == "玩家":
                 room.leave(token, browser)
+            elif mode == "公开观战":
+                room.unwatch(token, browser)
             _reset("你已退出。请使用原房间链接和对应密钥重新加入。")
     except PermissionError:
         _reset("会话已失效。请用原链接和有效邀请重连，或联系房主。")
