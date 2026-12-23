@@ -80,9 +80,29 @@ class ChannelTests(RoomFixture):
         token = e.pending_human_action["action_id"]
         with self.assertRaises(ValueError):
             e.submit_human_action(token, {"vote_target": 3})
-        e.submit_human_action(token, {"vote_target": 1})
+        self.assertIn(3, self.a_view()["action"]["allowed_targets"])
+        e.submit_human_action(token, {"vote_target": 2})
         list(gen)
-        self.assertIn("3号", self.a_view()["messages"][-1])
+        self.assertIn("2号", self.a_view()["messages"][-1])
+
+    def test_secret_swap_never_changes_any_projected_form_field(self):
+        e = self.engine
+        for name in ("守卫", "预言家", "女巫", "狼美人", "摄梦人"):
+            with self.subTest(role=name):
+                role = self.role(1, name)
+                role.last_guarded = 5
+                role.charm_target = 5
+                forms = []
+                for swap in (None, (1, 7), (5, 7)):
+                    e.night = {"magician_swap": swap}
+                    gen = e._run_solo_night(role)
+                    next(gen)
+                    form = self.a_view()["action"]
+                    form.pop("action_id")
+                    forms.append(form)
+                    gen.close()
+                self.assertEqual(forms[0], forms[1])
+                self.assertEqual(forms[0], forms[2])
 
     def test_lovers_do_not_share_private_channels(self):
         e = self.engine

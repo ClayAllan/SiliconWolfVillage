@@ -31,6 +31,7 @@ class PendingHumanAction:
     seat: int
     kind: str
     allowed_targets: tuple[int, ...] | None
+    validation_targets: tuple[int, ...] | None
     allowed_flags: tuple[str, ...]
     skill_targets: tuple[int, ...]
     explosion_requires_target: bool
@@ -39,9 +40,19 @@ class PendingHumanAction:
     @classmethod
     def issue(cls, engine, seat, kind, context):
         targets = context.get("allowed_targets")
+        # The visible choices follow the original, pre-swap seat rules. A secret
+        # number swap can only narrow validation on the server, never the form.
+        visible = None if targets is None else tuple(targets)
+        legal = visible
+        if engine.local_seats and kind in {"check", "poison", "guard", "charm", "dream"}:
+            role = engine.roles[seat]
+            forbidden = {getattr(role, "last_guarded", None)} if kind == "guard" else {seat}
+            if kind == "charm":
+                forbidden.add(getattr(role, "charm_target", None))
+            legal = tuple(s for s in visible if s == 0 or engine.map_night_target(s) not in forbidden)
         action = cls(
             game_id=engine.game_id, day=engine.day, phase=engine.phase, seat=seat, kind=kind,
-            allowed_targets=None if targets is None else tuple(targets),
+            allowed_targets=visible, validation_targets=legal,
             allowed_flags=tuple(context["allowed_flags"]),
             skill_targets=tuple(context["skill_targets"]),
             explosion_requires_target=context["explosion_requires_target"],
@@ -73,7 +84,7 @@ class PendingHumanAction:
         if not isinstance(payload, dict) or not payload or not payload.keys() <= _FIELDS.get(self.kind, set()):
             raise ValueError("行动内容与当前请求不匹配")
         context = {
-            "allowed_targets": self.allowed_targets, "allowed_flags": self.allowed_flags,
+            "allowed_targets": self.validation_targets, "allowed_flags": self.allowed_flags,
             "skill_targets": self.skill_targets, "explosion_requires_target": self.explosion_requires_target,
         }
         response = parse_action(json.dumps(payload, ensure_ascii=False), self.kind, context)

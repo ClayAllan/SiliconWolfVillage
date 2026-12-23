@@ -1035,14 +1035,6 @@ class GameEngine:
         if kind in {"vote", "consolidation"}:
             targets = alive if "夜" in self.phase else alive - {seat}
             targets = targets | {0}
-        # The role parser checks effective players after a magician swap.
-        if self.local_seats and self.is_human(seat) and kind in {"check", "poison", "guard", "charm", "dream"}:
-            forbidden = {getattr(role, "last_guarded", None)} if kind == "guard" else {seat}
-            if kind == "charm":
-                forbidden.add(getattr(role, "charm_target", None))
-            targets = {s for s in alive if self.map_night_target(s) not in forbidden}
-            if kind in {"guard", "poison"}:
-                targets.add(0)
         if allowed_targets is not None:
             targets = set(allowed_targets)
         if targets is not None:
