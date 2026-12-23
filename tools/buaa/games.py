@@ -176,10 +176,19 @@ if __name__ == "__main__":
     parser.add_argument(
         "--disable-ds-thinking", action="store_true", help="Explicitly disable campus DeepSeek reasoning"
     )
+    parser.add_argument(
+        "--start-at",
+        type=int,
+        choices=range(1, 5),
+        default=1,
+        help="Start a separate matchup after reviewing earlier results",
+    )
     args = parser.parse_args()
     a, b = ranking()[:2]
     state = install("game1")
     for index, (good, wolf) in enumerate([(a, a), (b, b), (a, b), (b, a)], 1):
+        if index < args.start_at:
+            continue
         fast = args.disable_ds_thinking and "deepseek-v4-flash-0731" in (good, wolf)
         state["tag"] = f"game{index}" + ("-fast" if fast else "")
         buaa.disable_ds_thinking = fast

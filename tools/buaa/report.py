@@ -133,6 +133,30 @@ def generate():
         ]
     games = []
     details = []
+    names = {
+        "speech": "发言或讨论",
+        "guard": "守护",
+        "vote": "投票或落刀",
+        "check": "查验",
+        "hunt": "开枪",
+        "antidote": "解药",
+        "poison": "毒药",
+        "join_police": "上警报名",
+        "withdraw": "退水",
+        "order": "发言定序",
+        "consolidation": "归票",
+        "badge_target": "警徽处理",
+        "memory_summary": "记忆摘要",
+        "react_explode": "自爆判断",
+        "ack": "确认",
+    }
+    states = {
+        "engine_break": "熔断中止",
+        "deadline": "到时停止",
+        "budget_reserve": "额度保护",
+        "RuntimeError": "检查中止",
+        "TimeoutError": "超时中止",
+    }
     for i in range(1, 5):
         tag = game_tag(i)
         file = OUT / (tag + ".json")
@@ -147,7 +171,7 @@ def generate():
         error = Counter(e for x in a for e in x["errors"])
         retry = sum(x["retries"] > 0 for x in a)
         fallback = sum(x["status"] == "fallback" for x in a)
-        state = g["winner"] if g["ended"] else (g["stop"] or "进行中")
+        state = g["winner"] if g["ended"] else states.get(g["stop"], g["stop"] or "进行中")
         games.append(
             [
                 i,
@@ -166,6 +190,17 @@ def generate():
             ]
         )
         details += [f"### 第 {i} 局　好人 {g['good']} · 狼人 {g['wolf']}", ""]
+        failures = Counter(str(x.get("status") or x.get("error")) for x in calls if x.get("status") != 200)
+        details += [
+            f"**{state}**　输入 {sum(x.get('prompt',0) for x in calls):,} Token，输出 {sum(x.get('output',0) for x in calls):,} Token。"
+            f"重试行动 {retry}，兜底 {fallback}，非法行动 {error['invalid_action']}，JSON 解析失败 {error['invalid_json']}。"
+            + (
+                "传输异常或 HTTP 错误 " + "、".join(f"{s} × {v}" for s, v in failures.items()) + "。"
+                if failures
+                else ""
+            ),
+            "",
+        ]
         dayrows = []
         for day in range(1, g["day"] + 1):
             night, daytime = [g["phases"].get(f"第{day}{phase}", 0) for phase in ("夜", "天")]
@@ -184,7 +219,7 @@ def generate():
             v = [x for x in g["actions"] if x["kind"] == k]
             kinds.append(
                 [
-                    k,
+                    names.get(k, k),
                     len(v),
                     sum(x["status"] == "success" for x in v),
                     f"{sum((x['ms'] or 0) for x in v)/1000:.2f}",
@@ -223,7 +258,7 @@ def generate():
                     role,
                     len(ar),
                     sum(x["status"] == "success" for x in ar),
-                    "、".join(f"{k}×{v}" for k, v in Counter(x["kind"] for x in ar).items()),
+                    "、".join(f"{names.get(k,k)}×{v}" for k, v in Counter(x["kind"] for x in ar).items()),
                 ]
             )
         details += table(["身份", "行动", "通过", "行动分布"], roles)
@@ -254,9 +289,24 @@ def generate():
         "",
     ] + details
     report += ["## 3　网页与优化对照", ""]
+    steps = dict(
+        ready="首屏",
+        selected="模型选择",
+        local_503="本地注入503",
+        real_recovery_usage="真实恢复与用量",
+        manual="手动推进",
+        skip="跳过",
+        auto_pause_resume="自动、暂停和继续",
+        speech_vote="发言与投票",
+        save="存档",
+        replay="复盘导出",
+        restore="读档",
+        idle_alive="静置后可用",
+        incomplete="未完成",
+    )
     web = [load(p) for p in sorted(OUT.glob("web*.json"))]
     for d in web:
-        report += [f"网页检查记录　{' → '.join(d['checks'])}", ""]
+        report += [f"网页检查记录　{' → '.join(steps.get(x,x) for x in d['checks'])}", ""]
         if d.get("samples"):
             s = d["samples"]
             report += [

@@ -126,6 +126,18 @@ def send(route, key, tag, body, timeout=60):
         row.update(status=r.status, headers_ms=round(1000 * (clock() - start), 2))
         result, usage, content = {}, {}, ""
         if r.status != 200:
+            # Map known error hints to fixed categories; never log response text.
+            sample = r.read(8192).decode("utf-8", "ignore").lower()
+            for category, hints in {
+                "quota": ("quota", "余额", "额度", "insufficient"),
+                "auth": ("permission", "disabled", "expired", "权限", "无权", "认证"),
+                "filter": ("content_filter", "sensitive", "敏感", "审核", "安全策略"),
+                "rate": ("rate_limit", "限流", "频率"),
+                "context": ("context_length", "上下文长度"),
+            }.items():
+                if any(h in sample for h in hints):
+                    row["hint"] = category
+                    break
             return row, {}
         if body.get("stream"):
             for line in r:
