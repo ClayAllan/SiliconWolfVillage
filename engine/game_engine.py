@@ -1146,6 +1146,10 @@ class GameEngine:
             self.fatal_error = fatal
             self._log_judge(f"⛔ API 已暂停：{fatal}。处理后点击继续可从当前流程恢复。")
 
+        if self.local_seats:
+            self._record_event("local_action", audit_schema=1, seat=seat, kind=response_kind,
+                               day=self.day, phase=self.phase, request_id=request_id,
+                               actor_source="human" if self.is_human(seat) else "ai")
         if response_kind == "vote":
             vt = resp.get("vote_target", 0)
             display = "（暗投：弃票/空刀）" if not vt else f"（暗投：{vt}号）"

@@ -4,7 +4,7 @@ import secrets
 import threading
 import time
 
-from service.room_registry import digest
+from service.room_registry import RoomRegistry, digest
 from service.player_view import explosion_targets, player_form, player_view
 
 
@@ -65,14 +65,31 @@ class PlayerRoom:
                     or not service._automatic or not set(seats) <= engine.players.keys()):
                 raise ValueError("需要独立、未启动的自动对局")
             engine.local_seats = frozenset(self.seats)
+        service._input_clock = clock
+        self.heartbeat = 30
+        self.timeout = 300
+        self._owner_seen = clock()
+        self._pause_reason = ""
+        self._audit_failed = False
+        self._observers = RoomRegistry(clock=clock)
+        self._public = None
         self._started = False
         self._paused = False
         self._revision = 0
         self._grants: dict[int, PlayerGrant] = {}
         self._sessions: dict[int, PlayerSession] = {}
 
+    def _audit(self, event, seat=None):
+        recorder = self._service._engine.recorder
+        if recorder:
+            try:
+                recorder.record_event("local_access", audit_schema=1, operation=event,
+                                      seat=seat, revision=self._revision)
+            except OSError:
+                self._audit_failed = True
+
     def _owner(self, owner):
-        if not secrets.compare_digest(self._owner_hash, _hash(owner)):
+        if self._service._closed or not secrets.compare_digest(self._owner_hash, _hash(owner)):
             raise PermissionError("需要房主管理凭证")
 
     def _check_revision(self, expected):
@@ -90,20 +107,56 @@ class PlayerRoom:
             return "未邀请"
         if not self._active(grant):
             return "已过期"
-        return "已入座" if seat in self._sessions else "待加入"
+        session = self._sessions.get(seat)
+        if session and self._clock() - session.last_seen >= self.heartbeat:
+            return "已断线"
+        return "已入座" if session else "待加入"
+
+    def _pause(self, reason):
+        self._paused = True
+        self._pause_reason = reason
+        for session in self._sessions.values():
+            session.explosion_window = ()
+        self._service.pause()
+
+    def _refresh(self):
+        """The worker already stops on input. Enforce deadlines even on a late submit."""
+        service = self._service
+        engine = self._engine()
+        now = self._clock()
+        waiting = engine.pending_human_action and service._input_since is not None
+        elapsed = max(0, now - service._input_since) if waiting else 0
+        if self._started and not self._paused and not service._done:
+            if now - self._owner_seen >= self.heartbeat:
+                self._pause("房主已离线")
+            elif waiting and elapsed >= self.timeout:
+                self._pause("等待行动超时")
+            if self._paused:
+                self._revision += 1
+                self._audit("automatic_pause")
+        return int(elapsed)
 
     def status(self, owner):
         with self._lock, self._service._condition:
             self._owner(owner)
-            self._engine()
-            return {"revision": self._revision, "seats": {s: self._state(s) for s in self.seats},
+            elapsed = self._refresh()
+            self._owner_seen = self._clock()
+            service = self._service
+            waiting = service._engine.pending_human_action
+            return {"waiting": bool(waiting), "elapsed": elapsed, "reason": self._pause_reason,
+                    "disconnected": bool(waiting and self._state(waiting["seat"]) != "已入座"),
+                    "failed": bool(service._error), "archive_error": bool(service._archive_error or self._audit_failed),
+                    "watching": self._public is not None,
+                    "revision": self._revision, "seats": {s: self._state(s) for s in self.seats},
                     "started": self._started, "paused": self._paused, "done": self._service._done}
 
     def control(self, owner, expected, command):
         service = self._service
         with self._lock, service._condition:
             self._owner(owner)
+            self._refresh()
             self._check_revision(expected)
+            self._owner_seen = self._clock()
             engine = self._engine()
             if service._done:
                 raise RuntimeError("对局已结束")
@@ -113,19 +166,19 @@ class PlayerRoom:
                 self._started = True
                 service.play()
             elif command == "pause" and self._started and not self._paused:
-                self._paused = True
-                for session in self._sessions.values():
-                    session.explosion_window = ()
-                service.pause()
+                self._pause("房主暂停")
             elif command == "resume" and self._paused:
                 self._paused = False
+                self._pause_reason = ""
                 if engine.pending_human_action:
+                    service._input_since = self._clock()
                     service.revision += 1  # New form, same suspended yield.
                 else:
                     service.play()
             else:
                 raise ValueError("当前不能执行该操作")
             self._revision += 1
+            self._audit(command)
 
     def invite(self, owner, expected, seat, *, hours=24):
         with self._lock:
@@ -143,6 +196,7 @@ class PlayerRoom:
             self._sessions.pop(seat, None)
             self._grants[seat] = PlayerGrant(self.room_id, self.game_id, seat, self._revision,
                                              now, now + hours * 3600, _hash(secret))
+            self._audit("invite", seat)
             return secret
 
     def revoke(self, owner, expected, seat):
@@ -154,6 +208,7 @@ class PlayerRoom:
             del self._grants[seat]
             self._sessions.pop(seat, None)
             self._revision += 1
+            self._audit("revoke", seat)
 
     def join(self, secret, browser, *, replace=False):
         with self._lock:
@@ -167,23 +222,28 @@ class PlayerRoom:
             if any(s.browser_hash == browser_hash and s.grant is not grant and self._active(s.grant)
                    for s in self._sessions.values()):
                 raise PermissionError("此会话已有其他席位")
+            replacing = grant.seat in self._sessions
             token = secrets.token_urlsafe(32)
             self._sessions[grant.seat] = PlayerSession(grant, browser_hash, _hash(token), self._clock())
             self._revision += 1
+            self._audit("replace" if replacing else "join", grant.seat)
             return token
 
     def _session(self, token, browser):
         key, browser_hash = _hash(token), _hash(browser)
         session = next((s for s in self._sessions.values()
                         if secrets.compare_digest(key, s.token_hash) and s.browser_hash == browser_hash), None)
-        if session is None or not self._active(session.grant):
+        if (session is None or not self._active(session.grant)
+                or self._state(session.grant.seat) == "已断线"):
             raise PermissionError("玩家会话已失效，请重新加入")
         return session
 
     def leave(self, token, browser):
         with self._lock:
-            del self._sessions[self._session(token, browser).grant.seat]
+            seat = self._session(token, browser).grant.seat
+            del self._sessions[seat]
             self._revision += 1
+            self._audit("leave", seat)
 
     def _engine(self):
         engine = self._service._engine
@@ -195,6 +255,7 @@ class PlayerRoom:
     def read(self, token, browser):
         with self._lock, self._service._condition:
             session = self._session(token, browser)
+            self._refresh()
             session.last_seen = self._clock()
             seat = session.grant.seat
             engine = self._engine()
@@ -202,7 +263,8 @@ class PlayerRoom:
                 return {"viewer_seat": seat, "started": False}
             service = self._service
             view = player_view(engine, seat)
-            view.update(started=True, paused=self._paused, done=service._done, action=None)
+            view.update(started=True, paused=self._paused, done=service._done, action=None,
+                        reason=self._pause_reason, failed=bool(service._error))
             action = engine._pending_human_context
             if (not self._paused and not service._done and not service._error
                     and action and action.seat == seat and engine.pending_human_action):
@@ -228,6 +290,7 @@ class PlayerRoom:
         service = self._service
         with self._lock, service._condition:
             session = self._session(token, browser)
+            self._refresh()
             engine = self._engine()
             action = engine._pending_human_context
             if not self._started or self._paused or service._error or service._done:
@@ -243,6 +306,7 @@ class PlayerRoom:
         service = self._service
         with self._lock, service._condition:
             session = self._session(token, browser)
+            self._refresh()
             engine = self._engine()
             seat = session.grant.seat
             if (not self._started or self._paused or service._done or service._error
@@ -251,4 +315,62 @@ class PlayerRoom:
                     or type(target) is not int or target not in explosion_targets(engine, seat)):
                 raise ValueError("自爆请求无效或已过期")
             engine._queue_human_explode(seat, target)
+            self._audit("explode", seat)
             return service._resume_explosion_locked()
+
+    def public_invite(self, owner, expected):
+        """Only a public replay grant. No spectator ever receives a player session."""
+        with self._lock:
+            self._owner(owner)
+            self._check_revision(expected)
+            if self._public:
+                self._observers.release(*self._public)
+            self._public = self._observers.register(replay=self._service.display_replay)
+            _, secret = self._observers.issue(*self._public, "public")
+            self._revision += 1
+            self._audit("public_invite")
+            return secret
+
+    def public_revoke(self, owner, expected):
+        with self._lock:
+            self._owner(owner)
+            self._check_revision(expected)
+            if not self._public:
+                raise ValueError("没有观战邀请")
+            self._observers.release(*self._public)
+            self._public = None
+            self._revision += 1
+            self._audit("public_revoke")
+
+    def watch(self, secret, browser):
+        with self._lock:
+            if not self._public:
+                raise PermissionError("观战邀请无效")
+            return self._observers.join(self._public[0], secret, browser)
+
+    def replay(self, token, browser, cursor=None, *, observer=False):
+        with self._lock:
+            with self._service._condition:
+                self._engine()
+            if observer:
+                if not self._public:
+                    raise PermissionError("观战已关闭")
+                packet = self._observers.read(self._public[0], token, browser, cursor)
+                with self._service._condition:
+                    packet.update(done=self._service._done, running=self._service._running)
+                return packet
+            session = self._session(token, browser)
+            session.last_seen = self._clock()
+            return self._service.display_replay.read_packet("public", cursor)
+
+    def close(self, owner, expected):
+        with self._lock:
+            self._owner(owner)
+            self._check_revision(expected)
+            self._audit("close")
+            self._sessions.clear()
+            self._grants.clear()
+            if self._public:
+                self._observers.release(*self._public)
+                self._public = None
+            self._service.close()

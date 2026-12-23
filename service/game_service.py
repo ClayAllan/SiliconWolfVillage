@@ -70,6 +70,8 @@ class GameService:
         self._error = ""
         self._last_event_type = ""
         self._waiting_since = 0.0
+        self._input_clock = time.monotonic
+        self._input_since = None
         self._last_progress_at = time.time()
         self._last_worker_heartbeat_at = 0.0
         self._worker_started_at = 0.0
@@ -491,6 +493,7 @@ class GameService:
             if self._last_event_type not in waiting_events:
                 self._last_progress_at = time.time()
             if self._last_event_type == "human_input_required":
+                self._input_since = self._input_clock()
                 # Do not hold the worker/service lock while waiting for a browser.
                 self._running = False
                 self._waiting_since = time.time()
