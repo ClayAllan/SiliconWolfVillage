@@ -47,6 +47,10 @@ _MODEL_REQUEST_LIMIT = _positive_env_int("SWV_MAX_CONCURRENT_MODEL_REQUESTS", 24
 _MODEL_REQUEST_SLOTS = threading.BoundedSemaphore(_MODEL_REQUEST_LIMIT)
 
 
+class _SummaryStopped(Exception):
+    """A sibling campus summary already received a terminal HTTP status."""
+
+
 ROLE_RULE_TEXT = {
     "预言家": "预言家每夜查验一人阵营；其公开查验只是身份声明，只有先判断其真假后才能把结果当信息。",
     "女巫": "女巫有一瓶解药和一瓶毒药，每晚最多使用一种；解药仅第一夜可以自救。",
@@ -484,11 +488,15 @@ class AgentManager:
         client = self.client
         transport_id = uuid.uuid4().hex
         context = dict(request_context or {})
+        summary_stop = context.get("summary_stop")
         with self._transport_lock:
             self._transport_calls.add(transport_id)
 
         def worker():
             try:
+                # A summary can spend most of its lifetime queued behind other seats.
+                if summary_stop is not None and summary_stop.is_set():
+                    raise _SummaryStopped()
                 completion = client.chat.completions.create(**kwargs)
                 with box_lock:
                     box["ok"] = completion
@@ -503,6 +511,10 @@ class AgentManager:
                     box["done"] = True
             except Exception as error:
                 with box_lock:
+                    # Publish before releasing the slot to the next queued summary.
+                    if (summary_stop is not None and not box.get("abandoned")
+                            and self._status_code(error) in (401, 402, 403)):
+                        summary_stop.set()
                     box["error"] = error
                     box["done"] = True
             finally:
@@ -1264,11 +1276,11 @@ class AgentManager:
     # ========================================================
     # 记忆压缩（动态滚动摘要）：每天入夜时由引擎调用，并发执行、绝不卡死
     # ========================================================
-    def _summarize_one(self, seat_number: int, generation=None):
+    def _summarize_one(self, seat_number: int, generation=None, summary_stop=None):
         """压缩单个座位：把 旧备忘录+近期细节 → 新的第一人称备忘录；失败则 FIFO 截断兜底。"""
         mem = self.agent_memory[seat_number]
         generation = self._memory_generation if generation is None else generation
-        if generation != self._memory_generation:
+        if generation != self._memory_generation or (summary_stop is not None and summary_stop.is_set()):
             return ("canceled", seat_number)
         if not mem["recent"]:
             return ("skip", seat_number)
@@ -1302,7 +1314,8 @@ class AgentManager:
             t0 = time.monotonic()
             completion = self._create_with_hard_timeout(
                 self.summary_timeout, model=self.summary_model, messages=messages,
-                request_context={"request_id": request_id, "kind": "memory_summary", "attempt_key": attempt_key},
+                request_context={"request_id": request_id, "kind": "memory_summary",
+                                 "attempt_key": attempt_key, "summary_stop": summary_stop},
                 timeout=self.summary_timeout,
                 **request_options(self.provider, "memory_summary", budget=output_budget("memory_summary"),
                                   temperature=0.2, model=self.summary_model),
@@ -1342,6 +1355,20 @@ class AgentManager:
                                  response_kind="memory_summary", usage=usage,
                                  category=error_category(e, self._status_code(e)), **response_meta)
                 return ("canceled", seat_number)
+            status = self._status_code(e)
+            if summary_stop is not None and (isinstance(e, _SummaryStopped) or status in (401, 402, 403)):
+                summary_stop.set()
+                # Neither a refusal nor a suppressed request produced a usable summary.
+                self._record_api(record_type="completed", request_id=request_id, status="canceled",
+                                 response_kind="memory_summary", status_code=status)
+                if isinstance(e, _SummaryStopped):
+                    return ("canceled", seat_number)
+                self._publish_diagnostic(request_id, {
+                    "provider": self.provider, "response_kind": "memory_summary",
+                    "category": error_category(e, status), "status_code": status,
+                    "timestamp": started_at, "attempt_count": 1,
+                })
+                return ("refused", status)
             # ★终极兜底：摘要失败/超时 → 粗暴 FIFO 丢弃最老的一半 recent，保 summary 不变、绝不卡死
             n = len(mem["recent"])
             mem["recent"] = mem["recent"][n // 2:]
@@ -1379,7 +1406,8 @@ class AgentManager:
         t0 = time.monotonic()
         with ThreadPoolExecutor(max_workers=min(12, len(seats))) as ex:
             generation = getattr(self._compression_context, "generation", self._memory_generation)
-            futures = [ex.submit(self._summarize_one, s, generation) for s in seats]
+            summary_stop = threading.Event() if self.provider == "buaa" else None
+            futures = [ex.submit(self._summarize_one, s, generation, summary_stop) for s in seats]
             for fut in futures:
                 try:
                     res = fut.result(timeout=self.summary_timeout + 10)
@@ -1390,6 +1418,8 @@ class AgentManager:
                     stats["compressed"] += 1
                 elif res[0] == "fallback":
                     stats["fallback"] += 1
+                elif res[0] == "refused":
+                    stats.setdefault("fatal_error", f"HTTP {res[1]}：校园记忆摘要被拒绝，请核查权限和额度")
         _log.info(f"🧠 记忆压缩完成 用时{time.monotonic()-t0:.1f}s {stats}")
         return stats
 

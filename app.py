@@ -695,7 +695,10 @@ with st.sidebar:
                 st.json(last)
             else:
                 st.caption("尚无失败诊断。旧对局可先暂停并应用模型设置，以启用新请求策略。")
-            if health.get("circuit_open") or ss.error.startswith("API已暂停"):
+            if (ss.error.startswith("API已暂停") and (last or {}).get("response_kind") == "memory_summary"
+                    and last.get("provider") == "buaa"):
+                st.warning("校园摘要被拒绝，已暂停。未发送或被拒绝的摘要保留原记忆。请先向校园侧核查权限和额度，不要反复重试。")
+            elif health.get("circuit_open") or ss.error.startswith("API已暂停"):
                 st.warning("最近失败响应已记为系统兜底。继续会按现有流程向后推进，不重做该响应；只有有效的完整行动成功才清零失败计数。")
             if pending_model:
                 st.caption("尚有后台请求或待收集结果。完成后用单步收集，或跳过当前玩家，再应用设置。")

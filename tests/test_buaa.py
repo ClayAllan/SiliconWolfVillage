@@ -178,6 +178,78 @@ class CampusTests(unittest.TestCase):
         self.assertFalse({"reasoning_effort", "extra_body", "response_format"} & args.keys())
         self.assertNotIn("synthetic-campus", json.dumps(manager.export_state()))
 
+    def test_summary_refusal_pauses_before_next_action_and_skips_queued_calls(self):
+        import threading
+        from engine.game_engine import GameEngine
+        from service.game_service import GameService
+
+        manager = AgentManager(**self.options)
+        self.addCleanup(manager.shutdown)
+        engine = GameEngine(manager)
+        engine.rng.seed(4)
+        engine.setup()
+        engine.day, engine._resume = 1, True
+        for seat in engine.alive_seats():
+            manager.agent_memory[seat]["recent"] = [{"role": "user", "content": "synthetic"}] * 4
+        failure = RuntimeError("synthetic private detail")
+        failure.status_code = 403
+        self.create.side_effect = failure
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.object(config, "MEMORY_COMPRESS_MIN_CHARS", 1),
+              patch("agent.ai_agent._MODEL_REQUEST_SLOTS", threading.BoundedSemaphore(1)),
+              patch.object(manager, "_record_api") as record,
+              patch.object(GameService, "_archive_locked")):
+            service = GameService(engine, tmp, automatic=False)
+            try:
+                for event in ("resume", "night", "compress"):
+                    self.assertTrue(service.step())
+                    self.assertEqual(service._last_event_type, event)
+                manager._compression_pending[engine._active_compression_id].result(timeout=5)
+                self.assertTrue(service.step())
+                self.assertEqual(service._last_event_type, "compress_done")
+                self.assertIn("403", service._error)
+                self.assertFalse(service._running)
+                self.assertFalse(service._done)
+                diagnostic = manager.get_health_snapshot()["last_diagnostic"]
+                self.assertEqual((diagnostic["response_kind"], diagnostic["status_code"]),
+                                 ("memory_summary", 403))
+                self.assertNotIn("synthetic private detail", str(diagnostic))
+                self.create.assert_called_once()
+                self.assertNotIn("synthetic private detail", str(record.call_args_list))
+                self.assertTrue(all(len(mem["recent"]) == 4 for mem in manager.agent_memory.values()))
+            finally:
+                service.close()
+
+    def test_refusal_is_scoped_to_one_campus_summary_batch(self):
+        for status in (401, 402, 403):
+            with self.subTest(status=status), patch.object(config, "MEMORY_COMPRESS_MIN_CHARS", 1):
+                manager = AgentManager(**self.options)
+                self.addCleanup(manager.shutdown)
+                manager.init_agent(1, "狼人", "冷静", "无")
+                manager.agent_memory[1]["recent"] = [{"role": "user", "content": "synthetic"}] * 4
+                failure = RuntimeError("offline")
+                failure.status_code = status
+                self.create.side_effect = [failure, completion("整理后的摘要")]
+                failed = manager.compress_memories([1])
+                self.assertIn(str(status), failed["fatal_error"])
+                self.assertEqual(failed["fallback"], 0)
+                self.assertEqual(len(manager.agent_memory[1]["recent"]), 4)
+                recovered = manager.compress_memories([1])
+                self.assertEqual(recovered["compressed"], 1)
+                self.assertNotIn("fatal_error", recovered)
+
+    def test_campus_summary_timeout_still_uses_fifo(self):
+        manager = AgentManager(**self.options)
+        self.addCleanup(manager.shutdown)
+        manager.init_agent(1, "狼人", "冷静", "无")
+        manager.agent_memory[1]["recent"] = [{"role": "user", "content": "synthetic"}] * 4
+        self.create.side_effect = TimeoutError()
+        with patch.object(config, "MEMORY_COMPRESS_MIN_CHARS", 1):
+            stats = manager.compress_memories([1])
+        self.assertEqual(stats["fallback"], 1)
+        self.assertNotIn("fatal_error", stats)
+        self.assertEqual(len(manager.agent_memory[1]["recent"]), 2)
+
     def test_optional_campus_thinking_flag_does_not_affect_other_models(self):
         from agent.model_protocol import request_options
 
