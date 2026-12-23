@@ -120,6 +120,22 @@ def encoded(payload):
     return json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
 
+def valid_payload_at_size_limit():
+    """Return normalized v6 state and its exact 16 MiB compact UTF-8 encoding."""
+    payload = validate_save_payload(encoded(valid_payload()))
+
+    def compact():
+        return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+    # Spread the padding over all seats to respect the per-string limit.
+    # Each 局 uses three UTF-8 bytes. ASCII fills the remaining bytes.
+    memories = payload["manager"]["agent_memory"]
+    size, extra = divmod(MAX_SAVE_PACKAGE_BYTES - len(compact()), len(memories))
+    for index, memory in enumerate(memories.values()):
+        memory["summary"] = "局" * (size // 3) + "x" * (size % 3 + (index < extra))
+    return payload, compact()
+
+
 class PortableSaveTests(unittest.TestCase):
     def test_save_package_exposes_explicit_runtime_api_version(self):
         self.assertEqual(SAVE_PACKAGE_API_VERSION, 1)

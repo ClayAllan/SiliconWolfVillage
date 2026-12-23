@@ -256,19 +256,9 @@ class AppIntegrationTests(unittest.TestCase):
     def test_import_at_size_limit_can_be_downloaded_without_losing_state(self):
         import streamlit as st
         from storage.save_package import MAX_SAVE_PACKAGE_BYTES, validate_save_payload
-        from test_save_package import encoded, valid_payload
+        from test_save_package import valid_payload_at_size_limit
 
-        payload = validate_save_payload(encoded(valid_payload()))
-
-        def compact():
-            return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-
-        # Spread ASCII padding over the seats to respect the per-string limit.
-        memories = payload["manager"]["agent_memory"]
-        size, extra = divmod(MAX_SAVE_PACKAGE_BYTES - len(compact()), len(memories))
-        for index, memory in enumerate(memories.values()):
-            memory["summary"] = "x" * (size + (index < extra))
-        raw = compact()
+        payload, raw = valid_payload_at_size_limit()
         self.assertEqual(len(raw), MAX_SAVE_PACKAGE_BYTES)
         uploader = self.app.file_uploader(key="portable_save_upload")
         uploader.upload("limit.json", raw, "application/json").run()

@@ -234,6 +234,25 @@ class GameServiceTests(unittest.TestCase):
         self.wait_until(lambda: service.snapshot().engine.day == 2)
         self.assertEqual(service.snapshot().error, "")
 
+    def test_manual_save_at_byte_limit_round_trips_without_indentation_overhead(self):
+        from storage.save_package import MAX_SAVE_PACKAGE_BYTES, load_save_file
+        from test_save_package import valid_payload_at_size_limit
+
+        engine, service = self.make_service(automatic=False)
+        payload, raw = valid_payload_at_size_limit()
+        self.assertEqual(len(raw), MAX_SAVE_PACKAGE_BYTES)
+        with (
+            patch.object(engine, "export_state", return_value=payload["engine"]),
+            patch.object(engine.manager, "export_state", return_value=payload["manager"]),
+            patch("service.game_service.time.strftime", return_value=payload["saved_at"]),
+        ):
+            name = service.save(self.directory)
+
+        path = Path(self.directory) / name
+        self.assertEqual(path.stat().st_size, MAX_SAVE_PACKAGE_BYTES)
+        self.assertEqual(load_save_file(name, self.directory), payload)
+        self.assertFalse(list(path.parent.glob("*.tmp")))
+
     def test_save_requires_paused_and_no_pending_task(self):
         engine, service = self.make_service()
         service.play()
