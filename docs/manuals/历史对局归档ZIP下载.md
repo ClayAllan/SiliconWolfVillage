@@ -41,4 +41,6 @@
 
 `tests/test_archive_zip.py` 覆盖标准文件保留、跨会话路径拒绝、目录/文件符号链接拒绝、损坏 manifest、大小上限及最近档案筛选。
 
-`tests/test_app_integration.py` 覆盖私密确认、延迟下载控件和受限视角拦截；`tests/test_archive_zip.py` 同时验证延迟下载返回可读取的 ZIP 文件流。CI 使用虚构离线归档，不发起模型 API 请求，也不依赖付费对局。
+在仓库根目录运行 `python -m unittest discover -s tests -k symlink -v` 可单独检查符号链接。默认使用真实链接。仅当创建链接时收到 Windows 缺少特权的错误 `WinError 1314`，才会跳过依赖该链接的测试。其他错误继续上报。清单损坏或缺失、未完成目录筛选和路径穿越都有独立测试，无需创建链接。
+
+`tests/test_app_integration.py` 覆盖私密确认、下载控件和受限视角拦截。`tests/test_archive_zip.py` 还验证 ZIP 文件流可读取。CI 使用虚构离线归档，不发起模型 API 请求。

@@ -2,7 +2,7 @@
 
 > Snapshot date: 2026-12-23 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `4e775f196d4e557ed105873b605e625ccfc7d39b`
+> Main SHA at snapshot: `151383c81889d58d2b001e3fc1fcba29d4cdd678`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
@@ -16,7 +16,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
   - Smoke run [46813872605](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46813872605): same exact READY marker, HTTP 200, exact build confirmed.
 - PR #48 removed temporary public diagnostics and changed the marker to `SWV-20261202-PR48-SAVE-READY-V1`.
 - PR #48 smoke run [46814697467](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46814697467) confirmed `SWV-20261202-PR48-SAVE-READY-V1` and HTTP 200. Subsequent changes through PR #60 left that runtime marker unchanged.
-- [Deployment smoke 51321466268](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51321466268) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1` on the #67 snapshot revision. The marker covers save API readiness. It does not distinguish UI changes.
+- [Deployment smoke 51327087282](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51327087282) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1` on the #69 snapshot revision. The marker covers save API readiness. It does not distinguish UI changes.
 - The app fails closed: if the complete v6 validation API cannot load, save import/restore/export remain disabled. Never bypass schema validation.
 
 ## 2. CI and release gates
@@ -35,6 +35,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 - [PR #63](https://github.com/ClayAllan/SiliconWolfVillage/pull/63) closed [#62](https://github.com/ClayAllan/SiliconWolfVillage/issues/62). The required PR job `Browser ZIP download` now runs both ZIP downloads and synthetic two-session v6 recovery. [Both steps passed](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51314465589/job/158521740577). Push runs skip this job. [Main run 51314966159](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51314966159) passed 322 tests and built the wheel on each of Python 3.11, 3.12 and 3.14.
 - [PR #65](https://github.com/ClayAllan/SiliconWolfVillage/pull/65) upgraded five workflows to Node.js 24 actions. [Main CI 51316200132](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51316200132) passed 322 tests and wheel builds on each of Python 3.11, 3.12 and 3.14. [Issue #64](https://github.com/ClayAllan/SiliconWolfVillage/issues/64) closed after deployment verification.
 - [PR #67](https://github.com/ClayAllan/SiliconWolfVillage/pull/67) fixed private download formatting at the 16 MiB limit. [Main CI 51321222470](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51321222470) passed 323 tests and wheel builds on each of Python 3.11, 3.12 and 3.14. [Issue #66](https://github.com/ClayAllan/SiliconWolfVillage/issues/66) closed after deployment verification.
+- [PR #69](https://github.com/ClayAllan/SiliconWolfVillage/pull/69) fixed the manual save writer at the same boundary. [Main CI 51326826761](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51326826761) passed 324 tests and wheel builds on each of Python 3.11, 3.12 and 3.14. [Issue #68](https://github.com/ClayAllan/SiliconWolfVillage/issues/68) closed after deployment verification.
 - Full-app Chromium zero-API preview is a separate PR check.
 - Deployment smoke must confirm the exact expected READY marker. HTTP 200 alone is insufficient.
 - Code changes go through isolated branches and PRs; request Codex review on the exact final HEAD before merge.
@@ -65,6 +66,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 | #63 | Run synthetic v6 recovery on PRs and check save selection after rejected uploads | Merged |
 | #65 | Upgrade checkout, setup-python and upload-artifact to v7 | Merged |
 | #67 | Keep validated v6 downloads within the existing size limit | Merged |
+| #69 | Write compact manual saves and test UTF-8 round trips at 16 MiB | Merged |
 
 SWV-AUD-010 is complete and is not pending work.
 
@@ -76,7 +78,7 @@ SWV-AUD-010 is complete and is not pending work.
 
 ## 5. Next actions
 
-1. Check [#68](https://github.com/ClayAllan/SiliconWolfVillage/issues/68) and its linked PR for manual v6 saves. On the snapshot revision the manual writer still adds indentation that can push files over the reader's byte limit. See the [offline regressions](manuals/真人入座与存档线上验收清单.md#开发者离线复测).
+1. Check [#70](https://github.com/ClayAllan/SiliconWolfVillage/issues/70) for Windows symlink test isolation. The [archive manual](manuals/历史对局归档ZIP下载.md) documents the real link checks and the specific privilege error.
 2. Obtain Owner's explicit license choice before adding a LICENSE file.
 3. Resume the next prioritized audit items from the current audit records.
 4. Keep this file updated when the deployment state or next actions materially change.

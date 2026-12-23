@@ -14,6 +14,11 @@ from engine import config
 from agent.ai_agent import AgentManager
 from engine.game_engine import GameEngine
 
+if __package__:
+    from .symlink_support import create_test_symlink
+else:
+    from symlink_support import create_test_symlink
+
 
 class RecorderTests(unittest.TestCase):
     def test_replay_recorder_reexports_shared_path_validators(self):
@@ -54,24 +59,23 @@ class RecorderTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 GameRecorder(directory, "../game", "2026-07-27T10:00:00+08:00")
 
-    def test_write_helpers_reject_paths_and_symlink_targets(self):
-        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as outside:
+    def test_write_helpers_reject_traversal(self):
+        with tempfile.TemporaryDirectory() as directory:
             recorder = GameRecorder(directory, "g1", "2026-07-27T10:00:00+08:00")
             with self.assertRaises(ValueError):
                 recorder.write_text("../outside.txt", "no")
-            link = Path(recorder.directory) / "redirect.txt"
-            try:
-                link.symlink_to(Path(outside) / "target.txt")
-            except (OSError, NotImplementedError):
-                self.skipTest("symlinks are unavailable on this platform")
+
+    def test_write_text_rejects_symlink(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as outside:
+            recorder = GameRecorder(directory, "g1", "2026-07-27T10:00:00+08:00")
+            create_test_symlink(Path(recorder.directory) / "redirect.txt", Path(outside) / "target.txt")
             with self.assertRaises(ValueError):
                 recorder.write_text("redirect.txt", "no")
 
-            events_link = Path(recorder.directory) / "events.jsonl"
-            try:
-                events_link.symlink_to(Path(outside) / "events.jsonl")
-            except (OSError, NotImplementedError):
-                self.skipTest("symlinks are unavailable on this platform")
+    def test_record_event_rejects_symlink(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as outside:
+            recorder = GameRecorder(directory, "g1", "2026-07-27T10:00:00+08:00")
+            create_test_symlink(Path(recorder.directory) / "events.jsonl", Path(outside) / "events.jsonl")
             with self.assertRaises(ValueError):
                 recorder.record_event("must-not-follow-symlink")
 
