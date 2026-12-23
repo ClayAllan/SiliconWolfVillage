@@ -58,6 +58,12 @@
 - Local Linux Chromium passed two ZIP downloads, three zero-API previews and synthetic v6 recovery. [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) closed as not planned under DEC-002. No live checks were performed.
 - [Issue #62](https://github.com/ClayAllan/SiliconWolfVillage/issues/62) tracks `e19fe2f6bfa867a0deb9ca0ad455f13312003722`. The updated browser test passed locally with multiple saves and verifies that four rejected uploads preserve selection. See the linked PR for final CI and review evidence.
 
+## 2026-12-23 — PR #63 merged and deployed
+
+- [PR #63](https://github.com/ClayAllan/SiliconWolfVillage/pull/63) closed [#62](https://github.com/ClayAllan/SiliconWolfVillage/issues/62). [Codex review](https://github.com/ClayAllan/SiliconWolfVillage/pull/63#issuecomment-7989753313) found no issues on `eb6d1292bb90d68b1448f603012443214a9782c0`. [PR run 51314465589](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51314465589) passed the matrix, ZIP downloads and two-session v6 recovery.
+- Squash commit `c3b295dc0cd4182734d70fd0a1ec8e8620592616` has the same tree. [Main CI 51314966159](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51314966159) passed 322 tests and wheel builds on each of Python 3.11, 3.12 and 3.14. [Smoke 51315146474](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51315146474) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1`.
+- Both workflows reported deprecated Node.js 20 actions. [Issue #64](https://github.com/ClayAllan/SiliconWolfVillage/issues/64) tracks replacing the references in five workflows and checking the updated runs.
+
 ## Append new entries
 
 For each meaningful milestone, record:

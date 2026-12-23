@@ -2,7 +2,7 @@
 
 > Snapshot date: 2026-12-23 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `6bdd0f90e4ab7bf8838102364e3bd1b651d3a2a8`
+> Main SHA at snapshot: `c3b295dc0cd4182734d70fd0a1ec8e8620592616`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
@@ -16,7 +16,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
   - Smoke run [46813872605](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46813872605): same exact READY marker, HTTP 200, exact build confirmed.
 - PR #48 removed temporary public diagnostics and changed the marker to `SWV-20261202-PR48-SAVE-READY-V1`.
 - PR #48 smoke run [46814697467](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46814697467) confirmed `SWV-20261202-PR48-SAVE-READY-V1` and HTTP 200. Subsequent changes through PR #60 left that runtime marker unchanged.
-- After [PR #61](https://github.com/ClayAllan/SiliconWolfVillage/pull/61), [deployment smoke 51311227847](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51311227847) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1` on the snapshot revision. This supersedes the earlier [inactivity timeout](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/47187831808). The marker covers save API readiness. It does not distinguish the #61 UI change.
+- [Deployment smoke 51315146474](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51315146474) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1` on the #63 snapshot revision. The [#61 smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51311227847) also passed. The marker covers save API readiness. It does not distinguish the #61 UI change.
 - The app fails closed: if the complete v6 validation API cannot load, save import/restore/export remain disabled. Never bypass schema validation.
 
 ## 2. CI and release gates
@@ -32,7 +32,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 - Earlier main run [46824520982](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46824520982) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46824643094) passed on `7aca27aab9c950666027875522f4b0dccd93d1e5`.
 - [PR #60 checks](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/47187213096) passed on `b98edcdc4458ed1ae9bdf14d08a6a4fec75c4707`, including Browser ZIP. [Main run 47187597846](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/47187597846) on `bf9a2caec2b07477e5278af55a2d581fae5833c4` passed 318 tests and the wheel build on all three versions.
 - [PR #61 tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51310428442), [preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51310428452) and [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/61#issuecomment-7989177116) passed on `0ca99fa8932e8b94c16fdeca349e0985e9fbfb3d`. [Main run 51310989144](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51310989144) passed 322 tests and built the wheel on each of Python 3.11, 3.12 and 3.14.
-- Browser ZIP download is required on pull requests and skipped on push (PR #47). [Issue #62](https://github.com/ClayAllan/SiliconWolfVillage/issues/62) tracks running the synthetic two-session v6 regression in the same job.
+- [PR #63](https://github.com/ClayAllan/SiliconWolfVillage/pull/63) closed [#62](https://github.com/ClayAllan/SiliconWolfVillage/issues/62). The required PR job `Browser ZIP download` now runs both ZIP downloads and synthetic two-session v6 recovery. [Both steps passed](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51314465589/job/158521740577). Push runs skip this job. [Main run 51314966159](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51314966159) passed 322 tests and built the wheel on each of Python 3.11, 3.12 and 3.14.
 - Full-app Chromium zero-API preview is a separate PR check.
 - Deployment smoke must confirm the exact expected READY marker. HTTP 200 alone is insufficient.
 - Code changes go through isolated branches and PRs; request Codex review on the exact final HEAD before merge.
@@ -60,6 +60,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 | #59 | Close the status synchronization loop | Merged |
 | #60 | Add seven human action form tests | Merged |
 | #61 | Select new v6 saves and imports, add browser recovery and comparison tools, record DEC-002 | Merged |
+| #63 | Run synthetic v6 recovery on PRs and check save selection after rejected uploads | Merged |
 
 SWV-AUD-010 is complete and is not pending work.
 
@@ -71,7 +72,7 @@ SWV-AUD-010 is complete and is not pending work.
 
 ## 5. Next actions
 
-1. Check [#62](https://github.com/ClayAllan/SiliconWolfVillage/issues/62) and its linked PR for the browser step, CI results and exact-HEAD review. Use the [local recovery regression](manuals/真人入座与存档线上验收清单.md) for changes to save UI or human turns.
+1. Check [#64](https://github.com/ClayAllan/SiliconWolfVillage/issues/64) for the Node.js 24 action updates. Verify the PR jobs and review, then check the deployment workflow on main after merge.
 2. Obtain Owner's explicit license choice before adding a LICENSE file.
 3. Resume the next prioritized audit items from the current audit records.
 4. Keep this file updated when the deployment state or next actions materially change.
