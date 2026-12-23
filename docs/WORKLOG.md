@@ -160,3 +160,9 @@ For each meaningful milestone, record:
 - What is still unverified and who/what must provide the next evidence.
 
 Never claim a manual acceptance, review, test, or deployment succeeded without a corresponding result. Do not store secrets or private game data.
+
+### 2026-12-23 UTC · Remote spectator exit
+
+- [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) follow-up on main `b0648dc9877b0deac96e3d26440ccf2360ad5129`. The previous Exit button cleared local state but left the observer token valid and the slot occupied.
+- `15dcfaddd84a037d2d62834c7a22d2d737b12c7c` releases only the matching token and browser through the existing registry. The invitation, other spectators and idle deadline remain unchanged. No change to disconnect policy or permissions.
+- 15 remote service/UI tests passed. On loopback, a 390 px Chromium touch session joined and explicitly exited 35 times with one invitation, beyond the 32 concurrent slots. Closure and credential residue checks passed. No production action or live player acceptance. CI and review tracked on the draft PR.

@@ -2,7 +2,9 @@
 
 > Snapshot date: 2026-12-23 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `3091b4ea41d5fcdf2954b696276ba4180a494a27`
+> Main SHA at snapshot: `b0648dc9877b0deac96e3d26440ccf2360ad5129`
+
+Pending review for [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102): explicit spectator exit releases the corresponding remote session. Loopback verification only. The deployed site and optional cross-network checklist are unchanged.
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
