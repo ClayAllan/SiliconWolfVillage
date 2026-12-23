@@ -142,7 +142,7 @@ class CampusTests(unittest.TestCase):
         self.assertNotIn("synthetic-campus", json.dumps(manager.export_state()))
 
     def test_only_campus_deepseek_diagnostic_disables_thinking_explicitly(self):
-        self.create.return_value = completion('{"vote_target":2}')
+        self.create.side_effect = [completion('{"vote_target":2}') for _ in buaa.MODELS]
         for model in buaa.MODELS:
             manager = AgentManager(**{**self.options, "good_model": model})
             self.addCleanup(manager.shutdown)
