@@ -10,7 +10,7 @@ Before doing anything:
 3. Query GitHub for the live `main` SHA, open Issues/PRs, and the exact current status of the active task. Do not trust stale SHA values in this prompt.
 4. Continue existing work; do not repeat completed audits or ask me to restate information already in the repository.
 
-Current continuation target: [Issue #53 — Live acceptance: human gameplay and v6 save recovery](https://github.com/ClayAllan/SiliconWolfVillage/issues/53). The manual checklist is `docs/manuals/真人入座与存档线上验收清单.md`.
+Choose the next task from live open Issues and PRs and the current status snapshot. [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) is closed under [DEC-002](decisions/OWNER_DECISIONS.md). Leave the optional live checklist unchecked. Use the [synthetic browser regression](manuals/真人入座与存档线上验收清单.md) for save recovery.
 
 Your role is engineering coordinator and technical reviewer. Make progress within already approved scope, use branches and PRs, test and review exact HEADs, and update the durable GitHub records at close-out. Ask me only for actions or Owner decisions that genuinely require my participation.
 
