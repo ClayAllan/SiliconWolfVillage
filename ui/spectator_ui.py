@@ -316,6 +316,98 @@ def spectator_entry(st, room_id):
     schedule_page_refresh(st, True, 0.75 if playing else 1.5)
 
 
+_EVENT_NAMES = {"player": "玩家发言", "judge": "法官播报", "votechart": "投票", "win": "胜负公布"}
+
+
+def _matching_positions(events, kind, seat, keyword):
+    """Return offsets in the loaded public window, never raw archive offsets."""
+    query = keyword.strip().casefold()
+    positions = []
+    for i, row in enumerate(events):
+        if row["kind"] not in _EVENT_NAMES or (kind and row["kind"] != kind):
+            continue
+        if seat and (row["kind"] != "player" or row.get("seat") != seat):
+            continue
+        content = row.get("title" if row["kind"] == "votechart" else "text", "")
+        if query and query not in content.casefold() and query not in row.get("phase", "").casefold():
+            continue
+        positions.append(i)
+    return positions
+
+
+def _review_event(st, position, row):
+    seq = f" · #{row['seq']}" if row.get("seq") else ""
+    phase = row.get("phase") or "阶段未记录"
+    prefix = f"位置 {position + 1}{seq} · {phase}"
+    if row["kind"] == "votechart":
+        st.text(f"{prefix} · 投票 · {row['title']}")
+        st.json({"票型": row["votes"], "票重合计": row["totals"],
+                 "出局座位": row["winner"], "警长": row["sheriff"]})
+    else:
+        source = f"{row['seat']} 号" if row["kind"] == "player" and row.get("seat") else _EVENT_NAMES[row["kind"]]
+        st.text(f"{prefix} · {source}：{row['text']}")
+
+
+def _review_timeline(st, events, key):
+    st.markdown("**公开事件时间线**")
+    st.caption(f"已载入 {len(events)} 条公开事件。仅在此窗口内查找，位置按筛选前的顺序标注。")
+    ss = st.session_state
+    match_key = key + "_match"
+
+    def clear():
+        ss[key + "_kind"] = ""
+        ss[key + "_seat"] = 0
+        ss[key + "_query"] = ""
+        ss[match_key] = 1
+
+    def move(number=1):
+        ss[match_key] = number
+
+    columns = st.columns([1, 1, 2])
+    kind = columns[0].selectbox("事件类型", ["", *_EVENT_NAMES],
+                                format_func=lambda k: _EVENT_NAMES.get(k, "全部事件"),
+                                key=key + "_kind", on_change=move)
+    seats = sorted({r["seat"] for r in events if r["kind"] == "player" and r.get("seat")})
+    seat = columns[1].selectbox("发言席位", [0, *seats],
+                                format_func=lambda n: f"{n} 号" if n else "全部席位",
+                                key=key + "_seat", on_change=move,
+                                help="指定席位时仅匹配该玩家的公开发言。")
+    keyword = columns[2].text_input("关键词", max_chars=100, key=key + "_query",
+                                    placeholder="发言、播报、阶段或投票标题", on_change=move)
+    filtered = bool(kind or seat or keyword.strip())
+    st.button("清空筛选", key=key + "_clear", on_click=clear, disabled=not filtered)
+    if not filtered:
+        end = st.number_input("定位到事件序号", min_value=1, max_value=len(events),
+                              value=len(events), step=1, key=key + "_position")
+        with st.container(height=300):
+            for index in range(max(0, end - 10), end):
+                _review_event(st, index, events[index])
+        return
+
+    matches = _matching_positions(events, kind, seat, keyword)
+    if not matches:
+        hint = "指定席位只查玩家发言，请改选「全部席位」。" if seat and kind not in ("", "player") else "可调整条件或清空筛选。"
+        st.info("没有匹配的公开事件。" + hint)
+        return
+    count = len(matches)
+    st.caption(f"匹配 {count} 条 · 可按匹配顺序定位")
+    nav = st.columns(3, vertical_alignment="bottom")
+    number = nav[0].number_input("匹配序号", min_value=1, max_value=count, step=1, key=match_key)
+    nav[1].button("上一条匹配", key=key + "_prev", disabled=number <= 1,
+                  on_click=move, args=(number - 1,))
+    nav[2].button("下一条匹配", key=key + "_next", disabled=number >= count,
+                  on_click=move, args=(number + 1,))
+    if not 1 <= number <= count:
+        st.info("请重新选择匹配序号。")
+        return
+    index = matches[number - 1]
+    _review_event(st, index, events[index])
+    with st.expander("查看相邻公开事件（前后各两条）"):
+        for pos in range(max(0, index - 2), min(len(events), index + 3)):
+            if pos != index:
+                _review_event(st, pos, events[pos])
+
+
 def owner_panel(st, replay_root):
     registry = get_registry()
     ss = st.session_state
@@ -415,6 +507,7 @@ def owner_panel(st, replay_root):
                 try:
                     ss["structured_review_path"] = str(selected_archive)
                     ss["structured_review_data"] = load_archive_review(replay_root, selected_archive)
+                    ss["structured_review_scope"] = uuid.uuid4().hex
                     st.success("已读取只读复盘；未发起模型请求，也未修改档案。")
                 except (OSError, ValueError, UnicodeError) as error:
                     ss.pop("structured_review_path", None)
@@ -423,8 +516,8 @@ def owner_panel(st, replay_root):
             review = ss.get("structured_review_data")
             if review and ss.get("structured_review_path") == str(selected_archive):
                 meta = review["metadata"]
-                st.subheader(f"{meta.get('board_name') or '未知板子'} · {meta.get('winner') or '未决胜负'}")
-                st.caption(
+                st.text(f"{meta.get('board_name') or '未知板子'} · {meta.get('winner') or '未决胜负'}")
+                st.text(
                     f"对局 {meta.get('game_id') or '未知'} · {meta.get('status') or '未知状态'} · "
                     f"第 {meta.get('day') if meta.get('day') is not None else '未知'} 天 · "
                     f"开始 {meta.get('started_at') or '未知时间'}"
@@ -445,33 +538,17 @@ def owner_panel(st, replay_root):
                             f"（{metric['numerator'] if metric['numerator'] is not None else '—'} / "
                             f"{denominator if denominator is not None else '—'}）"
                         )
-                        st.write(f"- **{metric['label']}：{shown}** {count}。{metric['definition']}")
+                        st.text(f"{metric['label']}：{shown} {count}。{metric['definition']}")
                 if review["prompt_tuning_flags"]:
                     st.markdown("**复盘线索**")
                     for flag in review["prompt_tuning_flags"]:
-                        st.write(f"- {flag}")
+                        st.text(f"• {flag}")
                 events = review["events"]
                 if review["issue"]:
                     st.caption(review["issue"])
                 if events:
-                    st.markdown("**公开事件时间线**")
-                    st.caption(f"当前载入 {len(events)} 条公开事件；该视图不读取私密推理、隐藏状态或 API 原始响应。")
-                    event_pos = st.number_input(
-                        "定位到事件序号", min_value=1, max_value=len(events),
-                        value=len(events), step=1,
-                        key="structured_review_event_" + selected_archive.name,
-                    )
-                    with st.container(height=300):
-                        for row in events[max(0, int(event_pos) - 10):int(event_pos)]:
-                            prefix = f"#{row['seq']} " if row.get("seq") else ""
-                            phase = row.get("phase") or "阶段未记录"
-                            if row["kind"] == "votechart":
-                                st.markdown(f"**{prefix}{phase} · {row['title']}**")
-                                st.json({"票型": row["votes"], "票重合计": row["totals"],
-                                         "出局座位": row["winner"], "警长": row["sheriff"]})
-                            else:
-                                seat = f"{row['seat']} 号" if row.get("seat") else "法官"
-                                st.text(f"{prefix}{phase} · {seat}：{row['text']}")
+                    scope = ss.setdefault("structured_review_scope", uuid.uuid4().hex)
+                    _review_timeline(st, events, "review_" + scope)
                 else:
                     st.caption("没有可展示的公开事件；可继续查看下方复盘摘要。")
                 st.markdown("**完整复盘摘要（按纯文本展示）**")

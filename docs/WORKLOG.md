@@ -104,6 +104,11 @@
 - [PR #79](https://github.com/ClayAllan/SiliconWolfVillage/pull/79) merged as `07cbf997e05a96a6caed7a70c8f645e351a4b339` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/79#issuecomment-7993433046) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51337851568) on `717d14c676a4ab9111d7eaab8526fb22a549a744`. [Main CI 51338233080](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51338233080) passed 341 tests and wheels per version. [Smoke 51338493644](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51338493644) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#78](https://github.com/ClayAllan/SiliconWolfVillage/issues/78).
 - [#80](https://github.com/ClayAllan/SiliconWolfVillage/issues/80) restores phase seeking per §7.2. Local Chromium exercised a synthetic public invitation, playback, phase seek, next event, live return and revocation. See the issue for final checks.
 
+## 2026-12-23 — Seek to authorized replay phase boundaries
+
+- [PR #81](https://github.com/ClayAllan/SiliconWolfVillage/pull/81) merged as `3be421239195045a6c8f9890c6d1f053f7387f70` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/81#issuecomment-7993940513) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51341107696) on `5165561aa3c819cdbb891198bbbf335e6320e70d`. [Main CI 51341626592](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51341626592) passed 346 tests and wheels per version. [Smoke 51341888434](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51341888434) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#80](https://github.com/ClayAllan/SiliconWolfVillage/issues/80).
+- [#82](https://github.com/ClayAllan/SiliconWolfVillage/issues/82) adds speech, vote and keyword filters. Local Chromium checked match navigation, adjacent public context, empty results and switching archives with no remote image loads. See the issue for final evidence.
+
 ## Append new entries
 
 For each meaningful milestone, record:
