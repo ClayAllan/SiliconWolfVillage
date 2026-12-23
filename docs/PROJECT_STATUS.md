@@ -2,7 +2,7 @@
 
 > Snapshot date: 2026-12-23 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `170684a3167e073516d83a6bbba8ce7a0158ad53`
+> Main SHA at snapshot: `a920d8516009ba29250e865dbcf8118099c6899c`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
@@ -16,7 +16,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
   - Smoke run [46813872605](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46813872605): same exact READY marker, HTTP 200, exact build confirmed.
 - PR #48 removed temporary public diagnostics and changed the marker to `SWV-20261202-PR48-SAVE-READY-V1`.
 - PR #48 smoke run [46814697467](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46814697467) confirmed `SWV-20261202-PR48-SAVE-READY-V1` and HTTP 200. Subsequent changes through PR #60 left that runtime marker unchanged.
-- [Deployment smoke 51343001206](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51343001206) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1` in the run for #83. The marker covers save API readiness. It does not distinguish UI changes.
+- [Deployment smoke 51344491242](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51344491242) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1` in the run for #85. The marker covers save API readiness. It does not distinguish UI changes.
 - The app fails closed: if the complete v6 validation API cannot load, save import/restore/export remain disabled. Never bypass schema validation.
 
 ## 2. CI and release gates
@@ -44,6 +44,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 - [PR #79](https://github.com/ClayAllan/SiliconWolfVillage/pull/79) — Guide first-game setup, seating and actions. [Main CI 51338233080](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51338233080) passed 341 tests and wheel builds on each Python version. [Issue #78](https://github.com/ClayAllan/SiliconWolfVillage/issues/78) closed after deployment verification.
 - [PR #81](https://github.com/ClayAllan/SiliconWolfVillage/pull/81) — Seek to authorized replay phase boundaries. [Main CI 51341626592](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51341626592) passed 346 tests and wheel builds on each Python version. [Issue #80](https://github.com/ClayAllan/SiliconWolfVillage/issues/80) closed after deployment verification.
 - [PR #83](https://github.com/ClayAllan/SiliconWolfVillage/pull/83) — Filter the loaded public archive timeline. [Main CI 51342782559](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51342782559) passed 349 tests and wheel builds on each Python version. [Issue #82](https://github.com/ClayAllan/SiliconWolfVillage/issues/82) closed after deployment verification.
+- [PR #85](https://github.com/ClayAllan/SiliconWolfVillage/pull/85) — Bind each human action to its single seat (H0). [Main CI 51344234040](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51344234040) passed 356 tests and wheel builds on each Python version. [Issue #84](https://github.com/ClayAllan/SiliconWolfVillage/issues/84) closed after deployment verification.
 - Deployment smoke must confirm HTTP 200 and the exact visible READY marker on the same navigation. See the [deployment audit](audits/2026-12-02-streamlit-deployment-recovery.md).
 - Code changes go through isolated branches and PRs; request Codex review on the exact final HEAD before merge.
 
@@ -81,18 +82,19 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 | #79 | Guide first-game setup, seating and actions | Merged |
 | #81 | Seek to authorized replay phase boundaries | Merged |
 | #83 | Filter the loaded public archive timeline | Merged |
+| #85 | Bind each human action to its single seat (H0) | Merged |
 
 SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and the [MIT License](../LICENSE) from #77.
 
 ## 4. Remaining project work
 
-1. [#84](https://github.com/ClayAllan/SiliconWolfVillage/issues/84) tracks H0 single-seat action binding under [DEC-005](decisions/OWNER_DECISIONS.md).
+1. [#86](https://github.com/ClayAllan/SiliconWolfVillage/issues/86) tracks H1 local player grants under [DEC-006](decisions/OWNER_DECISIONS.md).
 2. The Owner waived the ten live checks in [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) under [DEC-002](decisions/OWNER_DECISIONS.md). They remain unperformed. The local two-session Chrome regression uses synthetic data and a simulated provider.
 3. [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) is closed as not planned. The #61 save panel caption “保存或导入成功后会自动选中新存档” was not checked by the production smoke.
 
 ## 5. Next actions
 
-1. Check [#84](https://github.com/ClayAllan/SiliconWolfVillage/issues/84) and its linked PR for final checks and post-merge evidence.
+1. Check [#86](https://github.com/ClayAllan/SiliconWolfVillage/issues/86) and its linked PR for final checks and post-merge evidence.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Resume the next prioritized audit items from the current audit records.
 4. Keep this file updated when the deployment state or next actions materially change.

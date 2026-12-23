@@ -60,6 +60,16 @@
 - **Constraints:** H1 and later stages remain outside this decision. No new seats, grants, network access, model charges, rules, privacy or save changes.
 - **Evidence:** Owner selection in the project session, tracked in [#84](https://github.com/ClayAllan/SiliconWolfVillage/issues/84).
 
+### DEC-006 — Local multiplayer H1–H4
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-23
+- **Owner selection:** “完成 H1–H4，允许在本机同一服务中实现多人邀请、独立入座、行动、私密频道隔离和断线处理，并用多个浏览器验证可玩”。
+- **Scope:** Extend DEC-005 to [H1–H4](../manuals/多人真人入局架构设计.md) within a single local service. Use independent invitations, a single engine and serial submissions, per-seat views, reconnect, audit and read-only replay. Verify with separate browsers and simulated agents.
+- **Constraints:** Loopback only, opt-in. No public or hosted multiplayer, real model charges, accounts, network or deployment changes, gameplay changes, spectator upgrades or save migrations. No automatic human substitutes. DEC-002 remains unchanged.
+- **Evidence:** Owner selection in the project session, tracked from [#86](https://github.com/ClayAllan/SiliconWolfVillage/issues/86).
+- **Supersedes:** Only the H0 implementation limit in DEC-005. Preserve its single-human mode.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:
