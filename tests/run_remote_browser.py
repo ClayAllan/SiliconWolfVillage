@@ -1,4 +1,5 @@
 """Exercise the real hosted entry on loopback, never the production site."""
+import argparse
 import os
 from pathlib import Path
 import secrets
@@ -15,6 +16,10 @@ from run_local_browser import ROOT, browser_channels, exercise, see, wait_for_se
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--long-recovery", action="store_true",
+                        help="Exercise spectator turnover and two real three-minute disconnections.")
+    args = parser.parse_args()
     # Keep the Streamlit config and entire application copy isolated from private user files.
     with tempfile.TemporaryDirectory() as folder, socket.socket() as sock:
         root = Path(folder)
@@ -54,7 +59,8 @@ with patch.object(game, "secrets", wraps=secrets) as source:
                 try:
                     for channel in browser_channels():
                         browsers.append(pw.chromium.launch(channel=channel))
-                    credentials = exercise(browsers, url + "?play=remote", remote_key=key)
+                    credentials = exercise(browsers, url + "?play=remote", remote_key=key,
+                                           long_recovery=args.long_recovery)
                     assert not any(root.rglob("runtime.log*"))
                     assert not any((root / name).exists() for name in ("saves", "replays"))
                     for file in root.rglob("*"):
