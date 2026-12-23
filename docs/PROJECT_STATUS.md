@@ -4,7 +4,9 @@
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
 > Main SHA at snapshot: `b0648dc9877b0deac96e3d26440ccf2360ad5129`
 
-This checkout follows the BUAA draft at `7fa002d5b967441f3117aee59e5cfb70fd84ee38`, based on `6e6e27368c1c4fdc2c3d54b2a42d717a538d4fc0`. The later main changes are not included in this worktree. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364026389) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364370160) succeeded on the snapshot above. Neither covers local campus changes.
+The [BUAA optimization handoff](reports/BUAA_OPTIMIZATION_HANDOFF.md) on `bench/buaa-96` preserves the ten commits through `aae293761fedd5675e290abda02787c201078f85`. Draft #96 remains conflicted. Cloud Codex should integrate separately and recheck the resulting head.
+
+This checkout follows the BUAA draft at `7fa002d5b967441f3117aee59e5cfb70fd84ee38`, based on `6e6e27368c1c4fdc2c3d54b2a42d717a538d4fc0`. The later main changes are not included in this worktree. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364026389) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364370160) succeeded on the snapshot above. Neither covers the benchmark branch.
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
@@ -104,7 +106,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 5. Next actions
 
-1. Reconcile this local benchmark branch with current main and draft [#96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96) before any merge. Require new checks and review for the final head. Investigate long-request timeouts and the two HTTP 403 responses without reposting rejected content.
+1. Reconcile the benchmark branch with current main and draft [#96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96) before any merge. Require new checks and review for the final head. Investigate long-request timeouts and the two HTTP 403 responses without reposting rejected content.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Resume the next prioritized audit items from the current audit records.
 4. Keep this file updated when the deployment state or next actions materially change.

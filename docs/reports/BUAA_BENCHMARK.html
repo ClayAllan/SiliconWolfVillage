@@ -1,0 +1,2126 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>北航校园版｜硅基狼村性能实测</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#142f36;font:16px/1.75 'Microsoft YaHei',sans-serif}
+main{width:min(1200px,96%);margin:auto;padding:36px 1% 100px}
+header{padding:32px 36px;border-radius:16px;background:#10383c;color:white}
+header p{color:#c2dcd7;margin:4px 0}h1{font-size:clamp(24px,3vw,40px);line-height:1.35;margin:12px 0}
+h2{margin-top:36px;border-top:1px solid #cedbd8;padding-top:22px}h3{margin-top:30px}a{color:#007269}
+section,.scroll{overflow-x:auto;background:white;border-radius:12px;border:1px solid #dfe6e4;margin:14px 0}section{padding:20px}
+table{font-size:14px;white-space:nowrap;width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:9px 12px;text-align:right;border-bottom:1px solid #e6ecea}td:first-child,th:first-child{text-align:left}
+th{background:#deebe8;color:#173d3b}tr:hover{background:#f2f9f7}code{word-break:break-all}
+.row{display:grid;grid-template-columns:215px minmax(190px,1fr) 90px;align-items:center;gap:12px;min-width:560px;font-size:14px;margin:12px 0}
+.bar{background:#16877c;height:18px;border-radius:3px}.track{background:#eff4f2}
+small{color:#486767}button{cursor:pointer;padding:9px 13px;border:1px solid #b2cbc6;background:white;color:#104f50;border-radius:6px;margin:3px}
+button.active{background:#104f50;color:#fff}svg{max-width:100%;min-width:600px;display:block}svg text{font-size:13px;fill:#4a6466}
+svg circle:hover{r:6;fill:#c17124}summary{cursor:pointer;font-weight:bold}
+@media print{section,.scroll{overflow:visible;break-inside:avoid}table{font-size:8px}td,th{padding:3px}main{width:100%}button{display:none}}
+main li{overflow-wrap:anywhere}
+</style><main>
+<header><p>SiliconWolfVillage　/　北航校园版　·　PR #96</p><h1>真实模型与对局性能实测</h1>
+<p>已结算或返回错误的推理请求 366 次　·　回执 1,671,751 Token　·　额度上限 1,000,000,000 Token</p></header>
+<h2>四组实测，一局正常结束</h2>
+<p>北京时间 2026 年 12 月 23 日 23:19 至 24 日 01:39，约 2 小时 20 分钟。按提前半小时的要求，截止时间调至 01:49:10。仅使用校内网关、学校免费额度和合成局。网关再次拒绝请求后，所有真实请求均已停止。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>局次</th>
+<th>好人 / 狼人</th>
+<th>用时</th>
+<th>结果</th>
+<th style="text-align: right;">有回执的 Token</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Qwen / Qwen</td>
+<td>39 分 40 秒</td>
+<td>第 4 天好人胜，无兜底</td>
+<td style="text-align: right;">364,183</td>
+</tr>
+<tr>
+<td>2</td>
+<td>DeepSeek / DeepSeek</td>
+<td>38 分 26 秒</td>
+<td>第 2 天收到 HTTP 403</td>
+<td style="text-align: right;">664,016</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Qwen / DeepSeek</td>
+<td>32 分 24 秒</td>
+<td>第 2 天因第 4 局触发共享保护而停止</td>
+<td style="text-align: right;">480,316</td>
+</tr>
+<tr>
+<td>4</td>
+<td>DeepSeek / Qwen</td>
+<td>8 分 22 秒</td>
+<td>第 1 天再次收到 HTTP 403</td>
+<td style="text-align: right;">116,785</td>
+</tr>
+</tbody>
+</table></div>
+<p>Qwen 指 qwen3.5-122b-a10b，DeepSeek 指北航 deepseek-v4-flash-0731。第 2 局的原参数试跑单独计量。第 3 局本身出现过一次超时，未收到 403。第 4 局的拒绝原因尚未确定。未完成局保留已观察到的行动，均没有胜方。仅凭第一局不能估算模型胜率。</p>
+<p><strong>计量</strong>　五款模型的 15 次串行请求均返回 200，其中 13 次输出合法投票。全流程含并发、网页、短诊断、对照和完整或中断的对局，共 366 次推理请求。362 次 HTTP 200，2 次超时，2 次 HTTP 403，未见 HTTP 429。后四次异常均来自北航 DeepSeek。输入 1,618,641，输出 53,110，回执共 <strong>1,671,751 Token</strong>。四次无回执另保守预留 135,728，合计 1,807,479，仍低于原 200 万上限。预留不代表实际扣费。</p>
+<p><strong>主要耗时</strong>　第一局的 80 次请求累计约 39 分 33 秒，整局约 39 分 40 秒。Python 引擎推进调用累计约 3.74 秒，其他耗时包括采样与调度。该局按顺序请求，没有证据支持改变行动顺序。首屏、轮询与重绘值得优化，但它们无法解释长局的大部分等待。真实页面观察到第 392 秒，未发现页面错误或重连。这个观察窗口不能验证数小时的连续稳定性。</p>
+<h2>如何选择校园模型</h2>
+<p>优先试用 <strong>qwen3.5-122b-a10b</strong>，双方使用同一模型，默认手动推进。它的三次短投票均合法，每次只用 56 Token。第二选择为北航网关的 <strong>deepseek-v4-flash-0731</strong>，需要用户主动选择，不自动回退。短投票速度不能保证多人长局速度，也不足以证明胜率或逻辑质量优势。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>参数</th>
+<th>建议</th>
+<th>依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>网关与凭证</td>
+<td>只用北航固定网关和校园凭证</td>
+<td>禁止重定向、系统代理环境变量和其他提供商回退</td>
+</tr>
+<tr>
+<td>基础比较</td>
+<td>温度 0.2，输出上限 256，串行</td>
+<td>控制比较条件，GLM 出现 2 次截断</td>
+</tr>
+<tr>
+<td>连接诊断</td>
+<td>温度 0，60 秒内，不重试</td>
+<td>北航 DeepSeek 诊断固定关闭思考，正式游戏用启动参数选择</td>
+</tr>
+<tr>
+<td>实际对局</td>
+<td>温度 0.8，每行动共用 180 秒，最多两次尝试</td>
+<td>保留正式游戏原有策略，未证实进一步缩减输出安全</td>
+</tr>
+<tr>
+<td>输出上限</td>
+<td>常规行动 8192，快速行动 4096，定序和确认 256，摘要 1200</td>
+<td>配额按回执计，削减上限可能增加修复和兜底</td>
+</tr>
+<tr>
+<td>并发</td>
+<td>同一局按引擎顺序处理，基准脚本全局上限 4</td>
+<td>2、4 并发小样本均未显示延迟优势</td>
+</tr>
+</tbody>
+</table></div>
+<p>使用北航 DeepSeek 时建议执行 <code>python buaa_play.py --disable-ds-thinking</code>，再在界面中选择该模型。这个选项只影响指定的校园模型。若只用 Qwen，直接执行 <code>python buaa_play.py</code>。以上建议不自动更改用户选项。</p>
+<h2>已验证的改动</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>对照</th>
+<th>改动后</th>
+<th>解读</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>狼队落刀输入</td>
+<td>535 Token</td>
+<td>307 Token</td>
+<td>三组真实合成投票，减少 42.6%，六次均合法。P50 从 15.67 秒到 16.16 秒，没有观察到提速</td>
+</tr>
+<tr>
+<td>北航 DeepSeek 短诊断</td>
+<td>平均 311 Token</td>
+<td>每次 49 Token</td>
+<td>减少 84.2%，P50 从 5.20 秒到 0.84 秒。最慢样本仍超过 10 秒</td>
+</tr>
+<tr>
+<td>等待结果收取</td>
+<td>894.39 毫秒</td>
+<td>0.16 毫秒</td>
+<td>六组固定完成时刻的额外等待中位数，不含模型生成</td>
+</tr>
+<tr>
+<td>页面接收量</td>
+<td>418,201 字节</td>
+<td>137,877 字节</td>
+<td>两轮 Chrome 离线对照平均值，18 秒窗口减少 67.0%</td>
+</tr>
+<tr>
+<td>页面接收帧</td>
+<td>1,732 帧</td>
+<td>587 帧</td>
+<td>保持 1.5 秒检测进度，纯 AI 模式同一等待最多连续跳过三次整页刷新</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>时延边界</strong>　实测网关模型清单首次 GET 约 9.82 毫秒，校园令牌状态查询约 17.07 毫秒，包含建连及轻量服务处理。推理请求的首包还包含排队、预填充和网络等待。网关未提供独立计时，不从总耗时硬减一个固定网络值来估算 GPU 时间。正式游戏的 HTTP 计时包含传输、排队和推理。局内时长另包含 SDK、Python、轮询与统计开销。</p>
+<p><strong>浏览器</strong>　三次零 API 示例首屏就绪中位数 2.01 秒，进入固定示例中位数 0.68 秒。真实校园模式的 Chrome 首次内容绘制 1.19 秒，示例按钮可见 3.49 秒，连接诊断点击到用量显示 11.33 秒，HTTP 请求 10.56 秒。剩余时间包含脚本等待、Streamlit 和浏览器处理。注入一次本地 503 后再次点击恢复。真实模式操作了单步、跳过、自动、暂停、继续，完成模型发言与落刀、保存、导出复盘、恢复和两分钟静置。另用离线合成 AI 测试真人席位公开发言和放逐投票，验证票型图显示。没有执行真人联机验收。</p>
+<p><strong>可比性</strong>　代码起点为 PR #96 的 7fa002d5。第一局和第二局原参数试跑沿用原始请求内容。重开第二局及两局混合阵营使用纪要去重，北航 DeepSeek 显式关闭思考。网页与整局共用预算，整局直接推进 Python 引擎。独立真实 A/B 与第一局部分时间重叠。第四局在第三局进入放逐投票后启动，二者独立推进并共享并发和时间限制。校园负载和采样差异都会影响耗时。没有等量的优化前后整局重复实验。</p>
+<p><strong>恢复能力</strong>　第二局原参数试跑 5 次行动，1 次超时并触发兜底。按相同种子重开，前五次请求耗时中位数从 92.61 秒降到 17.12 秒。重开后第 104 次行动遇到 HTTP 403，引擎熔断，没有给出胜负。随后模型列表与令牌状态查询均为 200，独立短投票用时 11.45 秒，回执 49 Token。未重放被拒绝的请求。原始错误正文未持久化，具体原因未确认。</p>
+<p><strong>角色表现与逻辑边界</strong>　首局预言家完成三次查验、两次定序和一次警徽处理，守卫完成四次守护。没有发生可供配对的普通放逐投票。第二局的第一次完整放逐投票里，8 张好人非空票均指向狼人。第三局同样有 8 张好人非空票，均未指向狼人。第三局唯一能直接配对的明确表态与最终投票相符。仅凭这种一致性不能认定推理正确或某个模型更擅长识狼。分析只留数量、文本长度和投票关系，不留对话或内心推理，无法据此逐句评判语义质量。</p>
+<p><strong>长局记忆</strong>　第二局单次输入最高 10,975 Token，但没有发起模型摘要。当前触发条件是单个座位近期记忆达到 9,000 字符，公开证词、事实账本和当轮任务并不全部计入。单纯下调阈值未必能解决增长，可能另增摘要请求。各局内存只反映采样时的常驻集，不足以判定是否泄漏。</p>
+<h2>版本与验证边界</h2>
+<ul>
+<li>已同步 <a href="https://github.com/ClayAllan/SiliconWolfVillage/pull/96">PR #96</a> 的 7fa002d5b967441f3117aee59e5cfb70fd84ee38，确认包含 buaa_play.py。优化和脚本保存在独立分支 bench/buaa-96，本轮代码截至 c00858a5472eae1c16d697fa59b26e9cd96123f2。没有推送、合并或部署。</li>
+<li>本地 Python 3.12.3 在 695317e 进行 388 项测试，383 项通过，5 项跳过。另完成 wheel 构建和 ZIP 浏览器检查。双会话恢复测试曾间歇失败，等待单步按钮唯一后，在 72c1468 上连续两次通过。</li>
+<li>在 72c1468 启动的单进程全量复测出现 1 个错误，输出尾部未保留错误用例名。随后按模块分为 47、67、127、147 项四组复测，383 项通过，5 项跳过。未复现的单进程错误仍待定位。后续只改了报告绘图、测试批处理的失败返回值与对应检查。最终独立离线检查 9 项通过。</li>
+<li>报告在 1440 与 390 像素视口验证了四项排序与各局八张趋势图。缺回执处不画输入量。现有 CI 只覆盖远程版本，尚无本地修改对应的远程 CI 或审查。回归未更改游戏规则、权限、身份隔离或存档格式。真人操作流程使用模拟 AI 单独测试，不能视作多人真人验收。</li>
+</ul>
+<h2>后续版本路线</h2>
+<ol>
+<li><strong>先排查网关拒绝原因。</strong> 向平台核实模型授权、请求限制与可用时段。恢复后用新合成数据做一次短请求及一次长请求检查，再依次补跑第二至第四局。保持原有停止保护。</li>
+<li><strong>控制长局输入。</strong> 逐项测量公开证词、事实账本、历史决策和当前提示的 Token 占比。保留公开来源和接收范围。仅去除可证明完全重复的文本。先用回归验证完整证据，再考虑调整 9000 字符的摘要触发阈值。</li>
+<li><strong>再测等待和额度。</strong> 对两款候选分别做多时段、相同角色指令、相同温度的交替采样。记录排队与缓存指标，若平台未返回则标为未知。评估是否降低短行动输出上限，保留原始失败分类和超时不重试策略。</li>
+<li><strong>扩大稳定性验证。</strong> 在独立预算下补足交叉阵营、不同发牌种子和更长的网页观察。对内存峰值、回收后基线、暂停恢复和长时间浏览做持续回归。只在证明不存在依赖的情况下评估并行，保留真人权限、身份隔离与存档校验。</li>
+</ol>
+<h2>模型速度与协议表现</h2><section><div id="buttons">
+<button onclick="show(0)">总耗时中位数（秒）</button>
+<button onclick="show(1)">首包中位数（秒）</button>
+<button onclick="show(2)">合法投票率（%）</button>
+<button onclick="show(3)">平均消耗（Token）</button>
+</div>
+<div class="bars">
+<div class="row"><span>qwen3.5-122b-a10b</span><div class="track"><div class="bar" style="width:8.356%"></div></div><b>1.35</b></div>
+<div class="row"><span>deepseek-v4-flash-0731</span><div class="track"><div class="bar" style="width:13.573%"></div></div><b>2.19</b></div>
+<div class="row"><span>GLM-5.3-Flash-hangzhou</span><div class="track"><div class="bar" style="width:46.788%"></div></div><b>7.55</b></div>
+<div class="row"><span>Qwen3.8-27B-W4A8</span><div class="track"><div class="bar" style="width:57.794%"></div></div><b>9.33</b></div>
+<div class="row"><span>Qwen3.8-Flash-Next</span><div class="track"><div class="bar" style="width:100.000%"></div></div><b>16.14</b></div>
+</div>
+<div class="bars">
+<div class="row"><span>qwen3.5-122b-a10b</span><div class="track"><div class="bar" style="width:5.633%"></div></div><b>0.61</b></div>
+<div class="row"><span>GLM-5.3-Flash-hangzhou</span><div class="track"><div class="bar" style="width:6.762%"></div></div><b>0.73</b></div>
+<div class="row"><span>deepseek-v4-flash-0731</span><div class="track"><div class="bar" style="width:6.954%"></div></div><b>0.75</b></div>
+<div class="row"><span>Qwen3.8-27B-W4A8</span><div class="track"><div class="bar" style="width:54.583%"></div></div><b>5.90</b></div>
+<div class="row"><span>Qwen3.8-Flash-Next</span><div class="track"><div class="bar" style="width:100.000%"></div></div><b>10.81</b></div>
+</div>
+<div class="bars">
+<div class="row"><span>Qwen3.8-27B-W4A8</span><div class="track"><div class="bar" style="width:100.000%"></div></div><b>100.00</b></div>
+<div class="row"><span>Qwen3.8-Flash-Next</span><div class="track"><div class="bar" style="width:100.000%"></div></div><b>100.00</b></div>
+<div class="row"><span>qwen3.5-122b-a10b</span><div class="track"><div class="bar" style="width:100.000%"></div></div><b>100.00</b></div>
+<div class="row"><span>deepseek-v4-flash-0731</span><div class="track"><div class="bar" style="width:100.000%"></div></div><b>100.00</b></div>
+<div class="row"><span>GLM-5.3-Flash-hangzhou</span><div class="track"><div class="bar" style="width:33.333%"></div></div><b>33.33</b></div>
+</div>
+<div class="bars">
+<div class="row"><span>qwen3.5-122b-a10b</span><div class="track"><div class="bar" style="width:19.741%"></div></div><b>56.00</b></div>
+<div class="row"><span>Qwen3.8-Flash-Next</span><div class="track"><div class="bar" style="width:64.042%"></div></div><b>181.67</b></div>
+<div class="row"><span>Qwen3.8-27B-W4A8</span><div class="track"><div class="bar" style="width:64.512%"></div></div><b>183.00</b></div>
+<div class="row"><span>deepseek-v4-flash-0731</span><div class="track"><div class="bar" style="width:85.311%"></div></div><b>242.00</b></div>
+<div class="row"><span>GLM-5.3-Flash-hangzhou</span><div class="track"><div class="bar" style="width:100.000%"></div></div><b>283.67</b></div>
+</div>
+<small>每款模型仅三次串行二选一投票。切换上方指标查看不同排序。</small></section>
+    <script>function show(n){document.querySelectorAll('.bars').forEach((b,i)=>b.hidden=i!==n);document.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('active',i===n))}show(0)</script>
+<h2>第 1 局逐请求变化</h2><section><small>横轴为请求序号。悬停查看单次值。输入量缺少回执时留空。</small>
+<p>请求总耗时（秒）</p><svg viewBox="0 0 1010 205" role="img" aria-label="请求总耗时（秒）">
+<path d="M65,168 H985" stroke="#dbe4e2"/><text x="54" y="173" text-anchor="end">0.0</text>
+<path d="M65,100.5 H985" stroke="#dbe4e2"/><text x="54" y="105.5" text-anchor="end">30.5</text>
+<path d="M65,33 H985" stroke="#dbe4e2"/><text x="54" y="38" text-anchor="end">61.0</text>
+<path stroke="#1a8279" stroke-width="2" fill="none" d="M65.0,123.2 L76.6,92.4 L88.3,79.4 L99.9,72.0 L111.6,49.1 L123.2,98.0 L134.9,75.6 L146.5,116.4 L158.2,100.1 L169.8,107.8 L181.5,112.0 L193.1,122.5 L204.7,114.7 L216.4,95.4 L228.0,107.4 L239.7,121.8 L251.3,83.4 L263.0,126.6 L274.6,111.0 L286.3,105.0 L297.9,137.0 L309.6,128.3 L321.2,101.9 L332.8,92.1 L344.5,83.4 L356.1,91.3 L367.8,125.8 L379.4,123.7 L391.1,123.8 L402.7,148.1 L414.4,127.2 L426.0,111.5 L437.7,108.3 L449.3,119.4 L460.9,126.3 L472.6,125.2 L484.2,137.9 L495.9,125.7 L507.5,94.7 L519.2,138.0 L530.8,103.5 L542.5,117.3 L554.1,71.7 L565.8,106.3 L577.4,92.5 L589.1,119.0 L600.7,101.3 L612.3,91.4 L624.0,108.0 L635.6,75.1 L647.3,85.7 L658.9,103.4 L670.6,75.1 L682.2,68.5 L693.9,89.5 L705.5,67.7 L717.2,33.0 L728.8,87.6 L740.4,66.6 L752.1,77.3 L763.7,98.0 L775.4,92.2 L787.0,49.5 L798.7,100.0 L810.3,120.0 L822.0,126.3 L833.6,130.2 L845.3,118.8 L856.9,103.1 L868.5,114.7 L880.2,131.2 L891.8,128.6 L903.5,94.0 L915.1,113.0 L926.8,87.1 L938.4,97.9 L950.1,100.2 L961.7,100.1 L973.4,102.6 L985.0,59.5"/>
+<circle cx="65.0" cy="123.2" r="2.8" fill="#1a8279"><title>第 1 次 · 20.25</title></circle>
+<text x="65.0" y="191" text-anchor="middle">1</text>
+<circle cx="76.6" cy="92.4" r="2.8" fill="#1a8279"><title>第 2 次 · 34.15</title></circle>
+<circle cx="88.3" cy="79.4" r="2.8" fill="#1a8279"><title>第 3 次 · 40.05</title></circle>
+<circle cx="99.9" cy="72.0" r="2.8" fill="#1a8279"><title>第 4 次 · 43.40</title></circle>
+<circle cx="111.6" cy="49.1" r="2.8" fill="#1a8279"><title>第 5 次 · 53.73</title></circle>
+<circle cx="123.2" cy="98.0" r="2.8" fill="#1a8279"><title>第 6 次 · 31.66</title></circle>
+<circle cx="134.9" cy="75.6" r="2.8" fill="#1a8279"><title>第 7 次 · 41.77</title></circle>
+<circle cx="146.5" cy="116.4" r="2.8" fill="#1a8279"><title>第 8 次 · 23.32</title></circle>
+<circle cx="158.2" cy="100.1" r="2.8" fill="#1a8279"><title>第 9 次 · 30.71</title></circle>
+<text x="158.2" y="191" text-anchor="middle">9</text>
+<circle cx="169.8" cy="107.8" r="2.8" fill="#1a8279"><title>第 10 次 · 27.23</title></circle>
+<circle cx="181.5" cy="112.0" r="2.8" fill="#1a8279"><title>第 11 次 · 25.29</title></circle>
+<circle cx="193.1" cy="122.5" r="2.8" fill="#1a8279"><title>第 12 次 · 20.55</title></circle>
+<circle cx="204.7" cy="114.7" r="2.8" fill="#1a8279"><title>第 13 次 · 24.11</title></circle>
+<circle cx="216.4" cy="95.4" r="2.8" fill="#1a8279"><title>第 14 次 · 32.81</title></circle>
+<circle cx="228.0" cy="107.4" r="2.8" fill="#1a8279"><title>第 15 次 · 27.37</title></circle>
+<circle cx="239.7" cy="121.8" r="2.8" fill="#1a8279"><title>第 16 次 · 20.90</title></circle>
+<circle cx="251.3" cy="83.4" r="2.8" fill="#1a8279"><title>第 17 次 · 38.25</title></circle>
+<text x="251.3" y="191" text-anchor="middle">17</text>
+<circle cx="263.0" cy="126.6" r="2.8" fill="#1a8279"><title>第 18 次 · 18.74</title></circle>
+<circle cx="274.6" cy="111.0" r="2.8" fill="#1a8279"><title>第 19 次 · 25.78</title></circle>
+<circle cx="286.3" cy="105.0" r="2.8" fill="#1a8279"><title>第 20 次 · 28.46</title></circle>
+<circle cx="297.9" cy="137.0" r="2.8" fill="#1a8279"><title>第 21 次 · 14.03</title></circle>
+<circle cx="309.6" cy="128.3" r="2.8" fill="#1a8279"><title>第 22 次 · 17.95</title></circle>
+<circle cx="321.2" cy="101.9" r="2.8" fill="#1a8279"><title>第 23 次 · 29.87</title></circle>
+<circle cx="332.8" cy="92.1" r="2.8" fill="#1a8279"><title>第 24 次 · 34.31</title></circle>
+<circle cx="344.5" cy="83.4" r="2.8" fill="#1a8279"><title>第 25 次 · 38.25</title></circle>
+<text x="344.5" y="191" text-anchor="middle">25</text>
+<circle cx="356.1" cy="91.3" r="2.8" fill="#1a8279"><title>第 26 次 · 34.68</title></circle>
+<circle cx="367.8" cy="125.8" r="2.8" fill="#1a8279"><title>第 27 次 · 19.07</title></circle>
+<circle cx="379.4" cy="123.7" r="2.8" fill="#1a8279"><title>第 28 次 · 20.04</title></circle>
+<circle cx="391.1" cy="123.8" r="2.8" fill="#1a8279"><title>第 29 次 · 19.97</title></circle>
+<circle cx="402.7" cy="148.1" r="2.8" fill="#1a8279"><title>第 30 次 · 9.01</title></circle>
+<circle cx="414.4" cy="127.2" r="2.8" fill="#1a8279"><title>第 31 次 · 18.45</title></circle>
+<circle cx="426.0" cy="111.5" r="2.8" fill="#1a8279"><title>第 32 次 · 25.52</title></circle>
+<circle cx="437.7" cy="108.3" r="2.8" fill="#1a8279"><title>第 33 次 · 26.97</title></circle>
+<text x="437.7" y="191" text-anchor="middle">33</text>
+<circle cx="449.3" cy="119.4" r="2.8" fill="#1a8279"><title>第 34 次 · 21.98</title></circle>
+<circle cx="460.9" cy="126.3" r="2.8" fill="#1a8279"><title>第 35 次 · 18.83</title></circle>
+<circle cx="472.6" cy="125.2" r="2.8" fill="#1a8279"><title>第 36 次 · 19.35</title></circle>
+<circle cx="484.2" cy="137.9" r="2.8" fill="#1a8279"><title>第 37 次 · 13.62</title></circle>
+<circle cx="495.9" cy="125.7" r="2.8" fill="#1a8279"><title>第 38 次 · 19.14</title></circle>
+<circle cx="507.5" cy="94.7" r="2.8" fill="#1a8279"><title>第 39 次 · 33.12</title></circle>
+<circle cx="519.2" cy="138.0" r="2.8" fill="#1a8279"><title>第 40 次 · 13.56</title></circle>
+<circle cx="530.8" cy="103.5" r="2.8" fill="#1a8279"><title>第 41 次 · 29.14</title></circle>
+<text x="530.8" y="191" text-anchor="middle">41</text>
+<circle cx="542.5" cy="117.3" r="2.8" fill="#1a8279"><title>第 42 次 · 22.90</title></circle>
+<circle cx="554.1" cy="71.7" r="2.8" fill="#1a8279"><title>第 43 次 · 43.52</title></circle>
+<circle cx="565.8" cy="106.3" r="2.8" fill="#1a8279"><title>第 44 次 · 27.91</title></circle>
+<circle cx="577.4" cy="92.5" r="2.8" fill="#1a8279"><title>第 45 次 · 34.13</title></circle>
+<circle cx="589.1" cy="119.0" r="2.8" fill="#1a8279"><title>第 46 次 · 22.17</title></circle>
+<circle cx="600.7" cy="101.3" r="2.8" fill="#1a8279"><title>第 47 次 · 30.13</title></circle>
+<circle cx="612.3" cy="91.4" r="2.8" fill="#1a8279"><title>第 48 次 · 34.65</title></circle>
+<circle cx="624.0" cy="108.0" r="2.8" fill="#1a8279"><title>第 49 次 · 27.14</title></circle>
+<text x="624.0" y="191" text-anchor="middle">49</text>
+<circle cx="635.6" cy="75.1" r="2.8" fill="#1a8279"><title>第 50 次 · 42.00</title></circle>
+<circle cx="647.3" cy="85.7" r="2.8" fill="#1a8279"><title>第 51 次 · 37.21</title></circle>
+<circle cx="658.9" cy="103.4" r="2.8" fill="#1a8279"><title>第 52 次 · 29.19</title></circle>
+<circle cx="670.6" cy="75.1" r="2.8" fill="#1a8279"><title>第 53 次 · 41.98</title></circle>
+<circle cx="682.2" cy="68.5" r="2.8" fill="#1a8279"><title>第 54 次 · 44.97</title></circle>
+<circle cx="693.9" cy="89.5" r="2.8" fill="#1a8279"><title>第 55 次 · 35.48</title></circle>
+<circle cx="705.5" cy="67.7" r="2.8" fill="#1a8279"><title>第 56 次 · 45.34</title></circle>
+<circle cx="717.2" cy="33.0" r="2.8" fill="#1a8279"><title>第 57 次 · 61.02</title></circle>
+<text x="717.2" y="191" text-anchor="middle">57</text>
+<circle cx="728.8" cy="87.6" r="2.8" fill="#1a8279"><title>第 58 次 · 36.33</title></circle>
+<circle cx="740.4" cy="66.6" r="2.8" fill="#1a8279"><title>第 59 次 · 45.82</title></circle>
+<circle cx="752.1" cy="77.3" r="2.8" fill="#1a8279"><title>第 60 次 · 40.98</title></circle>
+<circle cx="763.7" cy="98.0" r="2.8" fill="#1a8279"><title>第 61 次 · 31.66</title></circle>
+<circle cx="775.4" cy="92.2" r="2.8" fill="#1a8279"><title>第 62 次 · 34.26</title></circle>
+<circle cx="787.0" cy="49.5" r="2.8" fill="#1a8279"><title>第 63 次 · 53.57</title></circle>
+<circle cx="798.7" cy="100.0" r="2.8" fill="#1a8279"><title>第 64 次 · 30.72</title></circle>
+<circle cx="810.3" cy="120.0" r="2.8" fill="#1a8279"><title>第 65 次 · 21.68</title></circle>
+<text x="810.3" y="191" text-anchor="middle">65</text>
+<circle cx="822.0" cy="126.3" r="2.8" fill="#1a8279"><title>第 66 次 · 18.84</title></circle>
+<circle cx="833.6" cy="130.2" r="2.8" fill="#1a8279"><title>第 67 次 · 17.07</title></circle>
+<circle cx="845.3" cy="118.8" r="2.8" fill="#1a8279"><title>第 68 次 · 22.26</title></circle>
+<circle cx="856.9" cy="103.1" r="2.8" fill="#1a8279"><title>第 69 次 · 29.34</title></circle>
+<circle cx="868.5" cy="114.7" r="2.8" fill="#1a8279"><title>第 70 次 · 24.09</title></circle>
+<circle cx="880.2" cy="131.2" r="2.8" fill="#1a8279"><title>第 71 次 · 16.65</title></circle>
+<circle cx="891.8" cy="128.6" r="2.8" fill="#1a8279"><title>第 72 次 · 17.82</title></circle>
+<circle cx="903.5" cy="94.0" r="2.8" fill="#1a8279"><title>第 73 次 · 33.43</title></circle>
+<text x="903.5" y="191" text-anchor="middle">73</text>
+<circle cx="915.1" cy="113.0" r="2.8" fill="#1a8279"><title>第 74 次 · 24.86</title></circle>
+<circle cx="926.8" cy="87.1" r="2.8" fill="#1a8279"><title>第 75 次 · 36.58</title></circle>
+<circle cx="938.4" cy="97.9" r="2.8" fill="#1a8279"><title>第 76 次 · 31.70</title></circle>
+<circle cx="950.1" cy="100.2" r="2.8" fill="#1a8279"><title>第 77 次 · 30.66</title></circle>
+<circle cx="961.7" cy="100.1" r="2.8" fill="#1a8279"><title>第 78 次 · 30.67</title></circle>
+<circle cx="973.4" cy="102.6" r="2.8" fill="#1a8279"><title>第 79 次 · 29.56</title></circle>
+<circle cx="985.0" cy="59.5" r="2.8" fill="#1a8279"><title>第 80 次 · 49.03</title></circle>
+</svg>
+<p>输入 Token</p><svg viewBox="0 0 1010 205" role="img" aria-label="输入 Token">
+<path d="M65,168 H985" stroke="#dbe4e2"/><text x="54" y="173" text-anchor="end">0.0</text>
+<path d="M65,100.5 H985" stroke="#dbe4e2"/><text x="54" y="105.5" text-anchor="end">3,694.5</text>
+<path d="M65,33 H985" stroke="#dbe4e2"/><text x="54" y="38" text-anchor="end">7,389.0</text>
+<path stroke="#395b99" stroke-width="2" fill="none" d="M65.0,135.2 L76.6,124.0 L88.3,122.7 L99.9,121.3 L111.6,119.9 L123.2,104.9 L134.9,104.9 L146.5,104.7 L158.2,104.2 L169.8,137.4 L181.5,137.1 L193.1,127.8 L204.7,128.7 L216.4,100.4 L228.0,128.2 L239.7,100.1 L251.3,100.2 L263.0,133.4 L274.6,98.9 L286.3,131.6 L297.9,131.6 L309.6,131.6 L321.2,131.6 L332.8,123.9 L344.5,87.3 L356.1,113.3 L367.8,109.1 L379.4,89.1 L391.1,107.1 L402.7,105.7 L414.4,103.7 L426.0,88.9 L437.7,89.3 L449.3,110.2 L460.9,87.4 L472.6,107.3 L484.2,109.9 L495.9,109.4 L507.5,107.4 L519.2,99.4 L530.8,65.1 L542.5,76.4 L554.1,52.7 L565.8,71.3 L577.4,84.5 L589.1,57.2 L600.7,97.1 L612.3,75.8 L624.0,67.1 L635.6,56.2 L647.3,66.9 L658.9,55.4 L670.6,48.5 L682.2,41.4 L693.9,58.1 L705.5,88.9 L717.2,90.8 L728.8,87.8 L740.4,42.1 L752.1,62.4 L763.7,89.6 L775.4,54.3 L787.0,48.3 L798.7,53.6 L810.3,42.4 L822.0,35.5 L833.6,33.0 L845.3,42.0 L856.9,84.4 L868.5,85.3 L880.2,77.9 L891.8,83.7 L903.5,35.0 L915.1,50.5 L926.8,78.7 L938.4,38.1 L950.1,45.5 L961.7,39.0 L973.4,45.8 L985.0,77.2"/>
+<circle cx="65.0" cy="135.2" r="2.8" fill="#395b99"><title>第 1 次 · 1,793.00</title></circle>
+<text x="65.0" y="191" text-anchor="middle">1</text>
+<circle cx="76.6" cy="124.0" r="2.8" fill="#395b99"><title>第 2 次 · 2,408.00</title></circle>
+<circle cx="88.3" cy="122.7" r="2.8" fill="#395b99"><title>第 3 次 · 2,477.00</title></circle>
+<circle cx="99.9" cy="121.3" r="2.8" fill="#395b99"><title>第 4 次 · 2,556.00</title></circle>
+<circle cx="111.6" cy="119.9" r="2.8" fill="#395b99"><title>第 5 次 · 2,635.00</title></circle>
+<circle cx="123.2" cy="104.9" r="2.8" fill="#395b99"><title>第 6 次 · 3,455.00</title></circle>
+<circle cx="134.9" cy="104.9" r="2.8" fill="#395b99"><title>第 7 次 · 3,454.00</title></circle>
+<circle cx="146.5" cy="104.7" r="2.8" fill="#395b99"><title>第 8 次 · 3,463.00</title></circle>
+<circle cx="158.2" cy="104.2" r="2.8" fill="#395b99"><title>第 9 次 · 3,490.00</title></circle>
+<text x="158.2" y="191" text-anchor="middle">9</text>
+<circle cx="169.8" cy="137.4" r="2.8" fill="#395b99"><title>第 10 次 · 1,676.00</title></circle>
+<circle cx="181.5" cy="137.1" r="2.8" fill="#395b99"><title>第 11 次 · 1,690.00</title></circle>
+<circle cx="193.1" cy="127.8" r="2.8" fill="#395b99"><title>第 12 次 · 2,202.00</title></circle>
+<circle cx="204.7" cy="128.7" r="2.8" fill="#395b99"><title>第 13 次 · 2,152.00</title></circle>
+<circle cx="216.4" cy="100.4" r="2.8" fill="#395b99"><title>第 14 次 · 3,698.00</title></circle>
+<circle cx="228.0" cy="128.2" r="2.8" fill="#395b99"><title>第 15 次 · 2,181.00</title></circle>
+<circle cx="239.7" cy="100.1" r="2.8" fill="#395b99"><title>第 16 次 · 3,715.00</title></circle>
+<circle cx="251.3" cy="100.2" r="2.8" fill="#395b99"><title>第 17 次 · 3,712.00</title></circle>
+<text x="251.3" y="191" text-anchor="middle">17</text>
+<circle cx="263.0" cy="133.4" r="2.8" fill="#395b99"><title>第 18 次 · 1,895.00</title></circle>
+<circle cx="274.6" cy="98.9" r="2.8" fill="#395b99"><title>第 19 次 · 3,780.00</title></circle>
+<circle cx="286.3" cy="131.6" r="2.8" fill="#395b99"><title>第 20 次 · 1,992.00</title></circle>
+<circle cx="297.9" cy="131.6" r="2.8" fill="#395b99"><title>第 21 次 · 1,995.00</title></circle>
+<circle cx="309.6" cy="131.6" r="2.8" fill="#395b99"><title>第 22 次 · 1,995.00</title></circle>
+<circle cx="321.2" cy="131.6" r="2.8" fill="#395b99"><title>第 23 次 · 1,993.00</title></circle>
+<circle cx="332.8" cy="123.9" r="2.8" fill="#395b99"><title>第 24 次 · 2,414.00</title></circle>
+<circle cx="344.5" cy="87.3" r="2.8" fill="#395b99"><title>第 25 次 · 4,418.00</title></circle>
+<text x="344.5" y="191" text-anchor="middle">25</text>
+<circle cx="356.1" cy="113.3" r="2.8" fill="#395b99"><title>第 26 次 · 2,992.00</title></circle>
+<circle cx="367.8" cy="109.1" r="2.8" fill="#395b99"><title>第 27 次 · 3,225.00</title></circle>
+<circle cx="379.4" cy="89.1" r="2.8" fill="#395b99"><title>第 28 次 · 4,320.00</title></circle>
+<circle cx="391.1" cy="107.1" r="2.8" fill="#395b99"><title>第 29 次 · 3,331.00</title></circle>
+<circle cx="402.7" cy="105.7" r="2.8" fill="#395b99"><title>第 30 次 · 3,408.00</title></circle>
+<circle cx="414.4" cy="103.7" r="2.8" fill="#395b99"><title>第 31 次 · 3,520.00</title></circle>
+<circle cx="426.0" cy="88.9" r="2.8" fill="#395b99"><title>第 32 次 · 4,332.00</title></circle>
+<circle cx="437.7" cy="89.3" r="2.8" fill="#395b99"><title>第 33 次 · 4,305.00</title></circle>
+<text x="437.7" y="191" text-anchor="middle">33</text>
+<circle cx="449.3" cy="110.2" r="2.8" fill="#395b99"><title>第 34 次 · 3,165.00</title></circle>
+<circle cx="460.9" cy="87.4" r="2.8" fill="#395b99"><title>第 35 次 · 4,410.00</title></circle>
+<circle cx="472.6" cy="107.3" r="2.8" fill="#395b99"><title>第 36 次 · 3,320.00</title></circle>
+<circle cx="484.2" cy="109.9" r="2.8" fill="#395b99"><title>第 37 次 · 3,179.00</title></circle>
+<circle cx="495.9" cy="109.4" r="2.8" fill="#395b99"><title>第 38 次 · 3,205.00</title></circle>
+<circle cx="507.5" cy="107.4" r="2.8" fill="#395b99"><title>第 39 次 · 3,316.00</title></circle>
+<circle cx="519.2" cy="99.4" r="2.8" fill="#395b99"><title>第 40 次 · 3,753.00</title></circle>
+<circle cx="530.8" cy="65.1" r="2.8" fill="#395b99"><title>第 41 次 · 5,631.00</title></circle>
+<text x="530.8" y="191" text-anchor="middle">41</text>
+<circle cx="542.5" cy="76.4" r="2.8" fill="#395b99"><title>第 42 次 · 5,016.00</title></circle>
+<circle cx="554.1" cy="52.7" r="2.8" fill="#395b99"><title>第 43 次 · 6,313.00</title></circle>
+<circle cx="565.8" cy="71.3" r="2.8" fill="#395b99"><title>第 44 次 · 5,294.00</title></circle>
+<circle cx="577.4" cy="84.5" r="2.8" fill="#395b99"><title>第 45 次 · 4,572.00</title></circle>
+<circle cx="589.1" cy="57.2" r="2.8" fill="#395b99"><title>第 46 次 · 6,063.00</title></circle>
+<circle cx="600.7" cy="97.1" r="2.8" fill="#395b99"><title>第 47 次 · 3,882.00</title></circle>
+<circle cx="612.3" cy="75.8" r="2.8" fill="#395b99"><title>第 48 次 · 5,049.00</title></circle>
+<circle cx="624.0" cy="67.1" r="2.8" fill="#395b99"><title>第 49 次 · 5,520.00</title></circle>
+<text x="624.0" y="191" text-anchor="middle">49</text>
+<circle cx="635.6" cy="56.2" r="2.8" fill="#395b99"><title>第 50 次 · 6,117.00</title></circle>
+<circle cx="647.3" cy="66.9" r="2.8" fill="#395b99"><title>第 51 次 · 5,532.00</title></circle>
+<circle cx="658.9" cy="55.4" r="2.8" fill="#395b99"><title>第 52 次 · 6,164.00</title></circle>
+<circle cx="670.6" cy="48.5" r="2.8" fill="#395b99"><title>第 53 次 · 6,539.00</title></circle>
+<circle cx="682.2" cy="41.4" r="2.8" fill="#395b99"><title>第 54 次 · 6,928.00</title></circle>
+<circle cx="693.9" cy="58.1" r="2.8" fill="#395b99"><title>第 55 次 · 6,013.00</title></circle>
+<circle cx="705.5" cy="88.9" r="2.8" fill="#395b99"><title>第 56 次 · 4,331.00</title></circle>
+<circle cx="717.2" cy="90.8" r="2.8" fill="#395b99"><title>第 57 次 · 4,226.00</title></circle>
+<text x="717.2" y="191" text-anchor="middle">57</text>
+<circle cx="728.8" cy="87.8" r="2.8" fill="#395b99"><title>第 58 次 · 4,390.00</title></circle>
+<circle cx="740.4" cy="42.1" r="2.8" fill="#395b99"><title>第 59 次 · 6,889.00</title></circle>
+<circle cx="752.1" cy="62.4" r="2.8" fill="#395b99"><title>第 60 次 · 5,778.00</title></circle>
+<circle cx="763.7" cy="89.6" r="2.8" fill="#395b99"><title>第 61 次 · 4,291.00</title></circle>
+<circle cx="775.4" cy="54.3" r="2.8" fill="#395b99"><title>第 62 次 · 6,222.00</title></circle>
+<circle cx="787.0" cy="48.3" r="2.8" fill="#395b99"><title>第 63 次 · 6,551.00</title></circle>
+<circle cx="798.7" cy="53.6" r="2.8" fill="#395b99"><title>第 64 次 · 6,264.00</title></circle>
+<circle cx="810.3" cy="42.4" r="2.8" fill="#395b99"><title>第 65 次 · 6,875.00</title></circle>
+<text x="810.3" y="191" text-anchor="middle">65</text>
+<circle cx="822.0" cy="35.5" r="2.8" fill="#395b99"><title>第 66 次 · 7,253.00</title></circle>
+<circle cx="833.6" cy="33.0" r="2.8" fill="#395b99"><title>第 67 次 · 7,389.00</title></circle>
+<circle cx="845.3" cy="42.0" r="2.8" fill="#395b99"><title>第 68 次 · 6,894.00</title></circle>
+<circle cx="856.9" cy="84.4" r="2.8" fill="#395b99"><title>第 69 次 · 4,575.00</title></circle>
+<circle cx="868.5" cy="85.3" r="2.8" fill="#395b99"><title>第 70 次 · 4,526.00</title></circle>
+<circle cx="880.2" cy="77.9" r="2.8" fill="#395b99"><title>第 71 次 · 4,932.00</title></circle>
+<circle cx="891.8" cy="83.7" r="2.8" fill="#395b99"><title>第 72 次 · 4,615.00</title></circle>
+<circle cx="903.5" cy="35.0" r="2.8" fill="#395b99"><title>第 73 次 · 7,279.00</title></circle>
+<text x="903.5" y="191" text-anchor="middle">73</text>
+<circle cx="915.1" cy="50.5" r="2.8" fill="#395b99"><title>第 74 次 · 6,429.00</title></circle>
+<circle cx="926.8" cy="78.7" r="2.8" fill="#395b99"><title>第 75 次 · 4,890.00</title></circle>
+<circle cx="938.4" cy="38.1" r="2.8" fill="#395b99"><title>第 76 次 · 7,108.00</title></circle>
+<circle cx="950.1" cy="45.5" r="2.8" fill="#395b99"><title>第 77 次 · 6,706.00</title></circle>
+<circle cx="961.7" cy="39.0" r="2.8" fill="#395b99"><title>第 78 次 · 7,060.00</title></circle>
+<circle cx="973.4" cy="45.8" r="2.8" fill="#395b99"><title>第 79 次 · 6,686.00</title></circle>
+<circle cx="985.0" cy="77.2" r="2.8" fill="#395b99"><title>第 80 次 · 4,972.00</title></circle>
+</svg>
+</section>
+<h2>第 2 局逐请求变化</h2><section><small>横轴为请求序号。悬停查看单次值。输入量缺少回执时留空。</small>
+<p>请求总耗时（秒）</p><svg viewBox="0 0 1010 205" role="img" aria-label="请求总耗时（秒）">
+<path d="M65,168 H985" stroke="#dbe4e2"/><text x="54" y="173" text-anchor="end">0.0</text>
+<path d="M65,100.5 H985" stroke="#dbe4e2"/><text x="54" y="105.5" text-anchor="end">86.6</text>
+<path d="M65,33 H985" stroke="#dbe4e2"/><text x="54" y="38" text-anchor="end">173.3</text>
+<path stroke="#1a8279" stroke-width="2" fill="none" d="M65.0,165.7 L73.8,144.2 L82.7,162.2 L91.5,154.7 L100.4,154.7 L109.2,164.1 L118.1,164.3 L126.9,162.3 L135.8,164.0 L144.6,165.2 L153.5,165.7 L162.3,164.7 L171.2,164.5 L180.0,163.1 L188.8,165.0 L197.7,163.4 L206.5,163.7 L215.4,157.9 L224.2,163.4 L233.1,164.1 L241.9,161.3 L250.8,164.9 L259.6,165.1 L268.5,161.2 L277.3,161.9 L286.2,157.6 L295.0,161.4 L303.8,159.7 L312.7,164.4 L321.5,164.3 L330.4,163.7 L339.2,163.5 L348.1,163.2 L356.9,95.4 L365.8,119.3 L374.6,154.1 L383.5,154.4 L392.3,162.7 L401.2,162.9 L410.0,157.6 L418.8,161.3 L427.7,159.1 L436.5,157.6 L445.4,160.8 L454.2,160.4 L463.1,151.9 L471.9,161.4 L480.8,160.3 L489.6,159.3 L498.5,157.9 L507.3,159.6 L516.2,156.8 L525.0,158.1 L533.8,152.3 L542.7,150.7 L551.5,153.0 L560.4,154.6 L569.2,150.9 L578.1,154.0 L586.9,157.0 L595.8,154.5 L604.6,155.7 L613.5,158.5 L622.3,158.4 L631.2,155.0 L640.0,155.2 L648.8,158.0 L657.7,156.0 L666.5,154.5 L675.4,125.0 L684.2,153.9 L693.1,142.4 L701.9,147.7 L710.8,148.3 L719.6,157.4 L728.5,158.1 L737.3,154.0 L746.2,155.6 L755.0,141.0 L763.8,145.6 L772.7,141.0 L781.5,155.7 L790.4,138.4 L799.2,156.0 L808.1,143.5 L816.9,158.2 L825.8,148.0 L834.6,154.2 L843.5,140.9 L852.3,133.6 L861.2,143.3 L870.0,153.7 L878.8,151.9 L887.7,140.3 L896.5,107.2 L905.4,148.9 L914.2,155.1 L923.1,155.6 L931.9,33.0 L940.8,143.5 L949.6,88.4 L958.5,89.5 L967.3,65.9 L976.2,111.5 L985.0,167.6"/>
+<circle cx="65.0" cy="165.7" r="2.8" fill="#1a8279"><title>第 1 次 · 3.01</title></circle>
+<text x="65.0" y="191" text-anchor="middle">1</text>
+<circle cx="73.8" cy="144.2" r="2.8" fill="#1a8279"><title>第 2 次 · 30.58</title></circle>
+<circle cx="82.7" cy="162.2" r="2.8" fill="#1a8279"><title>第 3 次 · 7.42</title></circle>
+<circle cx="91.5" cy="154.7" r="2.8" fill="#1a8279"><title>第 4 次 · 17.12</title></circle>
+<circle cx="100.4" cy="154.7" r="2.8" fill="#1a8279"><title>第 5 次 · 17.13</title></circle>
+<circle cx="109.2" cy="164.1" r="2.8" fill="#1a8279"><title>第 6 次 · 4.99</title></circle>
+<circle cx="118.1" cy="164.3" r="2.8" fill="#1a8279"><title>第 7 次 · 4.70</title></circle>
+<circle cx="126.9" cy="162.3" r="2.8" fill="#1a8279"><title>第 8 次 · 7.29</title></circle>
+<circle cx="135.8" cy="164.0" r="2.8" fill="#1a8279"><title>第 9 次 · 5.16</title></circle>
+<circle cx="144.6" cy="165.2" r="2.8" fill="#1a8279"><title>第 10 次 · 3.59</title></circle>
+<circle cx="153.5" cy="165.7" r="2.8" fill="#1a8279"><title>第 11 次 · 3.02</title></circle>
+<text x="153.5" y="191" text-anchor="middle">11</text>
+<circle cx="162.3" cy="164.7" r="2.8" fill="#1a8279"><title>第 12 次 · 4.23</title></circle>
+<circle cx="171.2" cy="164.5" r="2.8" fill="#1a8279"><title>第 13 次 · 4.48</title></circle>
+<circle cx="180.0" cy="163.1" r="2.8" fill="#1a8279"><title>第 14 次 · 6.23</title></circle>
+<circle cx="188.8" cy="165.0" r="2.8" fill="#1a8279"><title>第 15 次 · 3.84</title></circle>
+<circle cx="197.7" cy="163.4" r="2.8" fill="#1a8279"><title>第 16 次 · 5.87</title></circle>
+<circle cx="206.5" cy="163.7" r="2.8" fill="#1a8279"><title>第 17 次 · 5.47</title></circle>
+<circle cx="215.4" cy="157.9" r="2.8" fill="#1a8279"><title>第 18 次 · 12.95</title></circle>
+<circle cx="224.2" cy="163.4" r="2.8" fill="#1a8279"><title>第 19 次 · 5.95</title></circle>
+<circle cx="233.1" cy="164.1" r="2.8" fill="#1a8279"><title>第 20 次 · 4.99</title></circle>
+<circle cx="241.9" cy="161.3" r="2.8" fill="#1a8279"><title>第 21 次 · 8.61</title></circle>
+<text x="241.9" y="191" text-anchor="middle">21</text>
+<circle cx="250.8" cy="164.9" r="2.8" fill="#1a8279"><title>第 22 次 · 3.92</title></circle>
+<circle cx="259.6" cy="165.1" r="2.8" fill="#1a8279"><title>第 23 次 · 3.78</title></circle>
+<circle cx="268.5" cy="161.2" r="2.8" fill="#1a8279"><title>第 24 次 · 8.74</title></circle>
+<circle cx="277.3" cy="161.9" r="2.8" fill="#1a8279"><title>第 25 次 · 7.87</title></circle>
+<circle cx="286.2" cy="157.6" r="2.8" fill="#1a8279"><title>第 26 次 · 13.39</title></circle>
+<circle cx="295.0" cy="161.4" r="2.8" fill="#1a8279"><title>第 27 次 · 8.53</title></circle>
+<circle cx="303.8" cy="159.7" r="2.8" fill="#1a8279"><title>第 28 次 · 10.69</title></circle>
+<circle cx="312.7" cy="164.4" r="2.8" fill="#1a8279"><title>第 29 次 · 4.61</title></circle>
+<circle cx="321.5" cy="164.3" r="2.8" fill="#1a8279"><title>第 30 次 · 4.72</title></circle>
+<circle cx="330.4" cy="163.7" r="2.8" fill="#1a8279"><title>第 31 次 · 5.56</title></circle>
+<text x="330.4" y="191" text-anchor="middle">31</text>
+<circle cx="339.2" cy="163.5" r="2.8" fill="#1a8279"><title>第 32 次 · 5.84</title></circle>
+<circle cx="348.1" cy="163.2" r="2.8" fill="#1a8279"><title>第 33 次 · 6.20</title></circle>
+<circle cx="356.9" cy="95.4" r="2.8" fill="#1a8279"><title>第 34 次 · 93.15</title></circle>
+<circle cx="365.8" cy="119.3" r="2.8" fill="#1a8279"><title>第 35 次 · 62.56</title></circle>
+<circle cx="374.6" cy="154.1" r="2.8" fill="#1a8279"><title>第 36 次 · 17.85</title></circle>
+<circle cx="383.5" cy="154.4" r="2.8" fill="#1a8279"><title>第 37 次 · 17.50</title></circle>
+<circle cx="392.3" cy="162.7" r="2.8" fill="#1a8279"><title>第 38 次 · 6.86</title></circle>
+<circle cx="401.2" cy="162.9" r="2.8" fill="#1a8279"><title>第 39 次 · 6.49</title></circle>
+<circle cx="410.0" cy="157.6" r="2.8" fill="#1a8279"><title>第 40 次 · 13.29</title></circle>
+<circle cx="418.8" cy="161.3" r="2.8" fill="#1a8279"><title>第 41 次 · 8.57</title></circle>
+<text x="418.8" y="191" text-anchor="middle">41</text>
+<circle cx="427.7" cy="159.1" r="2.8" fill="#1a8279"><title>第 42 次 · 11.49</title></circle>
+<circle cx="436.5" cy="157.6" r="2.8" fill="#1a8279"><title>第 43 次 · 13.29</title></circle>
+<circle cx="445.4" cy="160.8" r="2.8" fill="#1a8279"><title>第 44 次 · 9.27</title></circle>
+<circle cx="454.2" cy="160.4" r="2.8" fill="#1a8279"><title>第 45 次 · 9.82</title></circle>
+<circle cx="463.1" cy="151.9" r="2.8" fill="#1a8279"><title>第 46 次 · 20.63</title></circle>
+<circle cx="471.9" cy="161.4" r="2.8" fill="#1a8279"><title>第 47 次 · 8.42</title></circle>
+<circle cx="480.8" cy="160.3" r="2.8" fill="#1a8279"><title>第 48 次 · 9.92</title></circle>
+<circle cx="489.6" cy="159.3" r="2.8" fill="#1a8279"><title>第 49 次 · 11.20</title></circle>
+<circle cx="498.5" cy="157.9" r="2.8" fill="#1a8279"><title>第 50 次 · 12.96</title></circle>
+<circle cx="507.3" cy="159.6" r="2.8" fill="#1a8279"><title>第 51 次 · 10.82</title></circle>
+<text x="507.3" y="191" text-anchor="middle">51</text>
+<circle cx="516.2" cy="156.8" r="2.8" fill="#1a8279"><title>第 52 次 · 14.41</title></circle>
+<circle cx="525.0" cy="158.1" r="2.8" fill="#1a8279"><title>第 53 次 · 12.73</title></circle>
+<circle cx="533.8" cy="152.3" r="2.8" fill="#1a8279"><title>第 54 次 · 20.17</title></circle>
+<circle cx="542.7" cy="150.7" r="2.8" fill="#1a8279"><title>第 55 次 · 22.18</title></circle>
+<circle cx="551.5" cy="153.0" r="2.8" fill="#1a8279"><title>第 56 次 · 19.30</title></circle>
+<circle cx="560.4" cy="154.6" r="2.8" fill="#1a8279"><title>第 57 次 · 17.18</title></circle>
+<circle cx="569.2" cy="150.9" r="2.8" fill="#1a8279"><title>第 58 次 · 21.95</title></circle>
+<circle cx="578.1" cy="154.0" r="2.8" fill="#1a8279"><title>第 59 次 · 18.03</title></circle>
+<circle cx="586.9" cy="157.0" r="2.8" fill="#1a8279"><title>第 60 次 · 14.06</title></circle>
+<circle cx="595.8" cy="154.5" r="2.8" fill="#1a8279"><title>第 61 次 · 17.28</title></circle>
+<text x="595.8" y="191" text-anchor="middle">61</text>
+<circle cx="604.6" cy="155.7" r="2.8" fill="#1a8279"><title>第 62 次 · 15.85</title></circle>
+<circle cx="613.5" cy="158.5" r="2.8" fill="#1a8279"><title>第 63 次 · 12.18</title></circle>
+<circle cx="622.3" cy="158.4" r="2.8" fill="#1a8279"><title>第 64 次 · 12.33</title></circle>
+<circle cx="631.2" cy="155.0" r="2.8" fill="#1a8279"><title>第 65 次 · 16.69</title></circle>
+<circle cx="640.0" cy="155.2" r="2.8" fill="#1a8279"><title>第 66 次 · 16.45</title></circle>
+<circle cx="648.8" cy="158.0" r="2.8" fill="#1a8279"><title>第 67 次 · 12.87</title></circle>
+<circle cx="657.7" cy="156.0" r="2.8" fill="#1a8279"><title>第 68 次 · 15.44</title></circle>
+<circle cx="666.5" cy="154.5" r="2.8" fill="#1a8279"><title>第 69 次 · 17.28</title></circle>
+<circle cx="675.4" cy="125.0" r="2.8" fill="#1a8279"><title>第 70 次 · 55.21</title></circle>
+<circle cx="684.2" cy="153.9" r="2.8" fill="#1a8279"><title>第 71 次 · 18.05</title></circle>
+<text x="684.2" y="191" text-anchor="middle">71</text>
+<circle cx="693.1" cy="142.4" r="2.8" fill="#1a8279"><title>第 72 次 · 32.90</title></circle>
+<circle cx="701.9" cy="147.7" r="2.8" fill="#1a8279"><title>第 73 次 · 26.07</title></circle>
+<circle cx="710.8" cy="148.3" r="2.8" fill="#1a8279"><title>第 74 次 · 25.25</title></circle>
+<circle cx="719.6" cy="157.4" r="2.8" fill="#1a8279"><title>第 75 次 · 13.58</title></circle>
+<circle cx="728.5" cy="158.1" r="2.8" fill="#1a8279"><title>第 76 次 · 12.69</title></circle>
+<circle cx="737.3" cy="154.0" r="2.8" fill="#1a8279"><title>第 77 次 · 18.02</title></circle>
+<circle cx="746.2" cy="155.6" r="2.8" fill="#1a8279"><title>第 78 次 · 15.90</title></circle>
+<circle cx="755.0" cy="141.0" r="2.8" fill="#1a8279"><title>第 79 次 · 34.69</title></circle>
+<circle cx="763.8" cy="145.6" r="2.8" fill="#1a8279"><title>第 80 次 · 28.79</title></circle>
+<circle cx="772.7" cy="141.0" r="2.8" fill="#1a8279"><title>第 81 次 · 34.69</title></circle>
+<text x="772.7" y="191" text-anchor="middle">81</text>
+<circle cx="781.5" cy="155.7" r="2.8" fill="#1a8279"><title>第 82 次 · 15.84</title></circle>
+<circle cx="790.4" cy="138.4" r="2.8" fill="#1a8279"><title>第 83 次 · 38.03</title></circle>
+<circle cx="799.2" cy="156.0" r="2.8" fill="#1a8279"><title>第 84 次 · 15.42</title></circle>
+<circle cx="808.1" cy="143.5" r="2.8" fill="#1a8279"><title>第 85 次 · 31.50</title></circle>
+<circle cx="816.9" cy="158.2" r="2.8" fill="#1a8279"><title>第 86 次 · 12.59</title></circle>
+<circle cx="825.8" cy="148.0" r="2.8" fill="#1a8279"><title>第 87 次 · 25.63</title></circle>
+<circle cx="834.6" cy="154.2" r="2.8" fill="#1a8279"><title>第 88 次 · 17.65</title></circle>
+<circle cx="843.5" cy="140.9" r="2.8" fill="#1a8279"><title>第 89 次 · 34.83</title></circle>
+<circle cx="852.3" cy="133.6" r="2.8" fill="#1a8279"><title>第 90 次 · 44.15</title></circle>
+<circle cx="861.2" cy="143.3" r="2.8" fill="#1a8279"><title>第 91 次 · 31.67</title></circle>
+<text x="861.2" y="191" text-anchor="middle">91</text>
+<circle cx="870.0" cy="153.7" r="2.8" fill="#1a8279"><title>第 92 次 · 18.34</title></circle>
+<circle cx="878.8" cy="151.9" r="2.8" fill="#1a8279"><title>第 93 次 · 20.61</title></circle>
+<circle cx="887.7" cy="140.3" r="2.8" fill="#1a8279"><title>第 94 次 · 35.61</title></circle>
+<circle cx="896.5" cy="107.2" r="2.8" fill="#1a8279"><title>第 95 次 · 78.06</title></circle>
+<circle cx="905.4" cy="148.9" r="2.8" fill="#1a8279"><title>第 96 次 · 24.53</title></circle>
+<circle cx="914.2" cy="155.1" r="2.8" fill="#1a8279"><title>第 97 次 · 16.58</title></circle>
+<circle cx="923.1" cy="155.6" r="2.8" fill="#1a8279"><title>第 98 次 · 15.94</title></circle>
+<circle cx="931.9" cy="33.0" r="2.8" fill="#1a8279"><title>第 99 次 · 173.30</title></circle>
+<circle cx="940.8" cy="143.5" r="2.8" fill="#1a8279"><title>第 100 次 · 31.45</title></circle>
+<circle cx="949.6" cy="88.4" r="2.8" fill="#1a8279"><title>第 101 次 · 102.13</title></circle>
+<text x="949.6" y="191" text-anchor="middle">101</text>
+<circle cx="958.5" cy="89.5" r="2.8" fill="#1a8279"><title>第 102 次 · 100.72</title></circle>
+<circle cx="967.3" cy="65.9" r="2.8" fill="#1a8279"><title>第 103 次 · 131.08</title></circle>
+<circle cx="976.2" cy="111.5" r="2.8" fill="#1a8279"><title>第 104 次 · 72.54</title></circle>
+<circle cx="985.0" cy="167.6" r="2.8" fill="#1a8279"><title>第 105 次 · 0.57</title></circle>
+</svg>
+<p>输入 Token</p><svg viewBox="0 0 1010 205" role="img" aria-label="输入 Token">
+<path d="M65,168 H985" stroke="#dbe4e2"/><text x="54" y="173" text-anchor="end">0.0</text>
+<path d="M65,100.5 H985" stroke="#dbe4e2"/><text x="54" y="105.5" text-anchor="end">5,487.5</text>
+<path d="M65,33 H985" stroke="#dbe4e2"/><text x="54" y="38" text-anchor="end">10,975.0</text>
+<path stroke="#395b99" stroke-width="2" fill="none" d="M65.0,146.3 L73.8,138.6 L82.7,137.7 L91.5,136.8 L100.4,135.9 L109.2,130.3 L118.1,130.3 L126.9,130.5 L135.8,130.2 L144.6,147.7 L153.5,147.5 L162.3,141.2 L171.2,142.3 L180.0,123.5 L188.8,141.8 L197.7,123.5 L206.5,123.3 L215.4,145.0 L224.2,123.4 L233.1,143.9 L241.9,143.9 L250.8,143.9 L259.6,143.9 L268.5,138.9 L277.3,135.5 L286.2,128.6 L295.0,126.1 L303.8,103.8 L312.7,122.4 L321.5,125.0 L330.4,121.4 L339.2,122.1 L348.1,112.3 L356.9,106.6 L365.8,106.4 L374.6,106.4 L383.5,118.7 L392.3,119.6 L401.2,119.6 L410.0,119.7 L418.8,116.9 L427.7,89.7 L436.5,100.2 L445.4,98.5 L454.2,100.7 L463.1,94.0 L471.9,96.6 L480.8,98.9 L489.6,96.4 L498.5,92.6 L507.3,87.8 L516.2,67.8 L525.0,77.7 L533.8,63.2 L542.7,57.2 L551.5,63.2 L560.4,55.4 L569.2,52.3 L578.1,55.6 L586.9,54.7 L595.8,62.3 L604.6,62.0 L613.5,61.2 L622.3,61.5 L631.2,56.6 L640.0,57.9 L648.8,54.6 L657.7,51.8 L666.5,53.5 L675.4,79.1 L684.2,83.3 L693.1,72.9 L701.9,72.8 L710.8,73.9 L719.6,68.5 L728.5,69.3 L737.3,70.9 L746.2,83.1 L755.0,81.7 L763.8,80.2 L772.7,78.8 L781.5,83.4 L790.4,60.7 L799.2,71.0 L808.1,71.8 L816.9,69.0 L825.8,66.6 L834.6,61.6 L843.5,68.2 L852.3,64.7 L861.2,60.8 L870.0,57.9 L878.8,39.1 L887.7,49.5 L896.5,33.0 L905.4,40.4 L914.2,34.0 L923.1,36.5 L931.9,36.2 L940.8,42.5 L949.6,41.8 L958.5,41.4 L967.3,42.0 L976.2,35.1"/>
+<circle cx="65.0" cy="146.3" r="2.8" fill="#395b99"><title>第 1 次 · 1,762.00</title></circle>
+<text x="65.0" y="191" text-anchor="middle">1</text>
+<circle cx="73.8" cy="138.6" r="2.8" fill="#395b99"><title>第 2 次 · 2,390.00</title></circle>
+<circle cx="82.7" cy="137.7" r="2.8" fill="#395b99"><title>第 3 次 · 2,465.00</title></circle>
+<circle cx="91.5" cy="136.8" r="2.8" fill="#395b99"><title>第 4 次 · 2,537.00</title></circle>
+<circle cx="100.4" cy="135.9" r="2.8" fill="#395b99"><title>第 5 次 · 2,608.00</title></circle>
+<circle cx="109.2" cy="130.3" r="2.8" fill="#395b99"><title>第 6 次 · 3,063.00</title></circle>
+<circle cx="118.1" cy="130.3" r="2.8" fill="#395b99"><title>第 7 次 · 3,064.00</title></circle>
+<circle cx="126.9" cy="130.5" r="2.8" fill="#395b99"><title>第 8 次 · 3,051.00</title></circle>
+<circle cx="135.8" cy="130.2" r="2.8" fill="#395b99"><title>第 9 次 · 3,069.00</title></circle>
+<circle cx="144.6" cy="147.7" r="2.8" fill="#395b99"><title>第 10 次 · 1,650.00</title></circle>
+<circle cx="153.5" cy="147.5" r="2.8" fill="#395b99"><title>第 11 次 · 1,664.00</title></circle>
+<text x="153.5" y="191" text-anchor="middle">11</text>
+<circle cx="162.3" cy="141.2" r="2.8" fill="#395b99"><title>第 12 次 · 2,181.00</title></circle>
+<circle cx="171.2" cy="142.3" r="2.8" fill="#395b99"><title>第 13 次 · 2,093.00</title></circle>
+<circle cx="180.0" cy="123.5" r="2.8" fill="#395b99"><title>第 14 次 · 3,618.00</title></circle>
+<circle cx="188.8" cy="141.8" r="2.8" fill="#395b99"><title>第 15 次 · 2,131.00</title></circle>
+<circle cx="197.7" cy="123.5" r="2.8" fill="#395b99"><title>第 16 次 · 3,621.00</title></circle>
+<circle cx="206.5" cy="123.3" r="2.8" fill="#395b99"><title>第 17 次 · 3,630.00</title></circle>
+<circle cx="215.4" cy="145.0" r="2.8" fill="#395b99"><title>第 18 次 · 1,867.00</title></circle>
+<circle cx="224.2" cy="123.4" r="2.8" fill="#395b99"><title>第 19 次 · 3,627.00</title></circle>
+<circle cx="233.1" cy="143.9" r="2.8" fill="#395b99"><title>第 20 次 · 1,962.00</title></circle>
+<circle cx="241.9" cy="143.9" r="2.8" fill="#395b99"><title>第 21 次 · 1,962.00</title></circle>
+<text x="241.9" y="191" text-anchor="middle">21</text>
+<circle cx="250.8" cy="143.9" r="2.8" fill="#395b99"><title>第 22 次 · 1,962.00</title></circle>
+<circle cx="259.6" cy="143.9" r="2.8" fill="#395b99"><title>第 23 次 · 1,960.00</title></circle>
+<circle cx="268.5" cy="138.9" r="2.8" fill="#395b99"><title>第 24 次 · 2,363.00</title></circle>
+<circle cx="277.3" cy="135.5" r="2.8" fill="#395b99"><title>第 25 次 · 2,646.00</title></circle>
+<circle cx="286.2" cy="128.6" r="2.8" fill="#395b99"><title>第 26 次 · 3,203.00</title></circle>
+<circle cx="295.0" cy="126.1" r="2.8" fill="#395b99"><title>第 27 次 · 3,408.00</title></circle>
+<circle cx="303.8" cy="103.8" r="2.8" fill="#395b99"><title>第 28 次 · 5,217.00</title></circle>
+<circle cx="312.7" cy="122.4" r="2.8" fill="#395b99"><title>第 29 次 · 3,711.00</title></circle>
+<circle cx="321.5" cy="125.0" r="2.8" fill="#395b99"><title>第 30 次 · 3,499.00</title></circle>
+<circle cx="330.4" cy="121.4" r="2.8" fill="#395b99"><title>第 31 次 · 3,791.00</title></circle>
+<text x="330.4" y="191" text-anchor="middle">31</text>
+<circle cx="339.2" cy="122.1" r="2.8" fill="#395b99"><title>第 32 次 · 3,729.00</title></circle>
+<circle cx="348.1" cy="112.3" r="2.8" fill="#395b99"><title>第 33 次 · 4,530.00</title></circle>
+<circle cx="356.9" cy="106.6" r="2.8" fill="#395b99"><title>第 34 次 · 4,993.00</title></circle>
+<circle cx="365.8" cy="106.4" r="2.8" fill="#395b99"><title>第 35 次 · 5,011.00</title></circle>
+<circle cx="374.6" cy="106.4" r="2.8" fill="#395b99"><title>第 36 次 · 5,006.00</title></circle>
+<circle cx="383.5" cy="118.7" r="2.8" fill="#395b99"><title>第 37 次 · 4,009.00</title></circle>
+<circle cx="392.3" cy="119.6" r="2.8" fill="#395b99"><title>第 38 次 · 3,938.00</title></circle>
+<circle cx="401.2" cy="119.6" r="2.8" fill="#395b99"><title>第 39 次 · 3,935.00</title></circle>
+<circle cx="410.0" cy="119.7" r="2.8" fill="#395b99"><title>第 40 次 · 3,926.00</title></circle>
+<circle cx="418.8" cy="116.9" r="2.8" fill="#395b99"><title>第 41 次 · 4,158.00</title></circle>
+<text x="418.8" y="191" text-anchor="middle">41</text>
+<circle cx="427.7" cy="89.7" r="2.8" fill="#395b99"><title>第 42 次 · 6,363.00</title></circle>
+<circle cx="436.5" cy="100.2" r="2.8" fill="#395b99"><title>第 43 次 · 5,512.00</title></circle>
+<circle cx="445.4" cy="98.5" r="2.8" fill="#395b99"><title>第 44 次 · 5,650.00</title></circle>
+<circle cx="454.2" cy="100.7" r="2.8" fill="#395b99"><title>第 45 次 · 5,474.00</title></circle>
+<circle cx="463.1" cy="94.0" r="2.8" fill="#395b99"><title>第 46 次 · 6,014.00</title></circle>
+<circle cx="471.9" cy="96.6" r="2.8" fill="#395b99"><title>第 47 次 · 5,807.00</title></circle>
+<circle cx="480.8" cy="98.9" r="2.8" fill="#395b99"><title>第 48 次 · 5,614.00</title></circle>
+<circle cx="489.6" cy="96.4" r="2.8" fill="#395b99"><title>第 49 次 · 5,818.00</title></circle>
+<circle cx="498.5" cy="92.6" r="2.8" fill="#395b99"><title>第 50 次 · 6,129.00</title></circle>
+<circle cx="507.3" cy="87.8" r="2.8" fill="#395b99"><title>第 51 次 · 6,516.00</title></circle>
+<text x="507.3" y="191" text-anchor="middle">51</text>
+<circle cx="516.2" cy="67.8" r="2.8" fill="#395b99"><title>第 52 次 · 8,146.00</title></circle>
+<circle cx="525.0" cy="77.7" r="2.8" fill="#395b99"><title>第 53 次 · 7,337.00</title></circle>
+<circle cx="533.8" cy="63.2" r="2.8" fill="#395b99"><title>第 54 次 · 8,516.00</title></circle>
+<circle cx="542.7" cy="57.2" r="2.8" fill="#395b99"><title>第 55 次 · 9,006.00</title></circle>
+<circle cx="551.5" cy="63.2" r="2.8" fill="#395b99"><title>第 56 次 · 8,516.00</title></circle>
+<circle cx="560.4" cy="55.4" r="2.8" fill="#395b99"><title>第 57 次 · 9,150.00</title></circle>
+<circle cx="569.2" cy="52.3" r="2.8" fill="#395b99"><title>第 58 次 · 9,404.00</title></circle>
+<circle cx="578.1" cy="55.6" r="2.8" fill="#395b99"><title>第 59 次 · 9,139.00</title></circle>
+<circle cx="586.9" cy="54.7" r="2.8" fill="#395b99"><title>第 60 次 · 9,212.00</title></circle>
+<circle cx="595.8" cy="62.3" r="2.8" fill="#395b99"><title>第 61 次 · 8,595.00</title></circle>
+<text x="595.8" y="191" text-anchor="middle">61</text>
+<circle cx="604.6" cy="62.0" r="2.8" fill="#395b99"><title>第 62 次 · 8,618.00</title></circle>
+<circle cx="613.5" cy="61.2" r="2.8" fill="#395b99"><title>第 63 次 · 8,680.00</title></circle>
+<circle cx="622.3" cy="61.5" r="2.8" fill="#395b99"><title>第 64 次 · 8,662.00</title></circle>
+<circle cx="631.2" cy="56.6" r="2.8" fill="#395b99"><title>第 65 次 · 9,059.00</title></circle>
+<circle cx="640.0" cy="57.9" r="2.8" fill="#395b99"><title>第 66 次 · 8,953.00</title></circle>
+<circle cx="648.8" cy="54.6" r="2.8" fill="#395b99"><title>第 67 次 · 9,223.00</title></circle>
+<circle cx="657.7" cy="51.8" r="2.8" fill="#395b99"><title>第 68 次 · 9,445.00</title></circle>
+<circle cx="666.5" cy="53.5" r="2.8" fill="#395b99"><title>第 69 次 · 9,309.00</title></circle>
+<circle cx="675.4" cy="79.1" r="2.8" fill="#395b99"><title>第 70 次 · 7,228.00</title></circle>
+<circle cx="684.2" cy="83.3" r="2.8" fill="#395b99"><title>第 71 次 · 6,883.00</title></circle>
+<text x="684.2" y="191" text-anchor="middle">71</text>
+<circle cx="693.1" cy="72.9" r="2.8" fill="#395b99"><title>第 72 次 · 7,732.00</title></circle>
+<circle cx="701.9" cy="72.8" r="2.8" fill="#395b99"><title>第 73 次 · 7,742.00</title></circle>
+<circle cx="710.8" cy="73.9" r="2.8" fill="#395b99"><title>第 74 次 · 7,650.00</title></circle>
+<circle cx="719.6" cy="68.5" r="2.8" fill="#395b99"><title>第 75 次 · 8,093.00</title></circle>
+<circle cx="728.5" cy="69.3" r="2.8" fill="#395b99"><title>第 76 次 · 8,027.00</title></circle>
+<circle cx="737.3" cy="70.9" r="2.8" fill="#395b99"><title>第 77 次 · 7,896.00</title></circle>
+<circle cx="746.2" cy="83.1" r="2.8" fill="#395b99"><title>第 78 次 · 6,899.00</title></circle>
+<circle cx="755.0" cy="81.7" r="2.8" fill="#395b99"><title>第 79 次 · 7,012.00</title></circle>
+<circle cx="763.8" cy="80.2" r="2.8" fill="#395b99"><title>第 80 次 · 7,139.00</title></circle>
+<circle cx="772.7" cy="78.8" r="2.8" fill="#395b99"><title>第 81 次 · 7,249.00</title></circle>
+<text x="772.7" y="191" text-anchor="middle">81</text>
+<circle cx="781.5" cy="83.4" r="2.8" fill="#395b99"><title>第 82 次 · 6,881.00</title></circle>
+<circle cx="790.4" cy="60.7" r="2.8" fill="#395b99"><title>第 83 次 · 8,721.00</title></circle>
+<circle cx="799.2" cy="71.0" r="2.8" fill="#395b99"><title>第 84 次 · 7,884.00</title></circle>
+<circle cx="808.1" cy="71.8" r="2.8" fill="#395b99"><title>第 85 次 · 7,824.00</title></circle>
+<circle cx="816.9" cy="69.0" r="2.8" fill="#395b99"><title>第 86 次 · 8,047.00</title></circle>
+<circle cx="825.8" cy="66.6" r="2.8" fill="#395b99"><title>第 87 次 · 8,247.00</title></circle>
+<circle cx="834.6" cy="61.6" r="2.8" fill="#395b99"><title>第 88 次 · 8,647.00</title></circle>
+<circle cx="843.5" cy="68.2" r="2.8" fill="#395b99"><title>第 89 次 · 8,116.00</title></circle>
+<circle cx="852.3" cy="64.7" r="2.8" fill="#395b99"><title>第 90 次 · 8,397.00</title></circle>
+<circle cx="861.2" cy="60.8" r="2.8" fill="#395b99"><title>第 91 次 · 8,714.00</title></circle>
+<text x="861.2" y="191" text-anchor="middle">91</text>
+<circle cx="870.0" cy="57.9" r="2.8" fill="#395b99"><title>第 92 次 · 8,953.00</title></circle>
+<circle cx="878.8" cy="39.1" r="2.8" fill="#395b99"><title>第 93 次 · 10,482.00</title></circle>
+<circle cx="887.7" cy="49.5" r="2.8" fill="#395b99"><title>第 94 次 · 9,635.00</title></circle>
+<circle cx="896.5" cy="33.0" r="2.8" fill="#395b99"><title>第 95 次 · 10,975.00</title></circle>
+<circle cx="905.4" cy="40.4" r="2.8" fill="#395b99"><title>第 96 次 · 10,372.00</title></circle>
+<circle cx="914.2" cy="34.0" r="2.8" fill="#395b99"><title>第 97 次 · 10,894.00</title></circle>
+<circle cx="923.1" cy="36.5" r="2.8" fill="#395b99"><title>第 98 次 · 10,690.00</title></circle>
+<circle cx="931.9" cy="36.2" r="2.8" fill="#395b99"><title>第 99 次 · 10,717.00</title></circle>
+<circle cx="940.8" cy="42.5" r="2.8" fill="#395b99"><title>第 100 次 · 10,199.00</title></circle>
+<circle cx="949.6" cy="41.8" r="2.8" fill="#395b99"><title>第 101 次 · 10,263.00</title></circle>
+<text x="949.6" y="191" text-anchor="middle">101</text>
+<circle cx="958.5" cy="41.4" r="2.8" fill="#395b99"><title>第 102 次 · 10,289.00</title></circle>
+<circle cx="967.3" cy="42.0" r="2.8" fill="#395b99"><title>第 103 次 · 10,247.00</title></circle>
+<circle cx="976.2" cy="35.1" r="2.8" fill="#395b99"><title>第 104 次 · 10,805.00</title></circle>
+</svg>
+</section>
+<h2>第 3 局逐请求变化</h2><section><small>横轴为请求序号。悬停查看单次值。输入量缺少回执时留空。</small>
+<p>请求总耗时（秒）</p><svg viewBox="0 0 1010 205" role="img" aria-label="请求总耗时（秒）">
+<path d="M65,168 H985" stroke="#dbe4e2"/><text x="54" y="173" text-anchor="end">0.0</text>
+<path d="M65,100.5 H985" stroke="#dbe4e2"/><text x="54" y="105.5" text-anchor="end">90.0</text>
+<path d="M65,33 H985" stroke="#dbe4e2"/><text x="54" y="38" text-anchor="end">180.0</text>
+<path stroke="#1a8279" stroke-width="2" fill="none" d="M65.0,156.7 L75.2,140.8 L85.4,156.3 L95.7,160.7 L105.9,152.6 L116.1,164.9 L126.3,164.4 L136.6,164.6 L146.8,157.7 L157.0,158.6 L167.2,162.4 L177.4,158.3 L187.7,155.9 L197.9,161.5 L208.1,149.6 L218.3,152.5 L228.6,154.3 L238.8,155.6 L249.0,153.5 L259.2,144.8 L269.4,151.6 L279.7,150.2 L289.9,153.4 L300.1,153.4 L310.3,145.0 L320.6,146.2 L330.8,160.0 L341.0,157.7 L351.2,151.5 L361.4,164.0 L371.7,164.3 L381.9,156.4 L392.1,153.9 L402.3,163.0 L412.6,152.6 L422.8,154.5 L433.0,155.2 L443.2,154.9 L453.4,151.3 L463.7,139.5 L473.9,163.1 L484.1,146.7 L494.3,162.6 L504.6,144.0 L514.8,147.5 L525.0,144.5 L535.2,144.6 L545.4,139.7 L555.7,159.3 L565.9,144.8 L576.1,134.0 L586.3,33.0 L596.6,144.8 L606.8,156.3 L617.0,142.2 L627.2,158.1 L637.4,158.4 L647.7,151.1 L657.9,157.7 L668.1,153.7 L678.3,147.2 L688.6,161.3 L698.8,153.7 L709.0,157.4 L719.2,146.7 L729.4,158.8 L739.7,155.7 L749.9,145.3 L760.1,156.7 L770.3,160.6 L780.6,143.8 L790.8,150.7 L801.0,151.2 L811.2,161.5 L821.4,161.3 L831.7,160.8 L841.9,161.9 L852.1,157.3 L862.3,162.5 L872.6,148.2 L882.8,162.3 L893.0,155.2 L903.2,161.5 L913.4,149.6 L923.7,161.4 L933.9,146.2 L944.1,136.5 L954.3,142.6 L964.6,137.0 L974.8,146.2 L985.0,147.9"/>
+<circle cx="65.0" cy="156.7" r="2.8" fill="#1a8279"><title>第 1 次 · 15.10</title></circle>
+<text x="65.0" y="191" text-anchor="middle">1</text>
+<circle cx="75.2" cy="140.8" r="2.8" fill="#1a8279"><title>第 2 次 · 36.21</title></circle>
+<circle cx="85.4" cy="156.3" r="2.8" fill="#1a8279"><title>第 3 次 · 15.65</title></circle>
+<circle cx="95.7" cy="160.7" r="2.8" fill="#1a8279"><title>第 4 次 · 9.74</title></circle>
+<circle cx="105.9" cy="152.6" r="2.8" fill="#1a8279"><title>第 5 次 · 20.52</title></circle>
+<circle cx="116.1" cy="164.9" r="2.8" fill="#1a8279"><title>第 6 次 · 4.11</title></circle>
+<circle cx="126.3" cy="164.4" r="2.8" fill="#1a8279"><title>第 7 次 · 4.74</title></circle>
+<circle cx="136.6" cy="164.6" r="2.8" fill="#1a8279"><title>第 8 次 · 4.60</title></circle>
+<circle cx="146.8" cy="157.7" r="2.8" fill="#1a8279"><title>第 9 次 · 13.67</title></circle>
+<circle cx="157.0" cy="158.6" r="2.8" fill="#1a8279"><title>第 10 次 · 12.48</title></circle>
+<text x="157.0" y="191" text-anchor="middle">10</text>
+<circle cx="167.2" cy="162.4" r="2.8" fill="#1a8279"><title>第 11 次 · 7.45</title></circle>
+<circle cx="177.4" cy="158.3" r="2.8" fill="#1a8279"><title>第 12 次 · 12.90</title></circle>
+<circle cx="187.7" cy="155.9" r="2.8" fill="#1a8279"><title>第 13 次 · 16.13</title></circle>
+<circle cx="197.9" cy="161.5" r="2.8" fill="#1a8279"><title>第 14 次 · 8.66</title></circle>
+<circle cx="208.1" cy="149.6" r="2.8" fill="#1a8279"><title>第 15 次 · 24.55</title></circle>
+<circle cx="218.3" cy="152.5" r="2.8" fill="#1a8279"><title>第 16 次 · 20.64</title></circle>
+<circle cx="228.6" cy="154.3" r="2.8" fill="#1a8279"><title>第 17 次 · 18.25</title></circle>
+<circle cx="238.8" cy="155.6" r="2.8" fill="#1a8279"><title>第 18 次 · 16.52</title></circle>
+<circle cx="249.0" cy="153.5" r="2.8" fill="#1a8279"><title>第 19 次 · 19.40</title></circle>
+<text x="249.0" y="191" text-anchor="middle">19</text>
+<circle cx="259.2" cy="144.8" r="2.8" fill="#1a8279"><title>第 20 次 · 30.92</title></circle>
+<circle cx="269.4" cy="151.6" r="2.8" fill="#1a8279"><title>第 21 次 · 21.88</title></circle>
+<circle cx="279.7" cy="150.2" r="2.8" fill="#1a8279"><title>第 22 次 · 23.78</title></circle>
+<circle cx="289.9" cy="153.4" r="2.8" fill="#1a8279"><title>第 23 次 · 19.48</title></circle>
+<circle cx="300.1" cy="153.4" r="2.8" fill="#1a8279"><title>第 24 次 · 19.50</title></circle>
+<circle cx="310.3" cy="145.0" r="2.8" fill="#1a8279"><title>第 25 次 · 30.64</title></circle>
+<circle cx="320.6" cy="146.2" r="2.8" fill="#1a8279"><title>第 26 次 · 29.13</title></circle>
+<circle cx="330.8" cy="160.0" r="2.8" fill="#1a8279"><title>第 27 次 · 10.65</title></circle>
+<circle cx="341.0" cy="157.7" r="2.8" fill="#1a8279"><title>第 28 次 · 13.69</title></circle>
+<text x="341.0" y="191" text-anchor="middle">28</text>
+<circle cx="351.2" cy="151.5" r="2.8" fill="#1a8279"><title>第 29 次 · 21.97</title></circle>
+<circle cx="361.4" cy="164.0" r="2.8" fill="#1a8279"><title>第 30 次 · 5.30</title></circle>
+<circle cx="371.7" cy="164.3" r="2.8" fill="#1a8279"><title>第 31 次 · 4.89</title></circle>
+<circle cx="381.9" cy="156.4" r="2.8" fill="#1a8279"><title>第 32 次 · 15.46</title></circle>
+<circle cx="392.1" cy="153.9" r="2.8" fill="#1a8279"><title>第 33 次 · 18.79</title></circle>
+<circle cx="402.3" cy="163.0" r="2.8" fill="#1a8279"><title>第 34 次 · 6.66</title></circle>
+<circle cx="412.6" cy="152.6" r="2.8" fill="#1a8279"><title>第 35 次 · 20.48</title></circle>
+<circle cx="422.8" cy="154.5" r="2.8" fill="#1a8279"><title>第 36 次 · 18.04</title></circle>
+<circle cx="433.0" cy="155.2" r="2.8" fill="#1a8279"><title>第 37 次 · 17.13</title></circle>
+<text x="433.0" y="191" text-anchor="middle">37</text>
+<circle cx="443.2" cy="154.9" r="2.8" fill="#1a8279"><title>第 38 次 · 17.42</title></circle>
+<circle cx="453.4" cy="151.3" r="2.8" fill="#1a8279"><title>第 39 次 · 22.33</title></circle>
+<circle cx="463.7" cy="139.5" r="2.8" fill="#1a8279"><title>第 40 次 · 38.06</title></circle>
+<circle cx="473.9" cy="163.1" r="2.8" fill="#1a8279"><title>第 41 次 · 6.47</title></circle>
+<circle cx="484.1" cy="146.7" r="2.8" fill="#1a8279"><title>第 42 次 · 28.44</title></circle>
+<circle cx="494.3" cy="162.6" r="2.8" fill="#1a8279"><title>第 43 次 · 7.16</title></circle>
+<circle cx="504.6" cy="144.0" r="2.8" fill="#1a8279"><title>第 44 次 · 32.07</title></circle>
+<circle cx="514.8" cy="147.5" r="2.8" fill="#1a8279"><title>第 45 次 · 27.38</title></circle>
+<circle cx="525.0" cy="144.5" r="2.8" fill="#1a8279"><title>第 46 次 · 31.36</title></circle>
+<text x="525.0" y="191" text-anchor="middle">46</text>
+<circle cx="535.2" cy="144.6" r="2.8" fill="#1a8279"><title>第 47 次 · 31.26</title></circle>
+<circle cx="545.4" cy="139.7" r="2.8" fill="#1a8279"><title>第 48 次 · 37.81</title></circle>
+<circle cx="555.7" cy="159.3" r="2.8" fill="#1a8279"><title>第 49 次 · 11.63</title></circle>
+<circle cx="565.9" cy="144.8" r="2.8" fill="#1a8279"><title>第 50 次 · 30.92</title></circle>
+<circle cx="576.1" cy="134.0" r="2.8" fill="#1a8279"><title>第 51 次 · 45.38</title></circle>
+<circle cx="586.3" cy="33.0" r="2.8" fill="#1a8279"><title>第 52 次 · 180.04</title></circle>
+<circle cx="596.6" cy="144.8" r="2.8" fill="#1a8279"><title>第 53 次 · 30.95</title></circle>
+<circle cx="606.8" cy="156.3" r="2.8" fill="#1a8279"><title>第 54 次 · 15.59</title></circle>
+<circle cx="617.0" cy="142.2" r="2.8" fill="#1a8279"><title>第 55 次 · 34.40</title></circle>
+<text x="617.0" y="191" text-anchor="middle">55</text>
+<circle cx="627.2" cy="158.1" r="2.8" fill="#1a8279"><title>第 56 次 · 13.19</title></circle>
+<circle cx="637.4" cy="158.4" r="2.8" fill="#1a8279"><title>第 57 次 · 12.74</title></circle>
+<circle cx="647.7" cy="151.1" r="2.8" fill="#1a8279"><title>第 58 次 · 22.50</title></circle>
+<circle cx="657.9" cy="157.7" r="2.8" fill="#1a8279"><title>第 59 次 · 13.77</title></circle>
+<circle cx="668.1" cy="153.7" r="2.8" fill="#1a8279"><title>第 60 次 · 19.06</title></circle>
+<circle cx="678.3" cy="147.2" r="2.8" fill="#1a8279"><title>第 61 次 · 27.74</title></circle>
+<circle cx="688.6" cy="161.3" r="2.8" fill="#1a8279"><title>第 62 次 · 8.95</title></circle>
+<circle cx="698.8" cy="153.7" r="2.8" fill="#1a8279"><title>第 63 次 · 19.02</title></circle>
+<circle cx="709.0" cy="157.4" r="2.8" fill="#1a8279"><title>第 64 次 · 14.10</title></circle>
+<text x="709.0" y="191" text-anchor="middle">64</text>
+<circle cx="719.2" cy="146.7" r="2.8" fill="#1a8279"><title>第 65 次 · 28.42</title></circle>
+<circle cx="729.4" cy="158.8" r="2.8" fill="#1a8279"><title>第 66 次 · 12.29</title></circle>
+<circle cx="739.7" cy="155.7" r="2.8" fill="#1a8279"><title>第 67 次 · 16.39</title></circle>
+<circle cx="749.9" cy="145.3" r="2.8" fill="#1a8279"><title>第 68 次 · 30.22</title></circle>
+<circle cx="760.1" cy="156.7" r="2.8" fill="#1a8279"><title>第 69 次 · 15.12</title></circle>
+<circle cx="770.3" cy="160.6" r="2.8" fill="#1a8279"><title>第 70 次 · 9.90</title></circle>
+<circle cx="780.6" cy="143.8" r="2.8" fill="#1a8279"><title>第 71 次 · 32.27</title></circle>
+<circle cx="790.8" cy="150.7" r="2.8" fill="#1a8279"><title>第 72 次 · 23.07</title></circle>
+<circle cx="801.0" cy="151.2" r="2.8" fill="#1a8279"><title>第 73 次 · 22.45</title></circle>
+<text x="801.0" y="191" text-anchor="middle">73</text>
+<circle cx="811.2" cy="161.5" r="2.8" fill="#1a8279"><title>第 74 次 · 8.73</title></circle>
+<circle cx="821.4" cy="161.3" r="2.8" fill="#1a8279"><title>第 75 次 · 8.98</title></circle>
+<circle cx="831.7" cy="160.8" r="2.8" fill="#1a8279"><title>第 76 次 · 9.61</title></circle>
+<circle cx="841.9" cy="161.9" r="2.8" fill="#1a8279"><title>第 77 次 · 8.19</title></circle>
+<circle cx="852.1" cy="157.3" r="2.8" fill="#1a8279"><title>第 78 次 · 14.28</title></circle>
+<circle cx="862.3" cy="162.5" r="2.8" fill="#1a8279"><title>第 79 次 · 7.32</title></circle>
+<circle cx="872.6" cy="148.2" r="2.8" fill="#1a8279"><title>第 80 次 · 26.44</title></circle>
+<circle cx="882.8" cy="162.3" r="2.8" fill="#1a8279"><title>第 81 次 · 7.61</title></circle>
+<circle cx="893.0" cy="155.2" r="2.8" fill="#1a8279"><title>第 82 次 · 17.05</title></circle>
+<text x="893.0" y="191" text-anchor="middle">82</text>
+<circle cx="903.2" cy="161.5" r="2.8" fill="#1a8279"><title>第 83 次 · 8.68</title></circle>
+<circle cx="913.4" cy="149.6" r="2.8" fill="#1a8279"><title>第 84 次 · 24.54</title></circle>
+<circle cx="923.7" cy="161.4" r="2.8" fill="#1a8279"><title>第 85 次 · 8.85</title></circle>
+<circle cx="933.9" cy="146.2" r="2.8" fill="#1a8279"><title>第 86 次 · 29.13</title></circle>
+<circle cx="944.1" cy="136.5" r="2.8" fill="#1a8279"><title>第 87 次 · 42.04</title></circle>
+<circle cx="954.3" cy="142.6" r="2.8" fill="#1a8279"><title>第 88 次 · 33.86</title></circle>
+<circle cx="964.6" cy="137.0" r="2.8" fill="#1a8279"><title>第 89 次 · 41.30</title></circle>
+<circle cx="974.8" cy="146.2" r="2.8" fill="#1a8279"><title>第 90 次 · 29.01</title></circle>
+<circle cx="985.0" cy="147.9" r="2.8" fill="#1a8279"><title>第 91 次 · 26.82</title></circle>
+<text x="985.0" y="191" text-anchor="middle">91</text>
+</svg>
+<p>输入 Token</p><svg viewBox="0 0 1010 205" role="img" aria-label="输入 Token">
+<path d="M65,168 H985" stroke="#dbe4e2"/><text x="54" y="173" text-anchor="end">0.0</text>
+<path d="M65,100.5 H985" stroke="#dbe4e2"/><text x="54" y="105.5" text-anchor="end">5,093.0</text>
+<path d="M65,33 H985" stroke="#dbe4e2"/><text x="54" y="38" text-anchor="end">10,186.0</text>
+<path stroke="#395b99" stroke-width="2" fill="none" d="M65.0,144.2 L75.2,136.3 L85.4,135.5 L95.7,134.1 L105.9,133.4 L116.1,127.0 L126.3,126.0 L136.6,127.3 L146.8,125.6 L157.0,145.8 L167.2,145.6 L177.4,143.8 L187.7,138.7 L197.9,139.4 L208.1,119.7 L218.3,139.4 L228.6,118.7 L238.8,119.9 L249.0,142.9 L259.2,118.2 L269.4,141.6 L279.7,141.6 L289.9,141.6 L300.1,141.6 L310.3,134.4 L320.6,130.8 L330.8,126.0 L341.0,125.4 L351.2,127.2 L361.4,116.8 L371.7,115.6 L381.9,117.2 L392.1,129.5 L402.3,115.5 L412.6,128.7 L422.8,128.8 L433.0,128.1 L443.2,130.3 L453.4,117.9 L463.7,117.6 L473.9,109.0 L484.1,111.6 L494.3,103.6 L504.6,107.5 L514.8,100.8 L525.0,103.6 L535.2,83.2 L545.4,99.2 L555.7,80.6 L565.9,75.1 L576.1,77.3 M596.6,79.2 L606.8,66.9 L617.0,63.6 L627.2,68.2 L637.4,65.8 L647.7,66.8 L657.9,67.4 L668.1,65.6 L678.3,68.4 L688.6,63.7 L698.8,62.4 L709.0,62.0 L719.2,67.5 L729.4,66.1 L739.7,58.2 L749.9,85.6 L760.1,86.7 L770.3,82.1 L780.6,76.2 L790.8,75.7 L801.0,74.7 L811.2,74.1 L821.4,66.9 L831.7,67.9 L841.9,70.8 L852.1,80.3 L862.3,78.7 L872.6,75.3 L882.8,76.0 L893.0,77.5 L903.2,67.2 L913.4,72.2 L923.7,63.2 L933.9,69.3 L944.1,66.2 L954.3,43.1 L964.6,59.7 L974.8,37.4 L985.0,33.0"/>
+<circle cx="65.0" cy="144.2" r="2.8" fill="#395b99"><title>第 1 次 · 1,793.00</title></circle>
+<text x="65.0" y="191" text-anchor="middle">1</text>
+<circle cx="75.2" cy="136.3" r="2.8" fill="#395b99"><title>第 2 次 · 2,390.00</title></circle>
+<circle cx="85.4" cy="135.5" r="2.8" fill="#395b99"><title>第 3 次 · 2,452.00</title></circle>
+<circle cx="95.7" cy="134.1" r="2.8" fill="#395b99"><title>第 4 次 · 2,555.00</title></circle>
+<circle cx="105.9" cy="133.4" r="2.8" fill="#395b99"><title>第 5 次 · 2,612.00</title></circle>
+<circle cx="116.1" cy="127.0" r="2.8" fill="#395b99"><title>第 6 次 · 3,093.00</title></circle>
+<circle cx="126.3" cy="126.0" r="2.8" fill="#395b99"><title>第 7 次 · 3,170.00</title></circle>
+<circle cx="136.6" cy="127.3" r="2.8" fill="#395b99"><title>第 8 次 · 3,069.00</title></circle>
+<circle cx="146.8" cy="125.6" r="2.8" fill="#395b99"><title>第 9 次 · 3,197.00</title></circle>
+<circle cx="157.0" cy="145.8" r="2.8" fill="#395b99"><title>第 10 次 · 1,676.00</title></circle>
+<text x="157.0" y="191" text-anchor="middle">10</text>
+<circle cx="167.2" cy="145.6" r="2.8" fill="#395b99"><title>第 11 次 · 1,690.00</title></circle>
+<circle cx="177.4" cy="143.8" r="2.8" fill="#395b99"><title>第 12 次 · 1,826.00</title></circle>
+<circle cx="187.7" cy="138.7" r="2.8" fill="#395b99"><title>第 13 次 · 2,211.00</title></circle>
+<circle cx="197.9" cy="139.4" r="2.8" fill="#395b99"><title>第 14 次 · 2,161.00</title></circle>
+<circle cx="208.1" cy="119.7" r="2.8" fill="#395b99"><title>第 15 次 · 3,647.00</title></circle>
+<circle cx="218.3" cy="139.4" r="2.8" fill="#395b99"><title>第 16 次 · 2,159.00</title></circle>
+<circle cx="228.6" cy="118.7" r="2.8" fill="#395b99"><title>第 17 次 · 3,719.00</title></circle>
+<circle cx="238.8" cy="119.9" r="2.8" fill="#395b99"><title>第 18 次 · 3,627.00</title></circle>
+<circle cx="249.0" cy="142.9" r="2.8" fill="#395b99"><title>第 19 次 · 1,895.00</title></circle>
+<text x="249.0" y="191" text-anchor="middle">19</text>
+<circle cx="259.2" cy="118.2" r="2.8" fill="#395b99"><title>第 20 次 · 3,757.00</title></circle>
+<circle cx="269.4" cy="141.6" r="2.8" fill="#395b99"><title>第 21 次 · 1,992.00</title></circle>
+<circle cx="279.7" cy="141.6" r="2.8" fill="#395b99"><title>第 22 次 · 1,995.00</title></circle>
+<circle cx="289.9" cy="141.6" r="2.8" fill="#395b99"><title>第 23 次 · 1,995.00</title></circle>
+<circle cx="300.1" cy="141.6" r="2.8" fill="#395b99"><title>第 24 次 · 1,993.00</title></circle>
+<circle cx="310.3" cy="134.4" r="2.8" fill="#395b99"><title>第 25 次 · 2,537.00</title></circle>
+<circle cx="320.6" cy="130.8" r="2.8" fill="#395b99"><title>第 26 次 · 2,810.00</title></circle>
+<circle cx="330.8" cy="126.0" r="2.8" fill="#395b99"><title>第 27 次 · 3,172.00</title></circle>
+<circle cx="341.0" cy="125.4" r="2.8" fill="#395b99"><title>第 28 次 · 3,218.00</title></circle>
+<text x="341.0" y="191" text-anchor="middle">28</text>
+<circle cx="351.2" cy="127.2" r="2.8" fill="#395b99"><title>第 29 次 · 3,077.00</title></circle>
+<circle cx="361.4" cy="116.8" r="2.8" fill="#395b99"><title>第 30 次 · 3,863.00</title></circle>
+<circle cx="371.7" cy="115.6" r="2.8" fill="#395b99"><title>第 31 次 · 3,956.00</title></circle>
+<circle cx="381.9" cy="117.2" r="2.8" fill="#395b99"><title>第 32 次 · 3,834.00</title></circle>
+<circle cx="392.1" cy="129.5" r="2.8" fill="#395b99"><title>第 33 次 · 2,903.00</title></circle>
+<circle cx="402.3" cy="115.5" r="2.8" fill="#395b99"><title>第 34 次 · 3,964.00</title></circle>
+<circle cx="412.6" cy="128.7" r="2.8" fill="#395b99"><title>第 35 次 · 2,967.00</title></circle>
+<circle cx="422.8" cy="128.8" r="2.8" fill="#395b99"><title>第 36 次 · 2,960.00</title></circle>
+<circle cx="433.0" cy="128.1" r="2.8" fill="#395b99"><title>第 37 次 · 3,013.00</title></circle>
+<text x="433.0" y="191" text-anchor="middle">37</text>
+<circle cx="443.2" cy="130.3" r="2.8" fill="#395b99"><title>第 38 次 · 2,844.00</title></circle>
+<circle cx="453.4" cy="117.9" r="2.8" fill="#395b99"><title>第 39 次 · 3,780.00</title></circle>
+<circle cx="463.7" cy="117.6" r="2.8" fill="#395b99"><title>第 40 次 · 3,801.00</title></circle>
+<circle cx="473.9" cy="109.0" r="2.8" fill="#395b99"><title>第 41 次 · 4,455.00</title></circle>
+<circle cx="484.1" cy="111.6" r="2.8" fill="#395b99"><title>第 42 次 · 4,252.00</title></circle>
+<circle cx="494.3" cy="103.6" r="2.8" fill="#395b99"><title>第 43 次 · 4,859.00</title></circle>
+<circle cx="504.6" cy="107.5" r="2.8" fill="#395b99"><title>第 44 次 · 4,564.00</title></circle>
+<circle cx="514.8" cy="100.8" r="2.8" fill="#395b99"><title>第 45 次 · 5,074.00</title></circle>
+<circle cx="525.0" cy="103.6" r="2.8" fill="#395b99"><title>第 46 次 · 4,858.00</title></circle>
+<text x="525.0" y="191" text-anchor="middle">46</text>
+<circle cx="535.2" cy="83.2" r="2.8" fill="#395b99"><title>第 47 次 · 6,400.00</title></circle>
+<circle cx="545.4" cy="99.2" r="2.8" fill="#395b99"><title>第 48 次 · 5,190.00</title></circle>
+<circle cx="555.7" cy="80.6" r="2.8" fill="#395b99"><title>第 49 次 · 6,598.00</title></circle>
+<circle cx="565.9" cy="75.1" r="2.8" fill="#395b99"><title>第 50 次 · 7,006.00</title></circle>
+<circle cx="576.1" cy="77.3" r="2.8" fill="#395b99"><title>第 51 次 · 6,847.00</title></circle>
+<circle cx="596.6" cy="79.2" r="2.8" fill="#395b99"><title>第 53 次 · 6,697.00</title></circle>
+<circle cx="606.8" cy="66.9" r="2.8" fill="#395b99"><title>第 54 次 · 7,630.00</title></circle>
+<circle cx="617.0" cy="63.6" r="2.8" fill="#395b99"><title>第 55 次 · 7,880.00</title></circle>
+<text x="617.0" y="191" text-anchor="middle">55</text>
+<circle cx="627.2" cy="68.2" r="2.8" fill="#395b99"><title>第 56 次 · 7,528.00</title></circle>
+<circle cx="637.4" cy="65.8" r="2.8" fill="#395b99"><title>第 57 次 · 7,710.00</title></circle>
+<circle cx="647.7" cy="66.8" r="2.8" fill="#395b99"><title>第 58 次 · 7,637.00</title></circle>
+<circle cx="657.9" cy="67.4" r="2.8" fill="#395b99"><title>第 59 次 · 7,590.00</title></circle>
+<circle cx="668.1" cy="65.6" r="2.8" fill="#395b99"><title>第 60 次 · 7,727.00</title></circle>
+<circle cx="678.3" cy="68.4" r="2.8" fill="#395b99"><title>第 61 次 · 7,512.00</title></circle>
+<circle cx="688.6" cy="63.7" r="2.8" fill="#395b99"><title>第 62 次 · 7,873.00</title></circle>
+<circle cx="698.8" cy="62.4" r="2.8" fill="#395b99"><title>第 63 次 · 7,964.00</title></circle>
+<circle cx="709.0" cy="62.0" r="2.8" fill="#395b99"><title>第 64 次 · 7,998.00</title></circle>
+<text x="709.0" y="191" text-anchor="middle">64</text>
+<circle cx="719.2" cy="67.5" r="2.8" fill="#395b99"><title>第 65 次 · 7,583.00</title></circle>
+<circle cx="729.4" cy="66.1" r="2.8" fill="#395b99"><title>第 66 次 · 7,690.00</title></circle>
+<circle cx="739.7" cy="58.2" r="2.8" fill="#395b99"><title>第 67 次 · 8,282.00</title></circle>
+<circle cx="749.9" cy="85.6" r="2.8" fill="#395b99"><title>第 68 次 · 6,221.00</title></circle>
+<circle cx="760.1" cy="86.7" r="2.8" fill="#395b99"><title>第 69 次 · 6,135.00</title></circle>
+<circle cx="770.3" cy="82.1" r="2.8" fill="#395b99"><title>第 70 次 · 6,479.00</title></circle>
+<circle cx="780.6" cy="76.2" r="2.8" fill="#395b99"><title>第 71 次 · 6,927.00</title></circle>
+<circle cx="790.8" cy="75.7" r="2.8" fill="#395b99"><title>第 72 次 · 6,966.00</title></circle>
+<circle cx="801.0" cy="74.7" r="2.8" fill="#395b99"><title>第 73 次 · 7,041.00</title></circle>
+<text x="801.0" y="191" text-anchor="middle">73</text>
+<circle cx="811.2" cy="74.1" r="2.8" fill="#395b99"><title>第 74 次 · 7,087.00</title></circle>
+<circle cx="821.4" cy="66.9" r="2.8" fill="#395b99"><title>第 75 次 · 7,627.00</title></circle>
+<circle cx="831.7" cy="67.9" r="2.8" fill="#395b99"><title>第 76 次 · 7,550.00</title></circle>
+<circle cx="841.9" cy="70.8" r="2.8" fill="#395b99"><title>第 77 次 · 7,332.00</title></circle>
+<circle cx="852.1" cy="80.3" r="2.8" fill="#395b99"><title>第 78 次 · 6,620.00</title></circle>
+<circle cx="862.3" cy="78.7" r="2.8" fill="#395b99"><title>第 79 次 · 6,738.00</title></circle>
+<circle cx="872.6" cy="75.3" r="2.8" fill="#395b99"><title>第 80 次 · 6,997.00</title></circle>
+<circle cx="882.8" cy="76.0" r="2.8" fill="#395b99"><title>第 81 次 · 6,943.00</title></circle>
+<circle cx="893.0" cy="77.5" r="2.8" fill="#395b99"><title>第 82 次 · 6,828.00</title></circle>
+<text x="893.0" y="191" text-anchor="middle">82</text>
+<circle cx="903.2" cy="67.2" r="2.8" fill="#395b99"><title>第 83 次 · 7,602.00</title></circle>
+<circle cx="913.4" cy="72.2" r="2.8" fill="#395b99"><title>第 84 次 · 7,232.00</title></circle>
+<circle cx="923.7" cy="63.2" r="2.8" fill="#395b99"><title>第 85 次 · 7,904.00</title></circle>
+<circle cx="933.9" cy="69.3" r="2.8" fill="#395b99"><title>第 86 次 · 7,450.00</title></circle>
+<circle cx="944.1" cy="66.2" r="2.8" fill="#395b99"><title>第 87 次 · 7,684.00</title></circle>
+<circle cx="954.3" cy="43.1" r="2.8" fill="#395b99"><title>第 88 次 · 9,423.00</title></circle>
+<circle cx="964.6" cy="59.7" r="2.8" fill="#395b99"><title>第 89 次 · 8,172.00</title></circle>
+<circle cx="974.8" cy="37.4" r="2.8" fill="#395b99"><title>第 90 次 · 9,851.00</title></circle>
+<circle cx="985.0" cy="33.0" r="2.8" fill="#395b99"><title>第 91 次 · 10,186.00</title></circle>
+<text x="985.0" y="191" text-anchor="middle">91</text>
+</svg>
+</section>
+<h2>第 4 局逐请求变化</h2><section><small>横轴为请求序号。悬停查看单次值。输入量缺少回执时留空。</small>
+<p>请求总耗时（秒）</p><svg viewBox="0 0 1010 205" role="img" aria-label="请求总耗时（秒）">
+<path d="M65,168 H985" stroke="#dbe4e2"/><text x="54" y="173" text-anchor="end">0.0</text>
+<path d="M65,100.5 H985" stroke="#dbe4e2"/><text x="54" y="105.5" text-anchor="end">48.2</text>
+<path d="M65,33 H985" stroke="#dbe4e2"/><text x="54" y="38" text-anchor="end">96.4</text>
+<path stroke="#1a8279" stroke-width="2" fill="none" d="M65.0,165.4 L90.6,147.2 L116.1,129.4 L141.7,139.7 L167.2,139.7 L192.8,156.6 L218.3,140.8 L243.9,156.1 L269.4,157.7 L295.0,164.8 L320.6,165.3 L346.1,164.1 L371.7,156.0 L397.2,133.1 L422.8,160.8 L448.3,158.0 L473.9,150.7 L499.4,165.0 L525.0,156.7 L550.6,163.0 L576.1,162.0 L601.7,164.3 L627.2,164.6 L652.8,133.9 L678.3,154.5 L703.9,148.5 L729.4,158.2 L755.0,149.8 L780.6,150.6 L806.1,161.8 L831.7,162.0 L857.2,147.4 L882.8,33.0 L908.3,142.7 L933.9,121.6 L959.4,129.1 L985.0,167.7"/>
+<circle cx="65.0" cy="165.4" r="2.8" fill="#1a8279"><title>第 1 次 · 1.89</title></circle>
+<text x="65.0" y="191" text-anchor="middle">1</text>
+<circle cx="90.6" cy="147.2" r="2.8" fill="#1a8279"><title>第 2 次 · 14.85</title></circle>
+<circle cx="116.1" cy="129.4" r="2.8" fill="#1a8279"><title>第 3 次 · 27.56</title></circle>
+<circle cx="141.7" cy="139.7" r="2.8" fill="#1a8279"><title>第 4 次 · 20.20</title></circle>
+<text x="141.7" y="191" text-anchor="middle">4</text>
+<circle cx="167.2" cy="139.7" r="2.8" fill="#1a8279"><title>第 5 次 · 20.24</title></circle>
+<circle cx="192.8" cy="156.6" r="2.8" fill="#1a8279"><title>第 6 次 · 8.12</title></circle>
+<circle cx="218.3" cy="140.8" r="2.8" fill="#1a8279"><title>第 7 次 · 19.39</title></circle>
+<text x="218.3" y="191" text-anchor="middle">7</text>
+<circle cx="243.9" cy="156.1" r="2.8" fill="#1a8279"><title>第 8 次 · 8.48</title></circle>
+<circle cx="269.4" cy="157.7" r="2.8" fill="#1a8279"><title>第 9 次 · 7.35</title></circle>
+<circle cx="295.0" cy="164.8" r="2.8" fill="#1a8279"><title>第 10 次 · 2.28</title></circle>
+<text x="295.0" y="191" text-anchor="middle">10</text>
+<circle cx="320.6" cy="165.3" r="2.8" fill="#1a8279"><title>第 11 次 · 1.96</title></circle>
+<circle cx="346.1" cy="164.1" r="2.8" fill="#1a8279"><title>第 12 次 · 2.77</title></circle>
+<circle cx="371.7" cy="156.0" r="2.8" fill="#1a8279"><title>第 13 次 · 8.54</title></circle>
+<text x="371.7" y="191" text-anchor="middle">13</text>
+<circle cx="397.2" cy="133.1" r="2.8" fill="#1a8279"><title>第 14 次 · 24.89</title></circle>
+<circle cx="422.8" cy="160.8" r="2.8" fill="#1a8279"><title>第 15 次 · 5.11</title></circle>
+<circle cx="448.3" cy="158.0" r="2.8" fill="#1a8279"><title>第 16 次 · 7.16</title></circle>
+<text x="448.3" y="191" text-anchor="middle">16</text>
+<circle cx="473.9" cy="150.7" r="2.8" fill="#1a8279"><title>第 17 次 · 12.34</title></circle>
+<circle cx="499.4" cy="165.0" r="2.8" fill="#1a8279"><title>第 18 次 · 2.11</title></circle>
+<circle cx="525.0" cy="156.7" r="2.8" fill="#1a8279"><title>第 19 次 · 8.07</title></circle>
+<text x="525.0" y="191" text-anchor="middle">19</text>
+<circle cx="550.6" cy="163.0" r="2.8" fill="#1a8279"><title>第 20 次 · 3.60</title></circle>
+<circle cx="576.1" cy="162.0" r="2.8" fill="#1a8279"><title>第 21 次 · 4.26</title></circle>
+<circle cx="601.7" cy="164.3" r="2.8" fill="#1a8279"><title>第 22 次 · 2.64</title></circle>
+<text x="601.7" y="191" text-anchor="middle">22</text>
+<circle cx="627.2" cy="164.6" r="2.8" fill="#1a8279"><title>第 23 次 · 2.39</title></circle>
+<circle cx="652.8" cy="133.9" r="2.8" fill="#1a8279"><title>第 24 次 · 24.32</title></circle>
+<circle cx="678.3" cy="154.5" r="2.8" fill="#1a8279"><title>第 25 次 · 9.62</title></circle>
+<text x="678.3" y="191" text-anchor="middle">25</text>
+<circle cx="703.9" cy="148.5" r="2.8" fill="#1a8279"><title>第 26 次 · 13.94</title></circle>
+<circle cx="729.4" cy="158.2" r="2.8" fill="#1a8279"><title>第 27 次 · 7.01</title></circle>
+<circle cx="755.0" cy="149.8" r="2.8" fill="#1a8279"><title>第 28 次 · 13.00</title></circle>
+<text x="755.0" y="191" text-anchor="middle">28</text>
+<circle cx="780.6" cy="150.6" r="2.8" fill="#1a8279"><title>第 29 次 · 12.42</title></circle>
+<circle cx="806.1" cy="161.8" r="2.8" fill="#1a8279"><title>第 30 次 · 4.45</title></circle>
+<circle cx="831.7" cy="162.0" r="2.8" fill="#1a8279"><title>第 31 次 · 4.32</title></circle>
+<text x="831.7" y="191" text-anchor="middle">31</text>
+<circle cx="857.2" cy="147.4" r="2.8" fill="#1a8279"><title>第 32 次 · 14.72</title></circle>
+<circle cx="882.8" cy="33.0" r="2.8" fill="#1a8279"><title>第 33 次 · 96.39</title></circle>
+<circle cx="908.3" cy="142.7" r="2.8" fill="#1a8279"><title>第 34 次 · 18.05</title></circle>
+<text x="908.3" y="191" text-anchor="middle">34</text>
+<circle cx="933.9" cy="121.6" r="2.8" fill="#1a8279"><title>第 35 次 · 33.13</title></circle>
+<circle cx="959.4" cy="129.1" r="2.8" fill="#1a8279"><title>第 36 次 · 27.79</title></circle>
+<circle cx="985.0" cy="167.7" r="2.8" fill="#1a8279"><title>第 37 次 · 0.18</title></circle>
+<text x="985.0" y="191" text-anchor="middle">37</text>
+</svg>
+<p>输入 Token</p><svg viewBox="0 0 1010 205" role="img" aria-label="输入 Token">
+<path d="M65,168 H985" stroke="#dbe4e2"/><text x="54" y="173" text-anchor="end">0.0</text>
+<path d="M65,100.5 H985" stroke="#dbe4e2"/><text x="54" y="105.5" text-anchor="end">2,602.5</text>
+<path d="M65,33 H985" stroke="#dbe4e2"/><text x="54" y="38" text-anchor="end">5,205.0</text>
+<path stroke="#395b99" stroke-width="2" fill="none" d="M65.0,122.3 L90.6,105.5 L116.1,104.1 L141.7,101.7 L167.2,98.8 L192.8,86.9 L218.3,84.9 L243.9,84.0 L269.4,83.1 L295.0,125.0 L320.6,124.8 L346.1,111.4 L371.7,113.5 L397.2,70.9 L422.8,113.0 L448.3,68.4 L473.9,67.8 L499.4,119.6 L525.0,67.5 L550.6,117.1 L576.1,117.1 L601.7,117.1 L627.2,117.2 L652.8,61.4 L678.3,91.6 L703.9,84.2 L729.4,76.0 L755.0,46.4 L780.6,68.9 L806.1,72.6 L831.7,73.1 L857.2,33.0 L882.8,34.6 L908.3,35.0 L933.9,69.5 L959.4,69.2"/>
+<circle cx="65.0" cy="122.3" r="2.8" fill="#395b99"><title>第 1 次 · 1,762.00</title></circle>
+<text x="65.0" y="191" text-anchor="middle">1</text>
+<circle cx="90.6" cy="105.5" r="2.8" fill="#395b99"><title>第 2 次 · 2,408.00</title></circle>
+<circle cx="116.1" cy="104.1" r="2.8" fill="#395b99"><title>第 3 次 · 2,464.00</title></circle>
+<circle cx="141.7" cy="101.7" r="2.8" fill="#395b99"><title>第 4 次 · 2,558.00</title></circle>
+<text x="141.7" y="191" text-anchor="middle">4</text>
+<circle cx="167.2" cy="98.8" r="2.8" fill="#395b99"><title>第 5 次 · 2,667.00</title></circle>
+<circle cx="192.8" cy="86.9" r="2.8" fill="#395b99"><title>第 6 次 · 3,127.00</title></circle>
+<circle cx="218.3" cy="84.9" r="2.8" fill="#395b99"><title>第 7 次 · 3,205.00</title></circle>
+<text x="218.3" y="191" text-anchor="middle">7</text>
+<circle cx="243.9" cy="84.0" r="2.8" fill="#395b99"><title>第 8 次 · 3,238.00</title></circle>
+<circle cx="269.4" cy="83.1" r="2.8" fill="#395b99"><title>第 9 次 · 3,275.00</title></circle>
+<circle cx="295.0" cy="125.0" r="2.8" fill="#395b99"><title>第 10 次 · 1,658.00</title></circle>
+<text x="295.0" y="191" text-anchor="middle">10</text>
+<circle cx="320.6" cy="124.8" r="2.8" fill="#395b99"><title>第 11 次 · 1,664.00</title></circle>
+<circle cx="346.1" cy="111.4" r="2.8" fill="#395b99"><title>第 12 次 · 2,183.00</title></circle>
+<circle cx="371.7" cy="113.5" r="2.8" fill="#395b99"><title>第 13 次 · 2,103.00</title></circle>
+<text x="371.7" y="191" text-anchor="middle">13</text>
+<circle cx="397.2" cy="70.9" r="2.8" fill="#395b99"><title>第 14 次 · 3,744.00</title></circle>
+<circle cx="422.8" cy="113.0" r="2.8" fill="#395b99"><title>第 15 次 · 2,121.00</title></circle>
+<circle cx="448.3" cy="68.4" r="2.8" fill="#395b99"><title>第 16 次 · 3,842.00</title></circle>
+<text x="448.3" y="191" text-anchor="middle">16</text>
+<circle cx="473.9" cy="67.8" r="2.8" fill="#395b99"><title>第 17 次 · 3,862.00</title></circle>
+<circle cx="499.4" cy="119.6" r="2.8" fill="#395b99"><title>第 18 次 · 1,867.00</title></circle>
+<circle cx="525.0" cy="67.5" r="2.8" fill="#395b99"><title>第 19 次 · 3,874.00</title></circle>
+<text x="525.0" y="191" text-anchor="middle">19</text>
+<circle cx="550.6" cy="117.1" r="2.8" fill="#395b99"><title>第 20 次 · 1,962.00</title></circle>
+<circle cx="576.1" cy="117.1" r="2.8" fill="#395b99"><title>第 21 次 · 1,962.00</title></circle>
+<circle cx="601.7" cy="117.1" r="2.8" fill="#395b99"><title>第 22 次 · 1,962.00</title></circle>
+<text x="601.7" y="191" text-anchor="middle">22</text>
+<circle cx="627.2" cy="117.2" r="2.8" fill="#395b99"><title>第 23 次 · 1,960.00</title></circle>
+<circle cx="652.8" cy="61.4" r="2.8" fill="#395b99"><title>第 24 次 · 4,110.00</title></circle>
+<circle cx="678.3" cy="91.6" r="2.8" fill="#395b99"><title>第 25 次 · 2,944.00</title></circle>
+<text x="678.3" y="191" text-anchor="middle">25</text>
+<circle cx="703.9" cy="84.2" r="2.8" fill="#395b99"><title>第 26 次 · 3,231.00</title></circle>
+<circle cx="729.4" cy="76.0" r="2.8" fill="#395b99"><title>第 27 次 · 3,548.00</title></circle>
+<circle cx="755.0" cy="46.4" r="2.8" fill="#395b99"><title>第 28 次 · 4,687.00</title></circle>
+<text x="755.0" y="191" text-anchor="middle">28</text>
+<circle cx="780.6" cy="68.9" r="2.8" fill="#395b99"><title>第 29 次 · 3,821.00</title></circle>
+<circle cx="806.1" cy="72.6" r="2.8" fill="#395b99"><title>第 30 次 · 3,680.00</title></circle>
+<circle cx="831.7" cy="73.1" r="2.8" fill="#395b99"><title>第 31 次 · 3,657.00</title></circle>
+<text x="831.7" y="191" text-anchor="middle">31</text>
+<circle cx="857.2" cy="33.0" r="2.8" fill="#395b99"><title>第 32 次 · 5,205.00</title></circle>
+<circle cx="882.8" cy="34.6" r="2.8" fill="#395b99"><title>第 33 次 · 5,144.00</title></circle>
+<circle cx="908.3" cy="35.0" r="2.8" fill="#395b99"><title>第 34 次 · 5,129.00</title></circle>
+<text x="908.3" y="191" text-anchor="middle">34</text>
+<circle cx="933.9" cy="69.5" r="2.8" fill="#395b99"><title>第 35 次 · 3,796.00</title></circle>
+<circle cx="959.4" cy="69.2" r="2.8" fill="#395b99"><title>第 36 次 · 3,810.00</title></circle>
+</svg>
+</section>
+<p>本页由 tools/buaa/report.py 从脱敏记录生成。网关的成功回执、解析和引擎采纳分别计数。未完成的对局不计胜负。</p>
+<p>共发出 366 次推理请求，收到 366 次结算或错误记录。用量回执合计 1,671,751 Token，含保守预留合计 1,807,479 / 1,000,000,000 Token。 预算截止 2026-12-24 01:49:10（本机时间）。</p>
+<h2>1　合成投票与并发</h2>
+<p>延迟单位为秒。首包取第一段非空推理或正文，正文取首段可见内容。耗时从发送到接收结束，含网络、排队、推理和传输。有效速度为回执输出 Token 除以总秒数，包含推理 Token，非纯解码速率。首包、正文、速度均取中位数。P95 使用最近秩。</p>
+<p>所有模型使用同一条中文二选一投票，温度 0.2，最多 256 个输出 Token。首轮依次串行三轮，先按合法率再按合法投票耗时中位数排序。只对前两名做并发测试。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>模型 / 并发</th>
+<th>N</th>
+<th>HTTP 200</th>
+<th>首包</th>
+<th>正文</th>
+<th>P50</th>
+<th>P95</th>
+<th>Token/s</th>
+<th>输入</th>
+<th>输出</th>
+<th>JSON</th>
+<th>合法</th>
+<th>截断</th>
+<th>超时</th>
+<th>429</th>
+<th>其他错误</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GLM-5.3-Flash-hangzhou / 1</td>
+<td>3</td>
+<td>100.0%</td>
+<td>0.73</td>
+<td>6.66</td>
+<td>7.55</td>
+<td>7.64</td>
+<td>33.5</td>
+<td>153</td>
+<td>698</td>
+<td>33.3%</td>
+<td>33.3%</td>
+<td>2</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Qwen3.8-27B-W4A8 / 1</td>
+<td>3</td>
+<td>100.0%</td>
+<td>5.90</td>
+<td>9.12</td>
+<td>9.33</td>
+<td>23.87</td>
+<td>10.0</td>
+<td>264</td>
+<td>285</td>
+<td>100.0%</td>
+<td>100.0%</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Qwen3.8-Flash-Next / 1</td>
+<td>3</td>
+<td>100.0%</td>
+<td>10.81</td>
+<td>15.87</td>
+<td>16.14</td>
+<td>25.12</td>
+<td>5.8</td>
+<td>264</td>
+<td>281</td>
+<td>100.0%</td>
+<td>100.0%</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>qwen3.5-122b-a10b / 1</td>
+<td>3</td>
+<td>100.0%</td>
+<td>0.61</td>
+<td>0.61</td>
+<td>1.35</td>
+<td>2.19</td>
+<td>5.9</td>
+<td>144</td>
+<td>24</td>
+<td>100.0%</td>
+<td>100.0%</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>deepseek-v4-flash-0731 / 1</td>
+<td>3</td>
+<td>100.0%</td>
+<td>0.75</td>
+<td>2.18</td>
+<td>2.19</td>
+<td>4.23</td>
+<td>45.2</td>
+<td>363</td>
+<td>363</td>
+<td>100.0%</td>
+<td>100.0%</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>qwen3.5-122b-a10b / 2</td>
+<td>2</td>
+<td>100.0%</td>
+<td>7.08</td>
+<td>7.08</td>
+<td>7.42</td>
+<td>7.42</td>
+<td>1.1</td>
+<td>96</td>
+<td>16</td>
+<td>100.0%</td>
+<td>100.0%</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>deepseek-v4-flash-0731 / 2</td>
+<td>2</td>
+<td>100.0%</td>
+<td>22.02</td>
+<td>36.70</td>
+<td>36.71</td>
+<td>41.05</td>
+<td>2.1</td>
+<td>242</td>
+<td>168</td>
+<td>100.0%</td>
+<td>100.0%</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>qwen3.5-122b-a10b / 4</td>
+<td>4</td>
+<td>100.0%</td>
+<td>11.85</td>
+<td>11.85</td>
+<td>14.67</td>
+<td>14.70</td>
+<td>0.5</td>
+<td>192</td>
+<td>32</td>
+<td>100.0%</td>
+<td>100.0%</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>deepseek-v4-flash-0731 / 4</td>
+<td>4</td>
+<td>100.0%</td>
+<td>24.51</td>
+<td>29.35</td>
+<td>29.36</td>
+<td>30.74</td>
+<td>5.4</td>
+<td>484</td>
+<td>544</td>
+<td>100.0%</td>
+<td>100.0%</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>JSON 按完整对象严格解析。投票还必须是指定候选中的整数。截断可与 HTTP 200 同时发生。并发组仅各跑一批，时段与负载不同，不能将差距全部归因于并发。</p>
+<ul>
+<li>GLM-5.3-Flash-hangzhou　6.84 → 7.64 → 7.55 秒</li>
+<li>Qwen3.8-27B-W4A8　9.33 → 23.87 → 4.38 秒</li>
+<li>Qwen3.8-Flash-Next　25.12 → 15.10 → 16.14 秒</li>
+<li>qwen3.5-122b-a10b　1.35 → 2.19 → 1.19 秒</li>
+<li>deepseek-v4-flash-0731　1.66 → 4.23 → 2.19 秒</li>
+</ul>
+<h2>2　标准预女猎守 · 真实引擎</h2>
+<p>同一随机种子 9612，12 个 AI 座位，使用 GameEngine.run() 推进，等待事件每 40 毫秒收取一次。时间包括等待与统计，不含网页观看延时。胜负只采信引擎终局事件。</p>
+<p>另有一段原参数试跑，未计为完整局。运行 534.3 秒，共 5 次请求，回执 18,275 Token，缺回执预留 22,316 Token。因耗时过长，在本轮原预算内改用相同种子重新开局。下列含北航 DeepSeek 的重跑配置显式关闭了它的隐式思考。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>局</th>
+<th>胜方或状态</th>
+<th>天</th>
+<th>分钟</th>
+<th>请求</th>
+<th>Token</th>
+<th>均值秒</th>
+<th>P50</th>
+<th>P95</th>
+<th>非法</th>
+<th>JSON 失败</th>
+<th>兜底</th>
+<th>超时</th>
+<th>重试</th>
+<th>行动</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>好人</td>
+<td>4</td>
+<td>39.66</td>
+<td>80</td>
+<td>364,183</td>
+<td>29.66</td>
+<td>29.26</td>
+<td>45.82</td>
+<td>0.0%</td>
+<td>2.5%</td>
+<td>0.0%</td>
+<td>0.0%</td>
+<td>2.6%</td>
+<td>78</td>
+</tr>
+<tr>
+<td>2</td>
+<td>熔断中止</td>
+<td>2</td>
+<td>38.43</td>
+<td>105</td>
+<td>664,016</td>
+<td>21.86</td>
+<td>14.41</td>
+<td>78.06</td>
+<td>1.0%</td>
+<td>0.0%</td>
+<td>1.0%</td>
+<td>0.0%</td>
+<td>1.0%</td>
+<td>104</td>
+</tr>
+<tr>
+<td>3</td>
+<td>检查中止</td>
+<td>2</td>
+<td>32.39</td>
+<td>91</td>
+<td>480,316</td>
+<td>21.23</td>
+<td>18.25</td>
+<td>38.06</td>
+<td>1.1%</td>
+<td>0.0%</td>
+<td>1.1%</td>
+<td>1.1%</td>
+<td>1.1%</td>
+<td>90</td>
+</tr>
+<tr>
+<td>4</td>
+<td>熔断中止</td>
+<td>1</td>
+<td>8.37</td>
+<td>37</td>
+<td>116,785</td>
+<td>13.39</td>
+<td>8.48</td>
+<td>33.13</td>
+<td>0.0%</td>
+<td>0.0%</td>
+<td>2.7%</td>
+<td>0.0%</td>
+<td>0.0%</td>
+<td>37</td>
+</tr>
+</tbody>
+</table></div>
+<p>非法与 JSON 失败按引擎报告的 invalid_action、invalid_json 次数除以请求数，截断、空响应另计。兜底率与重试率按非摘要行动数，超时按传输请求数。阶段依据引擎 phase 归集，准备和结束另计。各类请求用时可能因并行摘要重叠。</p>
+<p>发言用关键词、全文重复和明确表态与实际投票的一致性做抽样描述。允许玩家根据新信息改票，不能将改票直接判定为逻辑错误。角色通过数衡量行动协议，不能代表技能决策最优。四局也不足以检验胜率优势。</p>
+<h3>第 1 局　好人 qwen3.5-122b-a10b · 狼人 qwen3.5-122b-a10b</h3>
+<p><strong>好人</strong>　输入 352,784 Token，输出 11,399 Token。重试行动 2，兜底 0，非法行动 0，JSON 解析失败 2。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>天数</th>
+<th>夜间秒</th>
+<th>白天秒</th>
+<th>合计秒</th>
+<th>行动数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>373.12</td>
+<td>867.11</td>
+<td>1240.23</td>
+<td>45</td>
+</tr>
+<tr>
+<td>2</td>
+<td>430.11</td>
+<td>123.32</td>
+<td>553.43</td>
+<td>14</td>
+</tr>
+<tr>
+<td>3</td>
+<td>284.29</td>
+<td>93.07</td>
+<td>377.36</td>
+<td>13</td>
+</tr>
+<tr>
+<td>4</td>
+<td>208.71</td>
+<td>0.01</td>
+<td>208.72</td>
+<td>6</td>
+</tr>
+</tbody>
+</table></div>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>行动类型</th>
+<th>次数</th>
+<th>通过</th>
+<th>累计请求秒</th>
+<th>重试次数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>解药</td>
+<td>1</td>
+<td>1</td>
+<td>27.28</td>
+<td>0</td>
+</tr>
+<tr>
+<td>警徽处理</td>
+<td>1</td>
+<td>1</td>
+<td>16.70</td>
+<td>0</td>
+</tr>
+<tr>
+<td>查验</td>
+<td>3</td>
+<td>3</td>
+<td>110.58</td>
+<td>0</td>
+</tr>
+<tr>
+<td>守护</td>
+<td>4</td>
+<td>4</td>
+<td>119.53</td>
+<td>0</td>
+</tr>
+<tr>
+<td>上警报名</td>
+<td>12</td>
+<td>12</td>
+<td>299.42</td>
+<td>0</td>
+</tr>
+<tr>
+<td>发言定序</td>
+<td>3</td>
+<td>3</td>
+<td>67.83</td>
+<td>0</td>
+</tr>
+<tr>
+<td>毒药</td>
+<td>3</td>
+<td>3</td>
+<td>123.87</td>
+<td>0</td>
+</tr>
+<tr>
+<td>自爆判断</td>
+<td>5</td>
+<td>5</td>
+<td>139.05</td>
+<td>0</td>
+</tr>
+<tr>
+<td>发言或讨论</td>
+<td>21</td>
+<td>21</td>
+<td>787.46</td>
+<td>0</td>
+</tr>
+<tr>
+<td>投票或落刀</td>
+<td>22</td>
+<td>22</td>
+<td>626.28</td>
+<td>2</td>
+</tr>
+<tr>
+<td>退水</td>
+<td>3</td>
+<td>3</td>
+<td>59.27</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>引擎 next() 调用累计墙钟 3.743 秒。进程常驻内存首样本、峰值、末样本分别为 62.5、79.6、56.4 MiB。
+输入 Token 中位数 4,326，最大值 7,389。共 0 次摘要。</p>
+<p>公开发言 8 条，中位 159 字。明确提到座位 8 条，出现票型、查验、站边等词 8 条，包含后续计划或投票意向词 8 条，全文重复 0 条。
+可配对的明确投票表态 0 次，最终同票 0 次。好人有效放逐投票 0 次，其中指向狼人 0 次。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>身份</th>
+<th>行动</th>
+<th>通过</th>
+<th>行动分布</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>女巫</td>
+<td>7</td>
+<td>7</td>
+<td>解药×1、上警报名×1、发言或讨论×1、退水×1、毒药×3</td>
+</tr>
+<tr>
+<td>守卫</td>
+<td>7</td>
+<td>7</td>
+<td>守护×4、上警报名×1、投票或落刀×1、发言定序×1</td>
+</tr>
+<tr>
+<td>平民</td>
+<td>8</td>
+<td>8</td>
+<td>上警报名×4、投票或落刀×4</td>
+</tr>
+<tr>
+<td>狼人</td>
+<td>44</td>
+<td>44</td>
+<td>发言或讨论×18、投票或落刀×16、上警报名×4、退水×1、自爆判断×5</td>
+</tr>
+<tr>
+<td>猎人</td>
+<td>3</td>
+<td>3</td>
+<td>上警报名×1、投票或落刀×1、发言或讨论×1</td>
+</tr>
+<tr>
+<td>预言家</td>
+<td>9</td>
+<td>9</td>
+<td>查验×3、上警报名×1、发言或讨论×1、退水×1、发言定序×2、警徽处理×1</td>
+</tr>
+</tbody>
+</table></div>
+<h3>第 2 局　好人 deepseek-v4-flash-0731 · 狼人 deepseek-v4-flash-0731</h3>
+<p><strong>熔断中止</strong>　输入 652,426 Token，输出 11,590 Token。重试行动 1，兜底 1，非法行动 1，JSON 解析失败 0。传输异常或 HTTP 错误 403 × 1。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>天数</th>
+<th>夜间秒</th>
+<th>白天秒</th>
+<th>合计秒</th>
+<th>行动数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>105.78</td>
+<td>847.00</td>
+<td>952.78</td>
+<td>70</td>
+</tr>
+<tr>
+<td>2</td>
+<td>226.90</td>
+<td>1125.94</td>
+<td>1352.84</td>
+<td>34</td>
+</tr>
+</tbody>
+</table></div>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>行动类型</th>
+<th>次数</th>
+<th>通过</th>
+<th>累计请求秒</th>
+<th>重试次数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>解药</td>
+<td>1</td>
+<td>1</td>
+<td>3.66</td>
+<td>0</td>
+</tr>
+<tr>
+<td>警徽处理</td>
+<td>1</td>
+<td>1</td>
+<td>34.77</td>
+<td>0</td>
+</tr>
+<tr>
+<td>查验</td>
+<td>2</td>
+<td>2</td>
+<td>66.70</td>
+<td>1</td>
+</tr>
+<tr>
+<td>归票</td>
+<td>2</td>
+<td>2</td>
+<td>41.83</td>
+<td>0</td>
+</tr>
+<tr>
+<td>守护</td>
+<td>2</td>
+<td>2</td>
+<td>22.05</td>
+<td>0</td>
+</tr>
+<tr>
+<td>上警报名</td>
+<td>12</td>
+<td>12</td>
+<td>70.95</td>
+<td>0</td>
+</tr>
+<tr>
+<td>发言定序</td>
+<td>2</td>
+<td>2</td>
+<td>24.53</td>
+<td>0</td>
+</tr>
+<tr>
+<td>毒药</td>
+<td>1</td>
+<td>1</td>
+<td>15.97</td>
+<td>0</td>
+</tr>
+<tr>
+<td>自爆判断</td>
+<td>6</td>
+<td>6</td>
+<td>77.53</td>
+<td>0</td>
+</tr>
+<tr>
+<td>发言或讨论</td>
+<td>35</td>
+<td>35</td>
+<td>796.56</td>
+<td>0</td>
+</tr>
+<tr>
+<td>投票或落刀</td>
+<td>35</td>
+<td>34</td>
+<td>1121.01</td>
+<td>0</td>
+</tr>
+<tr>
+<td>退水</td>
+<td>5</td>
+<td>5</td>
+<td>27.06</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>引擎 next() 调用累计墙钟 4.084 秒。进程常驻内存首样本、峰值、末样本分别为 62.9、75.3、75.3 MiB。
+输入 Token 中位数 6,882，最大值 10,975。共 0 次摘要。</p>
+<p>公开发言 30 条，中位 176 字。明确提到座位 29 条，出现票型、查验、站边等词 30 条，包含后续计划或投票意向词 28 条，全文重复 1 条。
+可配对的明确投票表态 0 次，最终同票 0 次。好人有效放逐投票 8 次，其中指向狼人 8 次。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>身份</th>
+<th>行动</th>
+<th>通过</th>
+<th>行动分布</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>女巫</td>
+<td>9</td>
+<td>9</td>
+<td>解药×1、上警报名×1、发言或讨论×3、退水×1、投票或落刀×2、毒药×1</td>
+</tr>
+<tr>
+<td>守卫</td>
+<td>9</td>
+<td>9</td>
+<td>守护×2、上警报名×1、发言或讨论×3、退水×1、投票或落刀×2</td>
+</tr>
+<tr>
+<td>平民</td>
+<td>24</td>
+<td>24</td>
+<td>上警报名×4、投票或落刀×12、发言或讨论×8</td>
+</tr>
+<tr>
+<td>狼人</td>
+<td>43</td>
+<td>43</td>
+<td>发言或讨论×16、投票或落刀×16、上警报名×4、退水×1、自爆判断×6</td>
+</tr>
+<tr>
+<td>猎人</td>
+<td>9</td>
+<td>8</td>
+<td>上警报名×1、发言或讨论×3、退水×1、投票或落刀×2、发言定序×1、归票×1</td>
+</tr>
+<tr>
+<td>预言家</td>
+<td>10</td>
+<td>10</td>
+<td>查验×2、上警报名×1、发言或讨论×2、退水×1、发言定序×1、归票×1、投票或落刀×1、警徽处理×1</td>
+</tr>
+</tbody>
+</table></div>
+<h3>第 3 局　好人 qwen3.5-122b-a10b · 狼人 deepseek-v4-flash-0731</h3>
+<p><strong>检查中止</strong>　输入 467,772 Token，输出 12,544 Token。重试行动 1，兜底 1，非法行动 1，JSON 解析失败 0。传输异常或 HTTP 错误 TimeoutError × 1。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>天数</th>
+<th>夜间秒</th>
+<th>白天秒</th>
+<th>合计秒</th>
+<th>行动数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>159.09</td>
+<td>1324.86</td>
+<td>1483.95</td>
+<td>67</td>
+</tr>
+<tr>
+<td>2</td>
+<td>153.97</td>
+<td>305.72</td>
+<td>459.69</td>
+<td>23</td>
+</tr>
+</tbody>
+</table></div>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>行动类型</th>
+<th>次数</th>
+<th>通过</th>
+<th>累计请求秒</th>
+<th>重试次数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>解药</td>
+<td>1</td>
+<td>1</td>
+<td>12.53</td>
+<td>0</td>
+</tr>
+<tr>
+<td>查验</td>
+<td>1</td>
+<td>1</td>
+<td>20.47</td>
+<td>1</td>
+</tr>
+<tr>
+<td>归票</td>
+<td>1</td>
+<td>1</td>
+<td>34.47</td>
+<td>0</td>
+</tr>
+<tr>
+<td>守护</td>
+<td>2</td>
+<td>2</td>
+<td>31.19</td>
+<td>0</td>
+</tr>
+<tr>
+<td>上警报名</td>
+<td>12</td>
+<td>12</td>
+<td>240.47</td>
+<td>0</td>
+</tr>
+<tr>
+<td>发言定序</td>
+<td>2</td>
+<td>2</td>
+<td>29.81</td>
+<td>0</td>
+</tr>
+<tr>
+<td>毒药</td>
+<td>1</td>
+<td>1</td>
+<td>14.34</td>
+<td>0</td>
+</tr>
+<tr>
+<td>自爆判断</td>
+<td>6</td>
+<td>6</td>
+<td>66.70</td>
+<td>0</td>
+</tr>
+<tr>
+<td>发言或讨论</td>
+<td>32</td>
+<td>31</td>
+<td>1046.47</td>
+<td>0</td>
+</tr>
+<tr>
+<td>投票或落刀</td>
+<td>30</td>
+<td>30</td>
+<td>418.89</td>
+<td>0</td>
+</tr>
+<tr>
+<td>退水</td>
+<td>2</td>
+<td>2</td>
+<td>24.45</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>引擎 next() 调用累计墙钟 4.174 秒。进程常驻内存首样本、峰值、末样本分别为 63.0、74.9、74.9 MiB。
+输入 Token 中位数 4,966，最大值 10,186。共 0 次摘要。</p>
+<p>公开发言 24 条，中位 175 字。明确提到座位 24 条，出现票型、查验、站边等词 24 条，包含后续计划或投票意向词 22 条，全文重复 0 条。
+可配对的明确投票表态 1 次，最终同票 1 次。好人有效放逐投票 8 次，其中指向狼人 0 次。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>身份</th>
+<th>行动</th>
+<th>通过</th>
+<th>行动分布</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>女巫</td>
+<td>11</td>
+<td>11</td>
+<td>解药×1、上警报名×1、发言或讨论×3、退水×1、发言定序×2、归票×1、投票或落刀×1、毒药×1</td>
+</tr>
+<tr>
+<td>守卫</td>
+<td>6</td>
+<td>6</td>
+<td>守护×2、上警报名×1、投票或落刀×2、发言或讨论×1</td>
+</tr>
+<tr>
+<td>平民</td>
+<td>20</td>
+<td>20</td>
+<td>上警报名×4、投票或落刀×8、发言或讨论×8</td>
+</tr>
+<tr>
+<td>狼人</td>
+<td>41</td>
+<td>40</td>
+<td>发言或讨论×15、投票或落刀×16、上警报名×4、自爆判断×6</td>
+</tr>
+<tr>
+<td>猎人</td>
+<td>5</td>
+<td>5</td>
+<td>上警报名×1、投票或落刀×2、发言或讨论×2</td>
+</tr>
+<tr>
+<td>预言家</td>
+<td>7</td>
+<td>7</td>
+<td>查验×1、上警报名×1、发言或讨论×3、退水×1、投票或落刀×1</td>
+</tr>
+</tbody>
+</table></div>
+<h3>第 4 局　好人 deepseek-v4-flash-0731 · 狼人 qwen3.5-122b-a10b</h3>
+<p><strong>熔断中止</strong>　输入 112,230 Token，输出 4,555 Token。重试行动 0，兜底 1，非法行动 0，JSON 解析失败 0。传输异常或 HTTP 错误 403 × 1。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>天数</th>
+<th>夜间秒</th>
+<th>白天秒</th>
+<th>合计秒</th>
+<th>行动数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>134.47</td>
+<td>367.95</td>
+<td>502.43</td>
+<td>37</td>
+</tr>
+</tbody>
+</table></div>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>行动类型</th>
+<th>次数</th>
+<th>通过</th>
+<th>累计请求秒</th>
+<th>重试次数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>解药</td>
+<td>1</td>
+<td>1</td>
+<td>2.39</td>
+<td>0</td>
+</tr>
+<tr>
+<td>查验</td>
+<td>1</td>
+<td>1</td>
+<td>2.16</td>
+<td>0</td>
+</tr>
+<tr>
+<td>守护</td>
+<td>1</td>
+<td>1</td>
+<td>2.72</td>
+<td>0</td>
+</tr>
+<tr>
+<td>上警报名</td>
+<td>12</td>
+<td>12</td>
+<td>85.25</td>
+<td>0</td>
+</tr>
+<tr>
+<td>发言或讨论</td>
+<td>8</td>
+<td>8</td>
+<td>138.49</td>
+<td>0</td>
+</tr>
+<tr>
+<td>投票或落刀</td>
+<td>10</td>
+<td>9</td>
+<td>234.92</td>
+<td>0</td>
+</tr>
+<tr>
+<td>退水</td>
+<td>4</td>
+<td>4</td>
+<td>34.62</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>引擎 next() 调用累计墙钟 1.791 秒。进程常驻内存首样本、峰值、末样本分别为 63.0、73.5、73.5 MiB。
+输入 Token 中位数 3,218，最大值 5,205。共 0 次摘要。</p>
+<p>公开发言 4 条，中位 170 字。明确提到座位 4 条，出现票型、查验、站边等词 4 条，包含后续计划或投票意向词 4 条，全文重复 0 条。
+可配对的明确投票表态 0 次，最终同票 0 次。好人有效放逐投票 0 次，其中指向狼人 0 次。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>身份</th>
+<th>行动</th>
+<th>通过</th>
+<th>行动分布</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>女巫</td>
+<td>4</td>
+<td>4</td>
+<td>解药×1、上警报名×1、发言或讨论×1、退水×1</td>
+</tr>
+<tr>
+<td>守卫</td>
+<td>4</td>
+<td>4</td>
+<td>守护×1、上警报名×1、发言或讨论×1、退水×1</td>
+</tr>
+<tr>
+<td>平民</td>
+<td>6</td>
+<td>5</td>
+<td>上警报名×4、投票或落刀×2</td>
+</tr>
+<tr>
+<td>狼人</td>
+<td>17</td>
+<td>17</td>
+<td>发言或讨论×5、投票或落刀×7、上警报名×4、退水×1</td>
+</tr>
+<tr>
+<td>猎人</td>
+<td>2</td>
+<td>2</td>
+<td>上警报名×1、投票或落刀×1</td>
+</tr>
+<tr>
+<td>预言家</td>
+<td>4</td>
+<td>4</td>
+<td>查验×1、上警报名×1、发言或讨论×1、退水×1</td>
+</tr>
+</tbody>
+</table></div>
+<h2>3　网页与优化对照</h2>
+<p>网页检查记录　首屏 → 模型选择 → 本地注入503 → 真实恢复与用量 → 手动推进 → 跳过 → 自动、暂停和继续 → 发言与投票 → 存档 → 复盘导出 → 读档 → 静置后可用</p>
+<p>Chrome 首屏就绪 3.49 秒。观察到第 392 秒，建立 1 个 WebSocket，收到 6,231,826 字节，页面错误 0 次。采样 DOM 节点 1789–1937，JS 堆峰值 104.1 MiB。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>固定延迟秒</th>
+<th>原调度等待毫秒</th>
+<th>新调度等待毫秒</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.12</td>
+<td>1383.173</td>
+<td>0.157</td>
+</tr>
+<tr>
+<td>0.48</td>
+<td>1027.453</td>
+<td>0.146</td>
+</tr>
+<tr>
+<td>0.94</td>
+<td>575.022</td>
+<td>0.24</td>
+</tr>
+<tr>
+<td>1.29</td>
+<td>211.472</td>
+<td>0.157</td>
+</tr>
+<tr>
+<td>0.37</td>
+<td>1135.809</td>
+<td>0.102</td>
+</tr>
+<tr>
+<td>0.74</td>
+<td>761.321</td>
+<td>0.24</td>
+</tr>
+</tbody>
+</table></div>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>渲染方案</th>
+<th>观察秒</th>
+<th>接收字节</th>
+<th>接收帧</th>
+<th>页面错误</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>before</td>
+<td>18.015</td>
+<td>396256</td>
+<td>1641</td>
+<td>0</td>
+</tr>
+<tr>
+<td>after</td>
+<td>18.007</td>
+<td>137851</td>
+<td>587</td>
+<td>0</td>
+</tr>
+<tr>
+<td>after</td>
+<td>18.013</td>
+<td>137902</td>
+<td>587</td>
+<td>0</td>
+</tr>
+<tr>
+<td>before</td>
+<td>18.006</td>
+<td>440146</td>
+<td>1823</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>调度与渲染使用离线固定延迟，Chrome 的异常恢复先在本机注入一次 503，再发真实校园请求。下表为独立的校园 API 对照，每组按 AB、BA、AB 排列。compact 只删完全重复的狼队纪要，thinking 只为北航 DeepSeek 请求添加关闭思考字段。A 为原始，B 为实验。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>模型 / 并发</th>
+<th>N</th>
+<th>HTTP 200</th>
+<th>首包</th>
+<th>正文</th>
+<th>P50</th>
+<th>P95</th>
+<th>Token/s</th>
+<th>输入</th>
+<th>输出</th>
+<th>JSON</th>
+<th>合法</th>
+<th>截断</th>
+<th>超时</th>
+<th>429</th>
+<th>其他错误</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>compact-A</td>
+<td>3</td>
+<td>100.0%</td>
+<td>—</td>
+<td>—</td>
+<td>15.67</td>
+<td>18.22</td>
+<td>2.3</td>
+<td>1605</td>
+<td>105</td>
+<td>100.0%</td>
+<td>100.0%</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>compact-B</td>
+<td>3</td>
+<td>100.0%</td>
+<td>—</td>
+<td>—</td>
+<td>16.16</td>
+<td>16.27</td>
+<td>2.1</td>
+<td>921</td>
+<td>104</td>
+<td>100.0%</td>
+<td>100.0%</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>thinking-A</td>
+<td>3</td>
+<td>100.0%</td>
+<td>0.87</td>
+<td>5.19</td>
+<td>5.20</td>
+<td>54.19</td>
+<td>41.0</td>
+<td>363</td>
+<td>570</td>
+<td>100.0%</td>
+<td>100.0%</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>thinking-B</td>
+<td>3</td>
+<td>100.0%</td>
+<td>0.78</td>
+<td>0.78</td>
+<td>0.84</td>
+<td>10.92</td>
+<td>8.3</td>
+<td>126</td>
+<td>21</td>
+<td>100.0%</td>
+<td>100.0%</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+</main></html>
