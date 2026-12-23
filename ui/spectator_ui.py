@@ -6,6 +6,7 @@ from pathlib import Path
 import time
 import uuid
 
+from engine.vote_labels import zero_votes
 from service.room_registry import get_registry
 from storage.replay_frames import DisplayReplay
 from storage.replay_reader import legacy_public_rows, MAX_LEGACY_ARCHIVE_BYTES
@@ -221,7 +222,7 @@ def _render_player(st, read, key):
         for row in rows:
             if row["kind"] == "votechart":
                 st.markdown("**" + str(row.get("title", "票型")) + "**")
-                st.json({"票型": row.get("votes", {}), "票重合计": row.get("totals", {})})
+                st.json({"票型": row.get("votes", {}), "票重合计": row.get("totals", {}), "零票原因": zero_votes(row)})
             else:
                 st.markdown(design.event(row), unsafe_allow_html=True)
     scroll_slot = st.empty()
@@ -342,7 +343,7 @@ def _review_event(st, position, row):
     if row["kind"] == "votechart":
         st.text(f"{prefix} · 投票 · {row['title']}")
         st.json({"票型": row["votes"], "票重合计": row["totals"],
-                 "出局座位": row["winner"], "警长": row["sheriff"]})
+                 "零票原因": row.get("zero_votes", {}), "出局座位": row["winner"], "警长": row["sheriff"]})
     else:
         source = f"{row['seat']} 号" if row["kind"] == "player" and row.get("seat") else _EVENT_NAMES[row["kind"]]
         st.text(f"{prefix} · {source}：{row['text']}")

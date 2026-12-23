@@ -317,6 +317,11 @@ class ArchiveFixTests(unittest.TestCase):
         self.assertIn("1号（技术失票）", html)
         self.assertIn("不代表主动弃票", html)
         self.assertNotIn("11号（技术失票）", html)
+        mixed = namespace["render_vote_chart"]({"votes": {1: 0, 11: 0, 3: 0}, "totals": {},
+                                                "decision_sources": {1: "human", 11: "technical_fallback"}})
+        self.assertIn("主动弃票：1号</div>", mixed)
+        self.assertIn("11号（技术失票）", mixed)
+        self.assertIn("来源未标注）：3号", mixed)
 
     def test_length_requires_complete_valid_schema_and_target(self):
         for raw in ['{"vote_target":', '{"reasoning":"没有动作"}', '{"vote_target":4}']:

@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 from engine import config
+from engine.vote_labels import zero_votes
 from storage.replay_recorder import GameRecorder, SCHEMA_VERSION
 
 
@@ -185,7 +186,7 @@ def _strategic_analysis(engine, metrics: dict, roles: dict) -> dict:
                 good_abstain += 1
                 round_good_abstain += 1
                 source = (round_data.get("decision_sources") or {}).get(str(voter), "unknown")
-                active_abstain += source == "model"
+                active_abstain += source in ("model", "human")
                 technical_misses += source == "technical_fallback"
                 manual_skips += source == "manual_skip"
                 invalid_targets += source == "invalid_target"
@@ -486,8 +487,9 @@ def _summary_markdown(metadata, players, metrics, analysis, api_quality, replay_
     ]
     if analysis["exile_rounds"]:
         for item in analysis["exile_rounds"]:
+            missing = zero_votes(item)
             vote_text = "，".join(
-                f"{v}号→{t}号" if _seat(t) else f"{v}号→未投票（来源：{(item.get('decision_sources') or {}).get(str(v), 'unknown')}）"
+                f"{v}号→{t}号" if _seat(t) else f"{v}号→{missing.get(str(v), '来源未标注')}"
                 for v, t in (item.get("votes") or {}).items()
             ) or "无有效票"
             lines.append(f"- {item['title']}：{vote_text}；出局：{item.get('winner') or '无人'}")

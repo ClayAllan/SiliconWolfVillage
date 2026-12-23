@@ -1,12 +1,11 @@
 """In-process player gateway. Lock order: room, then GameService, then engine."""
-from copy import deepcopy
 from dataclasses import dataclass, field
 import secrets
 import threading
 import time
 
 from service.room_registry import digest
-from service.room_view import project_room
+from service.player_view import explosion_targets, player_form, player_view
 
 
 def _hash(value):
@@ -32,6 +31,8 @@ class PlayerSession:
     browser_hash: str = field(repr=False)
     token_hash: str = field(repr=False)
     last_seen: float
+    explosion_window: tuple = ()
+    explosion_id: str = field(default="", repr=False)
     pending_id: str = field(default="", repr=False)
     form_revision: int = -1
     form_id: str = field(default="", repr=False)
@@ -113,6 +114,8 @@ class PlayerRoom:
                 service.play()
             elif command == "pause" and self._started and not self._paused:
                 self._paused = True
+                for session in self._sessions.values():
+                    session.explosion_window = ()
                 service.pause()
             elif command == "resume" and self._paused:
                 self._paused = False
@@ -198,7 +201,7 @@ class PlayerRoom:
             if not self._started:
                 return {"viewer_seat": seat, "started": False}
             service = self._service
-            view = project_room(engine, include_reasoning=False)
+            view = player_view(engine, seat)
             view.update(started=True, paused=self._paused, done=service._done, action=None)
             action = engine._pending_human_context
             if (not self._paused and not service._done and not service._error
@@ -207,11 +210,17 @@ class PlayerRoom:
                     session.pending_id = action.action_id
                     session.form_revision = service.revision
                     session.form_id = secrets.token_urlsafe(24)
-                form = deepcopy(engine.pending_human_action)
+                form = player_form(engine, action)
                 form.update(action_id=session.form_id, revision=session.form_revision)
                 view["action"] = form
-            view["viewer_seat"] = seat
-            view["players"][str(seat)]["role"] = engine.players[seat]["role"]
+            if not (self._paused or service._done or service._error):
+                targets = explosion_targets(engine, seat)
+                if targets:
+                    window = (engine.day, engine._human_explode_window)
+                    if session.explosion_window != window:
+                        session.explosion_window = window
+                        session.explosion_id = secrets.token_urlsafe(24)
+                    view["explode"] = {"id": session.explosion_id, "targets": targets}
             return view
 
     def submit(self, token, browser, action_id, revision, payload):
@@ -229,3 +238,17 @@ class PlayerRoom:
                     or not session.form_id or action_id != session.form_id):
                 raise ValueError("行动请求无效或已过期")
             return service._submit_locked(action.action_id, payload)
+
+    def explode(self, token, browser, window_id, target=0):
+        service = self._service
+        with self._lock, service._condition:
+            session = self._session(token, browser)
+            engine = self._engine()
+            seat = session.grant.seat
+            if (not self._started or self._paused or service._done or service._error
+                    or type(window_id) is not str or not window_id or window_id != session.explosion_id
+                    or session.explosion_window != (engine.day, engine._human_explode_window)
+                    or type(target) is not int or target not in explosion_targets(engine, seat)):
+                raise ValueError("自爆请求无效或已过期")
+            engine._queue_human_explode(seat, target)
+            return service._resume_explosion_locked()

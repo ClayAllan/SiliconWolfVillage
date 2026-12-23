@@ -124,6 +124,11 @@
 - [PR #87](https://github.com/ClayAllan/SiliconWolfVillage/pull/87) merged as `83db586a4c6b22ea97003ae4e0e9a5284e317ddc` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/87#issuecomment-7994667471) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51345755381) on `828b4e4ff391803bd3b3924e1c998de50d437958`. [Main CI 51346175190](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51346175190) passed 360 tests and wheels per version. [Smoke 51346413054](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51346413054) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#86](https://github.com/ClayAllan/SiliconWolfVillage/issues/86).
 - [#88](https://github.com/ClayAllan/SiliconWolfVillage/issues/88) binds the existing service to fixed human seats, checks session-bound forms and preserves host pause. Concurrent duplicate submissions consume at most one turn.
 
+## 2026-12-23 — Serialize seat-bound human turns (H2)
+
+- [PR #89](https://github.com/ClayAllan/SiliconWolfVillage/pull/89) merged as `e36e874a9eac77fb5a0d040174cbe47b8421797d` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/89#issuecomment-7994803951) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51346634394) on `0a7f5713b3620e3d438365b2ffab565d49ed8a2d`. [Main CI 51347142208](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51347142208) passed 363 tests and wheels per version. [Smoke 51347429482](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51347429482) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#88](https://github.com/ClayAllan/SiliconWolfVillage/issues/88).
+- [#90](https://github.com/ClayAllan/SiliconWolfVillage/issues/90) checks each role and isolates private channels. It also separates technical misses from human abstentions in live and archived vote reports.
+
 ## Append new entries
 
 For each meaningful milestone, record:
