@@ -144,7 +144,7 @@ def submit_action(page, retired, timeout_error, *, guard=False, discussion=False
     retired.add(key)
 
 
-def exercise(browsers, url, *, remote_key=None):
+def exercise(browsers, url, *, remote_key=None, long_recovery=False):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout, expect
 
     retired = set()
@@ -224,6 +224,15 @@ def exercise(browsers, url, *, remote_key=None):
         host.close()
         host = join(owner, "房主")
         assert host.get_by_test_id("stCode").inner_text() == room
+    if remote and long_recovery:
+        # One reusable invitation, more distinct sessions than the concurrent limit.
+        for _ in range(33):
+            viewer = join(public, "公开观战")
+            button(viewer, "退出页面").click()
+            see(viewer, "你已退出")
+            expect(viewer.get_by_label("邀请或管理密钥")).to_have_value("")
+            viewer.close()
+        print("PASS 33 explicit observer exits using the same invitation", flush=True)
     a, b, watcher = join(one), join(two), join(public, "公开观战")
     see(a, "已入座 · 1 号")
     see(b, "已入座 · 2 号")
@@ -234,6 +243,23 @@ def exercise(browsers, url, *, remote_key=None):
     for page in [host, b, watcher]:
         expect(button(page, "提交行动")).to_have_count(0, timeout=UI_TIMEOUT)
         assert "守卫行动已记录" not in page.locator("body").inner_text()
+    if remote and long_recovery:
+        # Keep the real heartbeat. Two outages in the same turn cross the default
+        # five-minute action deadline before the host heartbeat expires.
+        a.close()
+        host.wait_for_timeout(194_000)
+        see(host, "等待离线玩家重连")
+        a = join(one, replace=True)
+        see(a, "轮到你行动")
+        print("PASS player reconnect after heartbeat expiry", flush=True)
+        host.close()
+        b.wait_for_timeout(194_000)
+        see(a, "已暂停")
+        host = join(owner, "房主")
+        see(host, "等待行动超时")
+        click_host_control(host, "继续对局")
+        see(a, "轮到你行动")
+        print("PASS host reconnect and resume after action timeout", flush=True)
     click_host_control(host, "暂停对局")
     see(a, "已暂停")
     expect(button(a, "提交行动")).to_have_count(0, timeout=UI_TIMEOUT)
