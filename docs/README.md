@@ -11,7 +11,7 @@
 | [Owner 决策登记册](decisions/OWNER_DECISIONS.md) | 记录明确的 Owner 决策、延后决策及不可擅自越过的边界。 |
 | [工程工作日志](WORKLOG.md) | 按时间记录重要交付、精确 SHA、PR、Issue、CI 和部署证据；不保存聊天流水账。 |
 | [新会话交接模板](SESSION_HANDOFF_TEMPLATE.md) | 开启新 ChatGPT 对话时使用的最小 Prompt。 |
-| [真人入座与存档线上验收清单](manuals/真人入座与存档线上验收清单.md) | PR [双会话浏览器回归](../tests/run_save_recovery_browser_test.py)、[私密存档本地比对](../tests/compare_v6_saves.py)和 DEC-002 豁免的可选真人复测步骤。 |
+| [真人入座与存档线上验收清单](manuals/真人入座与存档线上验收清单.md) | 16 MiB 下载边界测试、[双会话浏览器回归](../tests/run_save_recovery_browser_test.py)、[私密存档本地比对](../tests/compare_v6_saves.py)和 DEC-002 豁免的可选真人复测步骤。 |
 
 
 ---

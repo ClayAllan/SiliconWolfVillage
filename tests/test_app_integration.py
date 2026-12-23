@@ -253,6 +253,35 @@ class AppIntegrationTests(unittest.TestCase):
         self.assertIsNone(self.app.session_state["game_service"])
 
 
+    def test_import_at_size_limit_can_be_downloaded_without_losing_state(self):
+        import streamlit as st
+        from storage.save_package import MAX_SAVE_PACKAGE_BYTES, validate_save_payload
+        from test_save_package import encoded, valid_payload
+
+        payload = validate_save_payload(encoded(valid_payload()))
+
+        def compact():
+            return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+        # Spread ASCII padding over the seats to respect the per-string limit.
+        memories = payload["manager"]["agent_memory"]
+        size, extra = divmod(MAX_SAVE_PACKAGE_BYTES - len(compact()), len(memories))
+        for index, memory in enumerate(memories.values()):
+            memory["summary"] = "x" * (size + (index < extra))
+        raw = compact()
+        self.assertEqual(len(raw), MAX_SAVE_PACKAGE_BYTES)
+        uploader = self.app.file_uploader(key="portable_save_upload")
+        uploader.upload("limit.json", raw, "application/json").run()
+        with patch.object(st, "download_button", wraps=st.download_button) as download:
+            self.click("📥 导入存档到本会话")
+        selected = self.app.selectbox(key="load_pick").value
+        self.assertTrue(selected.startswith("portable_"))
+        exports = [call.kwargs["data"] for call in download.call_args_list
+                   if call.kwargs.get("file_name") == selected]
+        self.assertTrue(exports, "A valid 16 MiB save must remain downloadable")
+        self.assertLessEqual(len(exports[-1]), MAX_SAVE_PACKAGE_BYTES)
+        self.assertEqual(validate_save_payload(exports[-1]), payload)
+
     def test_save_and_import_select_new_file_without_replacing_game(self):
         self.start_manual()
         self.click("⏸️ 暂停")

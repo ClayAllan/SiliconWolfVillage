@@ -822,8 +822,9 @@ with st.sidebar:
             pick = st.selectbox("选择存档读取", _saves, key="load_pick")
             try:
                 _save_payload = _SAVE_PACKAGE.load_save_file(pick, SAVE_DIR)
+                # Match import storage so whitespace cannot push a valid save over 16 MiB.
                 _save_bytes = json.dumps(
-                    _save_payload, ensure_ascii=False, indent=2
+                    _save_payload, ensure_ascii=False, separators=(",", ":")
                 ).encode("utf-8")
                 if len(_save_bytes) <= MAX_SAVE_PACKAGE_BYTES:
                     st.download_button(
