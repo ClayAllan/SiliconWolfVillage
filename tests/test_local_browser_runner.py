@@ -97,10 +97,23 @@ class SubmitTests(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             self.submit()
         self.assertFalse(self.retired)
-        self.control.count.return_value = 0
+        self.control.count.side_effect = [1, 0]
         self.submit()
         self.control.wait_for.assert_called_once_with(state="detached", timeout=30000)
         self.assertTrue(self.retired)
+
+    def test_stalled_fragment_cannot_submit(self):
+        self.idle.evaluate.return_value = False
+        with self.assertRaises(TimeoutError):
+            self.submit()
+        self.assertFalse(self.retired)
+        self.click.assert_not_called()
+
+    def test_changed_action_during_refresh_never_clicks_replacement(self):
+        self.control.count.return_value = 0
+        self.submit()
+        self.assertTrue(self.retired)
+        self.click.assert_not_called()
 
     def test_stuck_form_fails_after_click(self):
         self.control.wait_for.side_effect = TimeoutError
@@ -113,8 +126,8 @@ class SubmitTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.submit()
         self.click.side_effect = TimeoutError
-        self.control.count.return_value = 0
-        self.errors.filter.return_value.count.side_effect = [0, 1]
+        self.control.count.side_effect = [1, 0]
+        self.errors.filter.return_value.count.side_effect = [0, 0, 1]
         with self.assertRaises(AssertionError):
             self.submit()
         self.assertFalse(self.retired)

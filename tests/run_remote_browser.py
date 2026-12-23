@@ -82,6 +82,6 @@ if __name__ == "__main__":
     except Exception as exc:
         # No Playwright trace, URL, DOM, form values or subprocess logs in test output.
         frame = next((f for f in reversed(traceback.extract_tb(exc.__traceback__))
-                      if Path(f.filename).name in {"run_remote_browser.py", "run_local_browser.py"}), None)
+                      if f.name != "see" and Path(f.filename).name in {"run_remote_browser.py", "run_local_browser.py"}), None)
         where = f"{Path(frame.filename).name} line {frame.lineno}" if frame else "browser runner"
         raise SystemExit(f"FAIL {type(exc).__name__} at {where}") from None

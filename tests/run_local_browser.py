@@ -70,6 +70,25 @@ def check_page(page):
     errors.filter(has_text="Missing Submit Button").wait_for(state="detached", timeout=UI_TIMEOUT)
 
 
+def wait_for_fragment(idle):
+    # An idle DOM can be just about to rerun. Observe the next completed render
+    # before filling, so a click is not dispatched during widget registration.
+    settled = idle.evaluate("""(app, limit) => new Promise(resolve => {
+        const finish = ok => {
+            observer.disconnect();
+            clearTimeout(timer);
+            resolve(ok);
+        };
+        const observer = new MutationObserver(() => {
+            if (app.dataset.testScriptState === "notRunning") finish(true);
+        });
+        const timer = setTimeout(() => finish(false), limit);
+        observer.observe(app, {attributes: true, attributeFilter: ["data-test-script-state"]});
+    })""", UI_TIMEOUT)
+    if not settled:
+        raise TimeoutError("No completed fragment refresh")
+
+
 def submit_action(page, retired, timeout_error, *, guard=False, discussion=False):
     # A fragment can expose its next submit button before the form finishes rendering.
     idle = idle_app(page)
@@ -91,6 +110,13 @@ def submit_action(page, retired, timeout_error, *, guard=False, discussion=False
         raise AssertionError("Previous action returned")
     # Keep both the inputs and the click scoped to this turn across fragment reruns.
     control = page.locator(f'[class~="{key}"]')
+    wait_for_fragment(idle)
+    check_page(page)
+    if not control.count():
+        if guard or discussion:
+            raise AssertionError("Required action disappeared before submission")
+        retired.add(key)
+        return
     form = page.get_by_test_id("stForm").filter(has=control)
     speech = form.get_by_label("你的发言")
     if guard:
@@ -312,5 +338,5 @@ if __name__ == "__main__":
         # Playwright assertions may contain the credential-bearing DOM.
         import traceback
         line = next((frame.lineno for frame in reversed(traceback.extract_tb(exc.__traceback__))
-                     if Path(frame.filename).resolve() == Path(__file__).resolve()), 0)
+                     if frame.name != "see" and Path(frame.filename).resolve() == Path(__file__).resolve()), 0)
         raise SystemExit(f"FAIL {type(exc).__name__} at browser script line {line}") from None

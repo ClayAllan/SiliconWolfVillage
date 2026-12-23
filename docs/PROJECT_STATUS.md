@@ -100,7 +100,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 4. Remaining project work
 
-1. [#100](https://github.com/ClayAllan/SiliconWolfVillage/issues/100) tracks the remote website and mobile browser verification under DEC-007. The Owner handles live Secrets and the independent hosted game. #95 and draft #96 are separate.
+1. [#100](https://github.com/ClayAllan/SiliconWolfVillage/issues/100) tracks the remote website and mobile browser verification under DEC-007. The Owner handles Secrets. [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) tracks optional cross-network observations. #95 and draft #96 are separate.
 2. The Owner waived the ten live checks in [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) under [DEC-002](decisions/OWNER_DECISIONS.md). They remain unperformed. The local two-session Chrome regression uses synthetic data and a simulated provider.
 3. [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) is closed as not planned. The #61 save panel caption “保存或导入成功后会自动选中新存档” was not checked by the production smoke.
 
@@ -108,7 +108,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 1. Check [#100](https://github.com/ClayAllan/SiliconWolfVillage/issues/100) and its linked PR for final checks and post-merge evidence.
 2. Preserve the copyright and permission notices in distributed copies.
-3. Verify the hosted entry, mobile layout and cross-session isolation before the Owner runs a live game.
+3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.
 
 ## 6. Handoff instructions
