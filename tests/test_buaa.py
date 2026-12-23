@@ -141,6 +141,22 @@ class CampusTests(unittest.TestCase):
         self.assertFalse({"reasoning_effort", "extra_body", "response_format"} & args.keys())
         self.assertNotIn("synthetic-campus", json.dumps(manager.export_state()))
 
+    def test_optional_campus_thinking_flag_does_not_affect_other_models(self):
+        from agent.model_protocol import request_options
+
+        with patch.object(buaa, "disable_ds_thinking", False), patch.object(sys, "argv", ["test"]), \
+                patch("streamlit.web.cli.main"):
+            options = dict(budget=256, temperature=0.8)
+            model = "deepseek-v4-flash-0731"
+            self.assertNotIn("extra_body", request_options("buaa", "vote", model=model, **options))
+            buaa_play.launch(8510, disable_ds_thinking=True)
+            for kind in ("vote", "speech", "memory_summary"):
+                for name in buaa.MODELS:
+                    actual = request_options("buaa", kind, model=name, **options)
+                    self.assertEqual(actual.get("extra_body"),
+                                     {"thinking": {"type": "disabled"}} if name == model else None)
+            self.assertNotIn("extra_body", request_options("generic", "vote", model=model, **options))
+
     def test_only_campus_deepseek_diagnostic_disables_thinking_explicitly(self):
         self.create.side_effect = [completion('{"vote_target":2}') for _ in buaa.MODELS]
         for model in buaa.MODELS:

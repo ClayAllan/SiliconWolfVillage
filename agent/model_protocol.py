@@ -124,8 +124,11 @@ def output_budget(kind, *, repair=False):
     return config.ACTION_REPAIR_TOKENS if repair else config.ACTION_OUTPUT_TOKENS
 
 
-def request_options(provider, kind, *, budget, temperature, thinking=True, effort="low"):
+def request_options(provider, kind, *, budget, temperature, thinking=True, effort="low", model=None):
     options = {"max_tokens": int(budget)}
+    if (provider == "buaa" and model == "deepseek-v4-flash-0731"
+            and (kind == "diagnostic" or buaa.disable_ds_thinking)):
+        options["extra_body"] = {"thinking": {"type": "disabled"}}
     # Campus models share a chat protocol but may lack native JSON mode.
     # parse_action still enforces the same JSON contract on the response.
     if kind != "memory_summary" and provider != "buaa":

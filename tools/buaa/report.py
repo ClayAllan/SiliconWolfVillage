@@ -55,6 +55,10 @@ def load(path):
     return json.loads(path.read_text("utf8"))
 
 
+def game_tag(i):
+    return f"game{i}-fast" if (OUT / f"game{i}-fast.json").exists() else f"game{i}"
+
+
 def generate():
     all_rows = rows()
     rs = [r for r in all_rows if "status" in r]
@@ -116,10 +120,20 @@ def generate():
         "同一随机种子 9612，12 个 AI 座位，使用 GameEngine.run() 推进，等待事件每 40 毫秒收取一次。时间包括等待与统计，不含网页观看延时。胜负只采信引擎终局事件。",
         "",
     ]
+    if (OUT / "game2-fast.json").exists() and (OUT / "game2.json").exists():
+        pilot = load(OUT / "game2.json")
+        early = [r for r in rs if r["tag"] == "game2"]
+        report += [
+            f"另有一段原参数试跑，未计为完整局。运行 {pilot['seconds']:.1f} 秒，共 {len(early)} 次请求，"
+            f"回执 {sum(r.get('tokens',0) for r in early):,} Token，"
+            f"缺回执预留 {sum(r['charged'] for r in early if not r.get('tokens')):,} Token。"
+            "因耗时过长，在本轮原预算内改用相同种子重新开局。下列含北航 DeepSeek 的重跑配置显式关闭了它的隐式思考。",
+            "",
+        ]
     games = []
     details = []
     for i in range(1, 5):
-        tag = f"game{i}"
+        tag = game_tag(i)
         file = OUT / (tag + ".json")
         if not file.exists():
             games.append([i, "未启动"] + ["—"] * 13)

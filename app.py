@@ -548,6 +548,8 @@ with st.sidebar:
             thinking, reasoning_effort = False, "low"
             _mopts = list(buaa.MODELS)
             default_good = default_wolf = _mopts[0]
+            if buaa.disable_ds_thinking:
+                st.caption("本次启动已为校园 deepseek-v4-flash-0731 关闭隐式思考，其他模型保持原配置。")
             st.caption(f"固定网关 {base_url}。测试连接和记忆摘要使用好人模型，失败不会切换服务。")
         else:
             base_url = st.text_input(

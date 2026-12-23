@@ -9,6 +9,7 @@ MODELS = (
     "deepseek-v4-flash-0731",
 )
 enabled = False
+disable_ds_thinking = False
 
 
 def compact_vote(messages):

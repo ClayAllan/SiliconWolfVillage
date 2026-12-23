@@ -4,7 +4,7 @@ from html import escape
 import json
 from statistics import median
 import markdown
-from report import OUT, generate, load
+from report import game_tag, OUT, generate, load
 from campus import buaa
 
 STYLE = """
@@ -80,7 +80,7 @@ def render():
     <script>function show(n){document.querySelectorAll('.bars').forEach((b,i)=>b.hidden=i!==n);document.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('active',i===n))}show(0)</script>"""
     )
     for i in range(1, 5):
-        calls = [r for r in data if r["tag"] == f"game{i}"]
+        calls = [r for r in data if r["tag"] == game_tag(i)]
         if not calls:
             continue
         h.append(

@@ -4,8 +4,9 @@ from collections import Counter
 import json
 import re
 import time
+import argparse
 import psutil
-from campus import OUT, URL
+from campus import OUT, URL, buaa
 from meter import check, clock, ledger, LIMIT
 from transport import install
 from probe import ranking
@@ -14,8 +15,7 @@ from engine.game_engine import GameEngine
 from engine import config
 
 
-def game(index, good, wolf):
-    tag = f"game{index}"
+def game(tag, good, wolf, disable_ds_thinking):
     path = OUT / (tag + ".json")
     if path.exists():
         return json.loads(path.read_text("utf8"))["ended"]
@@ -27,6 +27,7 @@ def game(index, good, wolf):
     engine.setup()
     it = engine.run()
     result = dict(
+        disable_ds_thinking=disable_ds_thinking,
         good=good,
         wolf=wolf,
         ended=False,
@@ -171,9 +172,16 @@ def game(index, good, wolf):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--disable-ds-thinking", action="store_true", help="Explicitly disable campus DeepSeek reasoning"
+    )
+    args = parser.parse_args()
     a, b = ranking()[:2]
     state = install("game1")
     for index, (good, wolf) in enumerate([(a, a), (b, b), (a, b), (b, a)], 1):
-        state["tag"] = f"game{index}"
-        if not game(index, good, wolf):
+        fast = args.disable_ds_thinking and "deepseek-v4-flash-0731" in (good, wolf)
+        state["tag"] = f"game{index}" + ("-fast" if fast else "")
+        buaa.disable_ds_thinking = fast
+        if not game(state["tag"], good, wolf, fast):
             break

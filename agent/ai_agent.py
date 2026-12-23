@@ -847,7 +847,7 @@ class AgentManager:
                     model=use_model, messages=call_messages, timeout=remaining,
                     **request_options(self.provider, response_kind, budget=budget,
                                       temperature=self.temperature, thinking=self.thinking and not repair_mode,
-                                      effort=self.reasoning_effort),
+                                      effort=self.reasoning_effort, model=use_model),
                 )
                 metadata["response_received"] = True
                 usage = self._usage_dict(getattr(completion, "usage", None))
@@ -1039,9 +1039,7 @@ class AgentManager:
                 timeout, model=self.good_model, messages=messages, timeout=timeout,
                 request_context={"request_id": request_id, "kind": "diagnostic", "attempt_key": attempt_key},
                 **request_options(self.provider, "diagnostic", budget=output_budget("diagnostic"),
-                                  temperature=0),
-                **({"extra_body": {"thinking": {"type": "disabled"}}}
-                   if campus and self.good_model == "deepseek-v4-flash-0731" else {}),
+                                  temperature=0, model=self.good_model),
             )
             usage = self._usage_dict(getattr(completion, "usage", None))
             self._accumulate_usage(usage, "diagnostic", attempt_key=attempt_key)
@@ -1307,7 +1305,7 @@ class AgentManager:
                 request_context={"request_id": request_id, "kind": "memory_summary", "attempt_key": attempt_key},
                 timeout=self.summary_timeout,
                 **request_options(self.provider, "memory_summary", budget=output_budget("memory_summary"),
-                                  temperature=0.2),
+                                  temperature=0.2, model=self.summary_model),
             )
             usage = self._usage_dict(getattr(completion, "usage", None))
             self._accumulate_usage(usage, "memory_summary", attempt_key=attempt_key)
