@@ -1,4 +1,4 @@
-"""Single-seat human requests. The form is a projection, never the validator."""
+"""Seat-bound human requests. The form is a projection, never the validator."""
 import json
 import uuid
 from dataclasses import dataclass, field
@@ -51,7 +51,7 @@ class PendingHumanAction:
 
     def check_turn(self, engine):
         if (type(self.seat) is not int or not 1 <= self.seat <= 12
-                or type(engine.human_seat) is not int or engine.human_seat != self.seat
+                or not engine.is_human(self.seat)
                 or type(engine.current_speaker) is not int or engine.current_speaker != self.seat):
             raise ValueError("真人行动席位不匹配")
         if (engine.game_id != self.game_id or engine.day != self.day
