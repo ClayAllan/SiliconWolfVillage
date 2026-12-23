@@ -141,6 +141,16 @@ class CampusTests(unittest.TestCase):
         self.assertFalse({"reasoning_effort", "extra_body", "response_format"} & args.keys())
         self.assertNotIn("synthetic-campus", json.dumps(manager.export_state()))
 
+    def test_only_campus_deepseek_diagnostic_disables_thinking_explicitly(self):
+        self.create.return_value = completion('{"vote_target":2}')
+        for model in buaa.MODELS:
+            manager = AgentManager(**{**self.options, "good_model": model})
+            self.addCleanup(manager.shutdown)
+            self.assertTrue(manager.diagnose_connection()[0])
+            self.assertEqual(self.create.call_args.kwargs.get("extra_body"),
+                             {"thinking": {"type": "disabled"}}
+                             if model == "deepseek-v4-flash-0731" else None)
+
     def test_diagnostic_rejects_unusable_votes_without_retry(self):
         manager = AgentManager(**self.options)
         self.addCleanup(manager.shutdown)

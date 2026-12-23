@@ -1,0 +1,69 @@
+"""Fail-closed round-budget checks. No credentials, sockets or live ledger."""
+
+import os
+from pathlib import Path
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+import meter
+
+
+class BudgetTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.enterContext(patch.object(meter, "DB", Path(tmp.name) / "local.sqlite"))
+        self.enterContext(
+            patch.dict(os.environ, {"SWV_CONFIRMED_FREE_BUAA": "yes", "SWV_ROUND_START": str(time.time())})
+        )
+        self.enterContext(patch.object(meter, "preflight", return_value=None))
+        meter.setup()
+
+    def test_limit_and_unsettled_usage(self):
+        call = meter.reserve("sample", meter.LIMIT)
+        meter.finish(call, dict(status=0, error="TimeoutError"))
+        with self.assertRaises(RuntimeError):
+            meter.reserve("sample", 1)
+        self.assertEqual(meter.rows()[0]["charged"], meter.LIMIT)
+
+    def test_receipt_releases_unused_reservation(self):
+        i = meter.reserve("sample", meter.LIMIT)
+        meter.finish(i, dict(status=200, tokens=43))
+        meter.reserve("sample", meter.LIMIT - 43)
+        with self.assertRaises(RuntimeError):
+            meter.reserve("sample", 1)
+
+    def test_parallel_slots_survive_restart(self):
+        for _ in range(4):
+            meter.reserve("sample", 1)
+        meter.setup()
+        with self.assertRaises(RuntimeError):
+            meter.reserve("sample", 1)
+
+    def test_expiry_cannot_be_reset(self):
+        with meter.ledger() as db:
+            db.execute("update budget set deadline=0")
+        with self.assertRaises(RuntimeError):
+            meter.setup()
+
+    def test_limit_or_server_failure_trips_stop(self):
+        for status in (429, 500, 429):
+            meter.finish(meter.reserve("sample", 1), dict(status=status))
+        with self.assertRaises(RuntimeError):
+            meter.check()
+
+    def test_redirect_is_terminal(self):
+        meter.finish(meter.reserve("sample", 1), dict(status=307))
+        with self.assertRaises(RuntimeError):
+            meter.reserve("sample", 1)
+
+    def test_no_authorization_no_request(self):
+        with patch.dict(os.environ, {"SWV_CONFIRMED_FREE_BUAA": ""}):
+            with self.assertRaises(RuntimeError):
+                meter.setup()
+
+
+if __name__ == "__main__":
+    unittest.main()

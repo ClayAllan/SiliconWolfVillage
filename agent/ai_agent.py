@@ -1040,6 +1040,8 @@ class AgentManager:
                 request_context={"request_id": request_id, "kind": "diagnostic", "attempt_key": attempt_key},
                 **request_options(self.provider, "diagnostic", budget=output_budget("diagnostic"),
                                   temperature=0),
+                **({"extra_body": {"thinking": {"type": "disabled"}}}
+                   if campus and self.good_model == "deepseek-v4-flash-0731" else {}),
             )
             usage = self._usage_dict(getattr(completion, "usage", None))
             self._accumulate_usage(usage, "diagnostic", attempt_key=attempt_key)
