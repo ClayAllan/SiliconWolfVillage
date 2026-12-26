@@ -176,7 +176,8 @@ def main():
                 if exercise == event_copy:
                     event_copy(page, Path(folder))
                 else:
-                    standalone(page)
+                    exercise(page)
+                print(f"PASS {exercise.__name__} at {width} px")
                 page.close()
             assert not errors, errors
             assert not ({"http", "https"} & set(requests)), requests
