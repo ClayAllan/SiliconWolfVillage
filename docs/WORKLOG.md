@@ -160,6 +160,7 @@
 
 - [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) builds on main `b0648dc9877b0deac96e3d26440ccf2360ad5129` via the local UI branch `06a88008df63f60658c0c9013df5df540f78c15b`. DEC-009 covers separate private club persistence, synthetic demos, voluntary judges, local drafts and confirmed terminal reports.
 - Local checks exercised queue races, two-session membership and revocation, Chrome mobile signup through settlement, fully offline drafts, vote weights and exports. The [guide](manuals/线下俱乐部.md) covers group activation. The baseline [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364370160) predates this work. Use the linked PR for final checked SHA, CI and review. No real group or WeChat acceptance claimed.
+- [PR #105](https://github.com/ClayAllan/SiliconWolfVillage/pull/105) at `f2ded4e2cc9b64c7046887b7eed92f6ddd0e3e9b` passed [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51982030330) and [preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51982030310). Independent review found a pending report surviving draft removal. The follow-up clears the parent confirmation, keeps the prompt visible and tests reimport of the downloaded JSON. See the PR for superseding checks.
 
 ## Append new entries
 

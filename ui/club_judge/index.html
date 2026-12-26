@@ -836,6 +836,8 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     until = 0;
     $("curtain").hidden = true;
     $("judge-app").hidden = false;
+    // Invalidate any unconfirmed result in the embedded parent as well.
+    window.clubFinish?.(null);
     $("saving").textContent = "新局未登记";
     draw();
     window.scrollTo(0,0);

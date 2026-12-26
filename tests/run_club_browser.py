@@ -80,6 +80,19 @@ def exercise(page, url, folder):
     press("image")
     inner.locator("dialog img").first.wait_for()
     inner.locator("dialog button").first.click()
+    with page.expect_download() as info:
+        press("json")
+    result = folder / "outcome.json"
+    info.value.save_as(result)
+    press("clear")
+    if os.getenv("SWV_DEMO_SHOTS"):
+        shot("club-prompt")
+    press("confirmClear")
+    inner.locator('[data-do="start"]').wait_for()
+    page.get_by_text("确认归档到俱乐部", exact=True).wait_for(state="hidden")
+    click("补传离线战报")
+    page.locator('input[type="file"]').set_input_files(str(result))
+    check("确认归档到俱乐部")
     click("确认归档到俱乐部")
     check("已归档。打开")
     click("复盘")
