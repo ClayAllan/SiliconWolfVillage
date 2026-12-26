@@ -4,6 +4,8 @@ import copy
 import hashlib
 import re
 import secrets
+from threading import Lock
+from time import monotonic
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -47,12 +49,57 @@ def _valid_club_secret(value):
 
 
 def _digest(key):
-    # Keys are high-entropy, randomly generated bearer capabilities, never passwords.
+    # Only for random capabilities and already-derived session keys.
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
 def _matches(first, second):
     return isinstance(first, str) and secrets.compare_digest(_digest(first), _digest(second))
+
+
+# The work factor is fixed by the server, never read from untrusted data.
+_PASSWORD = re.compile(r"pbkdf2_sha256\$600000\$([a-f0-9]{32})\$([a-f0-9]{64})")
+_LOGIN_ERROR = "昵称或密码不正确。"
+_attempts = {}
+_attempt_lock = Lock()
+
+
+def _limit_login(name):
+    """Bound concurrent guesses before reading GitHub. Shared by sessions in this process."""
+    now = monotonic()
+    with _attempt_lock:
+        for key, (_, until) in list(_attempts.items()):
+            if until <= now:
+                del _attempts[key]
+        if name not in _attempts and len(_attempts) >= 512:
+            raise PermissionError("登录请求过多，请稍后再试。")
+        count, until = _attempts.get(name, (0, now + 60))
+        if count >= 6:
+            raise PermissionError("登录尝试过多，请一分钟后再试。")
+        _attempts[name] = count + 1, until
+
+
+def _clear_attempts(name):
+    with _attempt_lock:
+        _attempts.pop(name, None)
+
+
+def _derive(password, salt):
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 600_000).hex()
+
+
+def _new_password(name, password):
+    _require(
+        isinstance(password, str)
+        and 8 <= len(password) <= 16
+        and password.isprintable()
+        and not password.isspace(),
+        "密码请填写 8–16 个可见字符，不能全为空格。",
+    )
+    salt = secrets.token_hex(16)
+    key = _derive(password, salt)
+    # Only the digest of the session key is persisted. A verifier cannot start a session.
+    return Identity(name, key), f"pbkdf2_sha256$600000${salt}${_digest(key)}"
 
 
 def _names(items):
@@ -99,7 +146,10 @@ def validate(data):
     )
     for name, key in members.items():
         validate_name(name)
-        _require(isinstance(key, str) and re.fullmatch("[a-f0-9]{64}", key))
+        _require(
+            isinstance(key, str)
+            and (re.fullmatch("[a-f0-9]{64}", key) or _PASSWORD.fullmatch(key))
+        )
     # A pre-delegation v1 document grants no organizer powers by default.
     organizers = _names(data.get("organizers", []))
     _require(len(organizers) == len(set(organizers)) and set(organizers) <= members.keys())
@@ -163,8 +213,29 @@ class Club:
             raise PermissionError("请先登录。")
         if not who.name:
             self._owner(who.key)
-        elif not _matches(_digest(who.key), data["members"].get(who.name, "")):
-            raise PermissionError("昵称或个人凭证无效。")
+        else:
+            expected = data["members"].get(who.name, "").rsplit("$", 1)[-1]
+            if not isinstance(who.key, str) or not secrets.compare_digest(_digest(who.key), expected):
+                raise PermissionError("登录已失效，请退出后重新登录。")
+
+    def login(self, name, password):
+        validate_name(name)
+        if not isinstance(password, str) or not 1 <= len(password) <= 160 or not password.isprintable():
+            raise PermissionError(_LOGIN_ERROR)
+        _limit_login(name)
+        data = validate(self.store.read())
+        record = data["members"].get(name, "")
+        match = _PASSWORD.fullmatch(record)
+        # Do equivalent work for unknown names and legacy accounts. Only legacy records
+        # accept an issued key directly, including the longer pre-mobile credentials.
+        derived = _derive(password, match[1] if match else "0" * 32)
+        who = Identity(name, derived if match else password)
+        try:
+            self._check(data, who)
+        except PermissionError:
+            raise PermissionError(_LOGIN_ERROR) from None
+        _clear_attempts(name)
+        return who
 
     def view(self, who):
         data = validate(self.store.read())
@@ -188,32 +259,47 @@ class Club:
 
         return self.store.update(transaction)
 
-    def register(self, group, name):
+    def register(self, group, name, password):
         if not _matches(group, self.group):
             raise PermissionError("入群码无效。请联系群主。")
         name = validate_name(name)
-        key = secrets.token_urlsafe(8)
+        who, record = _new_password(name, password)
 
         def add(data):
-            _require(name not in data["members"], "该昵称已登记，请使用个人凭证登录。")
+            _require(name not in data["members"], "该昵称已登记，请选择「成员登录」。")
             _require(len(data["members"]) < 200, "成员人数已满。")
-            data["members"][name] = _digest(key)
+            data["members"][name] = record
 
         self._write(None, add)
-        return Identity(name, key)
+        _clear_attempts(name)
+        return who
 
-    def replace_key(self, who, name):
+    def change_password(self, who, current, password):
+        validate_name(who.name)
+        self.login(who.name, current)
+        updated, record = _new_password(who.name, password)
+
+        def change(data):
+            data["members"][who.name] = record
+
+        # Recheck the original session on every retry, even after successful login.
+        self._write(who, change)
+        return updated
+
+    def reset_password(self, who, name, password):
         self._owner(who.key)
-        key = secrets.token_urlsafe(8)
+        _require(not who.name, "请使用群主管理身份。")
+        validate_name(name)
+        _, record = _new_password(name, password)
 
         def rotate(data):
             _require(name in data["members"], "成员不存在。")
-            data["members"][name] = _digest(key)
+            data["members"][name] = record
             if name in data.get("organizers", []):
                 data["organizers"].remove(name)
 
         self._write(who, rotate)
-        return key
+        _clear_attempts(name)
 
     def set_organizer(self, who, name, enabled):
         """Membership alone never grants event administration or access to owner actions."""
