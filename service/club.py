@@ -31,10 +31,14 @@ def _require(ok, reason="俱乐部数据格式有误，请群主核查。"):
 
 def _valid_club_secret(value):
     # Preserve all previously valid secrets. Compact ones must encode exactly
-    # 16 bytes as unpadded base64url, including zero padding bits at the end.
+    # 8 or 16 bytes as unpadded base64url, including zero padding bits at the end.
     return (
         isinstance(value, str)
-        and (32 <= len(value) <= 160 or re.fullmatch(r"[A-Za-z0-9_-]{21}[AQgw]", value) is not None)
+        and (
+            32 <= len(value) <= 160
+            or re.fullmatch(r"[A-Za-z0-9_-]{21}[AQgw]", value) is not None
+            or re.fullmatch(r"[A-Za-z0-9_-]{10}[AEIMQUYcgkosw048]", value) is not None
+        )
         and value.isascii()
         and value.isprintable()
         and not value.isspace()
@@ -188,7 +192,7 @@ class Club:
         if not _matches(group, self.group):
             raise PermissionError("入群码无效。请联系群主。")
         name = validate_name(name)
-        key = secrets.token_urlsafe(16)
+        key = secrets.token_urlsafe(8)
 
         def add(data):
             _require(name not in data["members"], "该昵称已登记，请使用个人凭证登录。")
@@ -200,7 +204,7 @@ class Club:
 
     def replace_key(self, who, name):
         self._owner(who.key)
-        key = secrets.token_urlsafe(16)
+        key = secrets.token_urlsafe(8)
 
         def rotate(data):
             _require(name in data["members"], "成员不存在。")

@@ -113,6 +113,14 @@
 - **Scope:** Applies only to the physical club. Keep the remote host capability separate, preserve valid existing credentials, and keep the data repository private.
 - **Evidence:** Direct Owner request in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) activation session.
 
+### DEC-012 — Mobile entry length
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Refine DEC-011 to target approximately ten characters for club credentials.
+- **Implementation scope:** 11 characters from eight random bytes for new credentials. Older values remain valid until individually changed. GitHub tokens and remote host keys are outside this change.
+- **Evidence:** Explicit Owner follow-up in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) activation session.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

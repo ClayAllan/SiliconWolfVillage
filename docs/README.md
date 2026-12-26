@@ -13,7 +13,7 @@
 | [工程工作日志](WORKLOG.md) | 按时间记录重要交付、精确 SHA、PR、Issue、CI 和部署证据；不保存聊天流水账。 |
 | [Streamlit 部署恢复与冒烟测试](audits/2026-12-02-streamlit-deployment-recovery.md) | 部署故障分析、HTTP 200 与 READY 标记的联合检查和离线回归命令。 |
 | [新会话交接模板](SESSION_HANDOFF_TEMPLATE.md) | 开启新 ChatGPT 对话时使用的最小 Prompt。 |
-| [线下俱乐部](manuals/线下俱乐部.md) | 群主启用、短码与凭证更换、活动代管、报名递补、轮值法官、重复投票裁定、离线主持与归档统计。 |
+| [线下俱乐部](manuals/线下俱乐部.md) | 群主启用、11 位短码与凭证更换、活动代管、报名递补、轮值法官、重复投票裁定、离线主持与归档统计。 |
 | [第一次开局](../README.md#第一次开局) | 月下圆桌大厅、零 API 示例、身份翻牌与投票时间线，从选座到首次行动。 |
 | [真人入座与存档线上验收清单](manuals/真人入座与存档线上验收清单.md) | 16 MiB 手动存档与下载边界测试、[双会话浏览器回归](../tests/run_save_recovery_browser_test.py)、[私密存档本地比对](../tests/compare_v6_saves.py)和 DEC-002 豁免的可选真人复测步骤。 |
 
