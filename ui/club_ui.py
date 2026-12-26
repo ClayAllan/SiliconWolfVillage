@@ -626,8 +626,10 @@ def _stats(data, who):
 
 def _inside(club, who, demo):
     ss = st.session_state
+    # Keep subsequent widget paths stable when a one-shot notice disappears.
+    notice = st.empty()
     if msg := ss.pop("club_notice", None):
-        st.success(msg)
+        notice.success(msg)
     with st.container(horizontal=True, vertical_alignment="center", key="club_session"):
         if demo:
             st.caption("示例 · 不影响正式报名")
