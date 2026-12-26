@@ -167,6 +167,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   const next = (name = "确认，下一步") => button("next", name, "primary full");
   const notice = text => { $("notice").textContent = text; };
   const num = value => Number(value);
+  const VOID = -1;
   let state;
   let history = [];
   let persist = true;
@@ -182,7 +183,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       names: seats.map(i => validName(seed.players?.[i-1]) ? seed.players[i-1] : pad(i) + "号"),
       phase: "setup", day: 1, role: {}, dead: [], timeline: [], sheriff: 0, pending: [],
       save: true, poison: true, lastGuard: 0, night: {}, selected: [], votes: {}, target: 0,
-      skill: "", candidates: [], withdrawn: [], ballots: [], pk: false, winner: ""
+      skill: "", candidates: [], withdrawn: [], ballots: [], pk: false, reviewVoter: 0, winner: ""
     };
   }
 
@@ -212,14 +213,15 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
         Number.isSafeInteger(s.day) && s.day >= 1 && typeof s.event_id === "string" &&
         typeof s.judge === "string" && (s.phase === "setup" || (validName(s.judge) &&
           validEvent(s.event_id) && s.names.every(validName) && new Set([...s.names,s.judge]).size === 13)) &&
-        (s.phase !== "ballot" || seatArray(s.targets)) &&
         (!["action","register"].includes(s.phase) || roles.includes(roles[s.step])) &&
         [s.dead,s.selected,s.candidates,s.withdrawn,s.ballots].every(seatArray) &&
         s.night && (s.night.victims === undefined || seatArray(s.night.victims)) &&
         (s.phase !== "morning" || Array.isArray(s.night.victims)) &&
         [s.night.kill,s.night.guard,s.night.save,s.night.poison].every(i => i === undefined || seatOrEmpty(i)) &&
         s.role && Object.values(s.role).every(role => roles.includes(role) || role === "平民") &&
-        s.votes && Object.values(s.votes).every(seatOrEmpty) &&
+        s.votes && typeof s.votes === "object" && !Array.isArray(s.votes) &&
+        Object.values(s.votes).every(i => i === VOID || seatOrEmpty(i)) &&
+        (s.phase === "ballot" ? validBallot(s) : s.reviewVoter === undefined || s.reviewVoter === 0) &&
         Array.isArray(s.timeline) && s.timeline.every(item => typeof item === "string") &&
         Array.isArray(s.pending) && s.pending.every(action => ["badge","shot"].includes(action)) &&
         (!["shot","badge"].includes(s.phase) || ["night","discussion"].includes(s.after)) &&
@@ -258,6 +260,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 
   function go(phase) {
     state.phase = phase;
+    state.reviewVoter = 0;
     state.selected = [];
     state.target = 0;
     state.skill = "";
@@ -548,7 +551,29 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       row(button("undo","返回"),button("applyDay",target ? chosen + label(target) : empty,"primary","",explode && !target));
   }
 
-  // One target can receive a whole group of votes in one tap sequence.
+  function validBallot(s) {
+    // Rebuild the franchise from the phase, including first-night victims before announcement.
+    const election = s.poll === "election";
+    if ((!election && s.poll !== "vote") || typeof s.pk !== "boolean" || (!election && s.pk)) return false;
+    const live = seats.filter(i => !s.dead.includes(i));
+    if (election && (s.day !== 1 || new Set(s.candidates).size !== s.candidates.length ||
+        s.withdrawn.some(i => !s.candidates.includes(i)))) return false;
+    const voters = election ? seats.filter(i => !s.candidates.includes(i)) : live;
+    const allowed = election ? s.candidates.filter(i => !s.withdrawn.includes(i)) : live;
+    if (!voters.length || !Array.isArray(s.targets) || s.targets.length < (election ? 2 : 1) ||
+        (!s.pk && s.targets.length !== allowed.length) ||
+        s.targets.some(i => !allowed.includes(i)) || new Set(s.targets).size !== s.targets.length ||
+        s.ballots.length !== voters.length || new Set(s.ballots).size !== voters.length ||
+        s.ballots.some(i => !voters.includes(i)) || (s.target !== 0 && !s.targets.includes(s.target))) return false;
+    if (s.reviewVoter !== undefined && s.reviewVoter !== 0 &&
+        (!voters.includes(s.reviewVoter) || s.reviewVoter === s.target || !(s.reviewVoter in s.votes))) return false;
+    return Object.entries(s.votes).every(([key,to]) => {
+      const from = num(key);
+      return String(from) === key && voters.includes(from) && to !== from &&
+        (to === VOID || to === 0 || s.targets.includes(to));
+    });
+  }
+
   function countVotes() {
     const totals = new Map();
     const rows = new Map();
@@ -556,11 +581,11 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       const to = state.votes[from] || 0;
       if (!rows.has(to)) rows.set(to, []);
       rows.get(to).push(from);
-      if (to) totals.set(to,(totals.get(to) || 0) + (state.poll === "vote" && from === state.sheriff ? 1.5 : 1));
+      if (to > 0) totals.set(to,(totals.get(to) || 0) + (state.poll === "vote" && from === state.sheriff ? 1.5 : 1));
     }
     const high = Math.max(0,...totals.values());
     const tied = Array.from(totals).filter(([,w]) => w === high).map(([i]) => i);
-    const detail = Array.from(rows, ([i, voters]) => (i ? i + "号 " + totals.get(i) + "票" : "弃票") +
+    const detail = Array.from(rows, ([i, voters]) => (i > 0 ? i + "号 " + totals.get(i) + "票" : voteName(i)) +
       "（" + voters.join("、") + "）");
     return {tied, detail, leader:tied.length === 1 ? tied[0] : 0};
   }
@@ -574,23 +599,42 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     state.votes = {};
   }
 
+  function voteName(i) {
+    return i === VOID ? "废票" : i === 0 ? "弃票" : "投 " + label(i);
+  }
+
+  function reviewVote() {
+    const from = state.reviewVoter;
+    const old = state.votes[from];
+    const same = old === state.target;
+    return heading(label(from) + "已经登记过", "本轮每人只能记一票。核对后再继续。") +
+      panel('<h3 class="gold">原票 · ' + voteName(old) + '</h3>' +
+        caption(same ? "重复点击，原票已保留。" : "本次点选 · " + voteName(state.target) + "。仍保留原记录。")) +
+      button("keepVote","保留原票","primary full") +
+      row(same ? "" : button("changeVote",state.target ? "改投 " + label(state.target) : "改为弃票"),
+          old === VOID ? "" : button("voidVote","记为废票","warn")) +
+      button("removeVote","撤回这一票，恢复待记","text full") +
+      caption("废票单列，票重为零。警长和其他玩家同样适用。");
+  }
+
   function ballot() {
+    if (state.reviewVoter) return reviewVote();
     const {tied,detail,leader} = countVotes();
     const election = state.poll === "election";
     const result = leader ? label(leader) + (election ? "当选" : "放逐") :
-      tied.length ? seatList(tied) + "平票" : "全员弃票";
+      tied.length ? seatList(tied) + "平票" : "暂无有效票";
     const candidates = state.targets.map(i => button("target",label(i),state.target === i ? "chosen" : "",i));
     const total = Object.keys(state.votes).length;
     const eligible = state.ballots.filter(i => i !== state.target);
     const submit = election && !state.pk && tied.length > 1 ? "确认平票，进入 PK" :
       leader ? "确认" + result : election ? "确认流警" : "确认无人放逐";
     return heading(election ? "警长" + (state.pk ? " PK " : "竞选") + "投票" : "放逐投票",
-      "先选被投者，再点举手的玩家。未登记票向的席位按弃票处理。") +
+      "先选被投者，再点举手的玩家。再点已记席位可纠错。待记席位结算时按弃票处理。") +
       '<div class="row">' + candidates.join("") + button("target","弃票",state.target ? "" : "chosen",0) + "</div>" +
       '<div class="row between band"><strong>投给' + (state.target ? " " + label(state.target) : "弃票区") +
       "</strong><small>已填 " + total + " / " + state.ballots.length + "</small></div>" +
       choices(eligible, state.ballots.filter(i => state.votes[i] === state.target), i =>
-        state.ballots.includes(i) ? (i in state.votes ? state.votes[i] ? "投 " + state.votes[i] + " 号" : "弃票" : "待记") : "警上",
+        state.ballots.includes(i) ? (i in state.votes ? voteName(state.votes[i]) : "待记") : "警上",
         "voter", election) +
       panel('<strong class="gold">' + result + "</strong>" + detail.map(caption).join("")) +
       row(button("undo","返回"),button("tally",submit,"primary"));
@@ -607,7 +651,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       } else setSheriff(leader);
     } else {
       if (leader) killPlayer(leader,"被放逐");
-      else log(tied.length ? "平票，无人放逐" : "全弃票，无人放逐");
+      else log(tied.length ? "平票，无人放逐" : "无有效票，无人放逐");
       resolve("night");
     }
   }
@@ -694,8 +738,10 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       discussion, record: selectionPage, explode: selectionPage, ballot, end: ending, report: finalPage
     };
     const playing = !["setup","report"].includes(state.phase);
-    $("undo").disabled = !history.length || state.phase === "report";
-    $("page").innerHTML = (playing ? frame() : "") + pages[state.phase]() + (playing ? secretNotes() : "");
+    $("undo").disabled = !history.length || state.phase === "report" || Boolean(state.reviewVoter);
+    $("page").innerHTML = (playing ? frame() : "") + pages[state.phase]() +
+      (playing && !state.reviewVoter ? secretNotes() : "");
+    if (state.reviewVoter) $("page").scrollIntoView({block:"center", behavior:"instant"});
     tick();
   }
 
@@ -846,6 +892,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   function dispatch(key, value) {
     const i = num(value);
     notice("");
+    if (state.reviewVoter && !["keepVote","changeVote","voidVote","removeVote","lock","unlock"].includes(key)) return;
     if (!$("erase").hidden && !["confirmClear","cancelClear","lock"].includes(key)) return;
     $("erase").hidden = true;
     switch (key) {
@@ -940,12 +987,30 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
         return;
       case "applyDay": act(recordDay); return;
       case "ballots": act(() => startVote("vote",living(),living())); return;
-      case "target": state.target = i; break;
+      case "target":
+        if (state.phase !== "ballot" || !(i === 0 || state.targets.includes(i))) return;
+        state.target = i;
+        break;
       case "voter":
-        if (state.votes[i] === state.target) delete state.votes[i];
+        if (state.phase !== "ballot" || !state.ballots.includes(i) || i === state.target) return;
+        if (i in state.votes) state.reviewVoter = i;
         else state.votes[i] = state.target;
         break;
-      case "tally": act(commitVote); return;
+      case "keepVote":
+      case "changeVote":
+      case "voidVote":
+      case "removeVote": {
+        const from = state.reviewVoter;
+        if (state.phase !== "ballot" || !from) return;
+        if (key === "changeVote") state.votes[from] = state.target;
+        if (key === "voidVote") state.votes[from] = VOID;
+        if (key === "removeVote") delete state.votes[from];
+        state.reviewVoter = 0;
+        break;
+      }
+      case "tally":
+        if (state.phase === "ballot" && validBallot(state)) act(commitVote);
+        return;
       case "end": act(() => go("end")); return;
       case "winner": state.winner = value; break;
       case "finish":

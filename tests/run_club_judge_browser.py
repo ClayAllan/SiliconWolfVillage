@@ -45,6 +45,32 @@ def download_report(page):
     return parse_report(pending.value.path().read_bytes())
 
 
+def draft(page):
+    return page.evaluate("JSON.parse(localStorage.getItem(localStorage.key(0)))")
+
+
+def ballot_recovery(page: Page):
+    page.goto((ROOT / "ui/club_judge/index.html").as_uri())
+    first_night(page, 2, 2, [("drug", "poison"), 9])
+    play(page, 3, 4, "withdraw", "elect", ("target", 3), ("voter", 2))
+    # A duplicated voter or an ineligible vote from a stale draft must never be counted.
+    original = draft(page)
+    for changes in ({"ballots": original["state"]["ballots"] + [2]}, {"votes": {"3": 4}},
+                    {"phase": "discussion", "reviewVoter": 2}, {"reviewVoter": 1},
+                    {"votes": {"2": 8}}, {"votes": {"2": 3, "02": 4}}):
+        broken = {**original, "state": {**original["state"], **changes}}
+        page.evaluate("d=>localStorage.setItem(localStorage.key(0),JSON.stringify(d))", broken)
+        page.reload()
+        assert "无法读取草稿" in page.locator("#notice").inner_text()
+        assert not page.locator('[data-do="tally"]').count()
+    # Old snapshots have no outstanding dispute field.
+    original["state"].pop("reviewVoter", None)
+    page.evaluate("d=>localStorage.setItem(localStorage.key(0),JSON.stringify(d))", original)
+    page.reload()
+    play(page, "unlock")
+    assert "3号 1票（2）" in page.locator("#page").inner_text()
+
+
 def standalone(page: Page):
     page.goto((ROOT / "ui/club_judge/index.html").as_uri())
     page.locator('[data-player="1"]').fill("02号")
@@ -89,13 +115,35 @@ def event_copy(page: Page, directory: Path):
     play(page, ("swap", 1), ("swap", 2))
     assert page.locator('[data-player="1"]').input_value() == "甲2"
     first_night(page, 2, 2, [("drug", "poison"), 9])
-    play(page, 3, 4, "withdraw", "elect", ("target", 3), ("voter", 2),
-         ("target", 4), ("voter", 5), "tally")
+    play(page, 3, 4, "withdraw", "elect", ("target", 3), ("voter", 2), ("voter", 2))
+    assert "重复点击" in page.locator("#page").inner_text()
+    assert draft(page)["state"]["votes"] == {"2": 3}
+    play(page, "keepVote", ("target", 4), ("voter", 2))
+    assert "原票" in page.locator("#page").inner_text()
+    assert not page.locator('[data-do="tally"],[data-do="target"]').count()
+    assert page.locator("#undo").is_disabled()
+    page.reload()
+    play(page, "unlock")
+    assert draft(page)["state"]["votes"] == {"2": 3}
+    play(page, "keepVote", ("voter", 5), "tally")
     assert "PK" in page.locator("#page").inner_text()
-    play(page, ("target", 4), ("voter", 6), "tally", "next")
+    assert draft(page)["state"]["votes"] == {}
+    play(page, ("target", 3), ("voter", 2), ("target", 4), ("voter", 2), "changeVote")
+    assert draft(page)["state"]["votes"] == {"2": 4}
+    assert "4号 1票（2）" in page.locator("#page").inner_text()
+    play(page, "tally", "next")
     # Poisoned hunter skips the gun prompt. A sheriff vote breaks a 1:1 tie.
     play(page, "ballots", ("target", 3), ("voter", 4), ("target", 4), ("voter", 1))
     assert "1.5票" in page.locator("#page").inner_text()
+    play(page, ("target", 5), ("voter", 4), "voidVote")
+    assert "废票（4）" in page.locator("#page").inner_text()
+    assert "1.5票" not in page.locator("#page").inner_text()
+    play(page, ("target", 3), ("voter", 4), "changeVote", ("target", 0), ("voter", 5),
+         ("target", 4), ("voter", 5), "voidVote", ("voter", 6), ("voter", 6), "removeVote")
+    assert draft(page)["state"]["votes"] == {"4": 3, "1": 4, "5": -1}
+    assert "3号 1.5票（4）" in page.locator("#page").inner_text()
+    assert "废票（5）" in page.locator("#page").inner_text()
+    assert "弃票（2、3、6、7、8、10、11、12）" in page.locator("#page").inner_text()
     play(page, "tally")
     assert page.locator('[data-do="seat"][data-value="2"]').is_disabled()
     assert page.locator('[data-do="seat"][data-value="3"]').is_disabled()
@@ -105,6 +153,7 @@ def event_copy(page: Page, directory: Path):
     assert result["judge"] == seed["judge"]
     assert result["players"][0] == {"name": "甲2", "role": "守卫"}
     assert any("毒杀" in item for item in result["timeline"])
+    assert any("废票（5）" in item and "3号 1.5票（4）" in item for item in result["timeline"])
     assert not any("猎人带走" in item for item in result["timeline"])
     play(page, "image")
     assert page.locator("dialog img").first.evaluate("(el)=>el.complete && el.naturalWidth>0")
@@ -117,7 +166,7 @@ def main():
         errors = []
         requests = []
         try:
-            for width, exercise in ((320, standalone), (390, event_copy)):
+            for width, exercise in ((320, standalone), (320, ballot_recovery), (390, event_copy)):
                 page = browser.new_page(
                     viewport={"width": width, "height": 816}, is_mobile=True, has_touch=True, offline=True
                 )
@@ -127,7 +176,8 @@ def main():
                 if exercise == event_copy:
                     event_copy(page, Path(folder))
                 else:
-                    standalone(page)
+                    exercise(page)
+                print(f"PASS {exercise.__name__} at {width} px")
                 page.close()
             assert not errors, errors
             assert not ({"http", "https"} & set(requests)), requests

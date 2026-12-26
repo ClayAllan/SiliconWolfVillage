@@ -72,7 +72,7 @@ def validate(data):
     """Validate the entire snapshot before mutation, including on every conflict retry."""
     _require(
         isinstance(data, dict)
-        and data.keys() == empty_club().keys()
+        and set(data) in (set(empty_club()), set(empty_club()) | {"organizers"})
         and type(data["version"]) is int
         and data["version"] == 1
     )
@@ -83,6 +83,9 @@ def validate(data):
     for name, key in members.items():
         validate_name(name)
         _require(isinstance(key, str) and re.fullmatch("[a-f0-9]{64}", key))
+    # A pre-delegation v1 document grants no organizer powers by default.
+    organizers = _names(data.get("organizers", []))
+    _require(len(organizers) == len(set(organizers)) and set(organizers) <= members.keys())
     for eid, event in events.items():
         _require(isinstance(eid, str) and re.fullmatch("[a-f0-9]{16}", eid) and isinstance(event, dict))
         _require(set(event) == {"when", "place", "queue", "maybe", "judge", "roster", "status"})
@@ -160,6 +163,8 @@ class Club:
         self._check(data, who)
         return {
             "members": sorted(data["members"]),
+            "organizers": sorted(data.get("organizers", [])) if not who.name else [],
+            "can_organize": not who.name or who.name in data.get("organizers", []),
             "events": copy.deepcopy(data["events"]),
             "reports": copy.deepcopy(data["reports"]),
         }
@@ -196,24 +201,56 @@ class Club:
         def rotate(data):
             _require(name in data["members"], "成员不存在。")
             data["members"][name] = _digest(key)
+            if name in data.get("organizers", []):
+                data["organizers"].remove(name)
 
         self._write(who, rotate)
         return key
 
-    def create(self, who, when, place):
+    def set_organizer(self, who, name, enabled):
+        """Membership alone never grants event administration or access to owner actions."""
         self._owner(who.key)
+        _require(not who.name and type(enabled) is bool, "请使用群主管理身份。")
+        validate_name(name)
+
+        def change(data):
+            _require(name in data["members"], "请先让该成员完成注册。")
+            organizers = data.setdefault("organizers", [])
+            if enabled and name not in organizers:
+                organizers.append(name)
+            elif not enabled and name in organizers:
+                organizers.remove(name)
+
+        self._write(who, change)
+
+    def _organizer(self, data, who):
+        # Inside each SHA retry: revocation also applies to an already open tab.
+        if not who.name:
+            self._owner(who.key)
+        elif who.name not in data.get("organizers", []):
+            raise PermissionError("你没有活动代管权限，请刷新或联系群主。")
+
+    @staticmethod
+    def _available(data, when, place, exclude=None):
+        _require(
+            not any(
+                eid != exclude
+                and event["when"] == when
+                and event["place"] == place
+                and event["status"] != "已取消"
+                for eid, event in data["events"].items()
+            ),
+            "此时此地已安排活动。",
+        )
+
+    def create(self, who, when, place):
         _details(when, place)
         eid = secrets.token_hex(8)
 
         def add(data):
-            _require(
-                eid not in data["events"]
-                and not any(
-                    e["when"] == when and e["place"] == place and e["status"] != "已取消"
-                    for e in data["events"].values()
-                ),
-                "此时此地已安排活动。",
-            )
+            self._organizer(data, who)
+            _require(eid not in data["events"], "请刷新后重新创建。")
+            self._available(data, when, place)
             data["events"][eid] = dict(
                 when=when, place=place, status="报名中", queue=[], maybe=[], judge=None, roster=[]
             )
@@ -253,11 +290,23 @@ class Club:
 
         return self._event(who, eid, apply)
 
-    def manage(self, who, eid, action):
-        self._owner(who.key)
+    def reschedule(self, who, eid, when, place, *, previous):
+        _details(when, place)
 
         def apply(data, e):
+            self._organizer(data, who)
+            _require(e["status"] == "报名中", "只能修改仍在报名的活动。")
+            _require((e["when"], e["place"]) == previous, "时间或地点已被修改，请刷新后再试。")
+            self._available(data, when, place, eid)
+            e.update(when=when, place=place)
+
+        self._event(who, eid, apply)
+
+    def manage(self, who, eid, action):
+        def apply(data, e):
+            self._organizer(data, who)
             if action == "重新开放" and e["status"] == "进行中":
+                self._owner(who.key)
                 e.update(roster=[], status="报名中")
             elif action == "取消活动" and e["status"] == "报名中":
                 e["status"] = "已取消"

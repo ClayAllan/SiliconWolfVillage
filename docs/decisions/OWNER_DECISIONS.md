@@ -97,6 +97,14 @@
 - **Constraints:** Keep the existing online engine, temporary remote games, online saves and permissions isolated. Do not publish private data or credentials. The Owner configures hosted Secrets. No paid infrastructure or model access.
 - **Evidence:** [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104), explicit Owner selections in the implementation session.
 
+### DEC-010 — Paper ballot disputes and revocable event organizers
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Keep the original ballot on a repeated show of hands in one round. Alert the judge and allow an explicit change or a void ballot. Let the Owner designate registered members to publish, adjust and cancel club events, with revocation at any time.
+- **Constraints:** Event management only. No delegated credential administration, onward delegation, unlocking a started event or report privileges. Keep judge and Owner roles separate.
+- **Evidence:** Explicit Owner selections in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up session.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

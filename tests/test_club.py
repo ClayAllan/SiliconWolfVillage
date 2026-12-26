@@ -21,6 +21,99 @@ class ClubTest(TestCase):
     def view(self):
         return self.club.view(self.admin)["events"][self.event]
 
+    def test_activity_only_delegation_and_old_document(self):
+        actor = self.people[0]
+        self.assertNotIn("organizers", self.club.store.read())
+        self.assertFalse(self.club.view(actor)["can_organize"])
+        with self.assertRaises(PermissionError):
+            self.club.set_organizer(actor, actor.name, True)
+        self.club.set_organizer(self.admin, actor.name, True)
+        self.club.set_organizer(self.admin, actor.name, True)
+        self.assertEqual(self.club.view(self.admin)["organizers"], [actor.name])
+        self.assertTrue(self.club.view(actor)["can_organize"])
+        with self.assertRaises(PermissionError):
+            self.club.set_organizer(actor, self.people[1].name, True)
+        with self.assertRaises(PermissionError):
+            self.club.replace_key(actor, self.people[1].name)
+        self.club.signup(actor, self.event, "确定参加")
+        another = self.club.create(actor, "2027-01-10 19:30", "周末桌")
+        old = (self.view()["when"], self.view()["place"])
+        with self.assertRaises(ValueError):
+            self.club.reschedule(actor, self.event, "2027-01-10 19:30", "周末桌", previous=old)
+        self.club.reschedule(actor, self.event, "2027-01-10 20:30", "周末桌", previous=old)
+        with self.assertRaises(ValueError):
+            self.club.reschedule(actor, self.event, *old, previous=old)
+        self.assertEqual(self.view()["queue"], [actor.name])
+        self.assertEqual(self.view()["judge"], self.judge.name)
+        self.club.manage(actor, another, "取消活动")
+        self.club.manage(actor, self.event, "解除法官")
+        self.assertIsNone(self.view()["judge"])
+        self.club.set_organizer(self.admin, actor.name, False)
+        with self.assertRaises(PermissionError):
+            self.club.manage(actor, self.event, "取消活动")
+        with self.assertRaises(PermissionError):
+            self.club.create(actor, *old)
+        self.assertFalse(self.club.view(actor)["can_organize"])
+        self.assertEqual(self.view()["queue"], [actor.name])
+
+    def test_delegate_cannot_reopen_or_archive_in_judges_place(self):
+        actor = self.people[0]
+        self.club.set_organizer(self.admin, actor.name, True)
+        for p in self.people[:12]:
+            self.club.signup(p, self.event, "确定参加")
+        roster = self.view()["queue"]
+        self.club.start(self.judge, self.event, roster)
+        with self.assertRaises(PermissionError):
+            self.club.manage(actor, self.event, "重新开放")
+        with self.assertRaises(ValueError):
+            self.club.manage(actor, self.event, "取消活动")
+        with self.assertRaises(ValueError):
+            self.club.reschedule(
+                actor,
+                self.event,
+                "2027-01-10 19:30",
+                "周末桌",
+                previous=(self.view()["when"], self.view()["place"]),
+            )
+        report = dict(
+            schema=1,
+            board="预女猎守",
+            judge=self.judge.name,
+            event_id=self.event,
+            winner="狼人",
+            timeline=[],
+            players=[dict(name=n, role=r) for n, r in zip(roster, GAME_BOARDS[DEFAULT_BOARD])],
+        )
+        with self.assertRaises(ValueError):
+            self.club.finish(actor, self.event, report)
+        self.assertEqual(self.view()["status"], "进行中")
+        self.assertFalse(self.club.view(actor)["reports"])
+
+    def test_organizer_validation_reset_and_conflict(self):
+        actor = self.people[0]
+        for invalid in (None, ["未注册"], [actor.name, actor.name], {"x": 1}, [True]):
+            with self.assertRaises(ValueError):
+                validate(dict(self.club.store.read(), organizers=invalid))
+        self.club.set_organizer(self.admin, actor.name, True)
+        key = self.club.replace_key(self.admin, actor.name)
+        replacement = Identity(actor.name, key)
+        self.assertFalse(self.club.view(replacement)["can_organize"])
+        self.club.set_organizer(self.admin, actor.name, True)
+        stale = self.club.store.read()
+        self.club.set_organizer(self.admin, actor.name, False)
+        # Simulate the store replaying the same operation after a conflicting revocation.
+        from unittest.mock import patch
+
+        fresh = self.club.store.read()
+
+        def retry(mutate):
+            mutate(stale)
+            return mutate(fresh)
+
+        with patch.object(self.club.store, "update", side_effect=retry), self.assertRaises(PermissionError):
+            self.club.manage(replacement, self.event, "取消活动")
+        self.assertEqual(fresh["events"][self.event]["status"], "报名中")
+
     def test_tie_for_last_place_and_promotion(self):
         for p in self.people[:11]:
             self.club.signup(p, self.event, "确定参加")
