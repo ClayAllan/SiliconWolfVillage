@@ -20,3 +20,6 @@ py-modules = ["app"]
 where = ["."]
 include = ["agent*", "engine*", "service*", "storage*", "ui*"]
 exclude = ["tests*"]
+
+[tool.setuptools.package-data]
+ui = ["assets/*.jpg", "assets/*.css", "assets/*.svg", "assets/club_frame.js", "club_judge/*.html", "assets/club_image.js"]

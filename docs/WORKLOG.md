@@ -149,6 +149,19 @@
 - [PR #99](https://github.com/ClayAllan/SiliconWolfVillage/pull/99) merged as `3091b4ea41d5fcdf2954b696276ba4180a494a27` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/99#issuecomment-7996749810) and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51358781891) on `ff5ed53ec3e6c73a18ae5da560da8bde3711fbc0`. [Main CI 51359277662](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51359277662) passed 398 tests and wheels per version. [Smoke 51359643030](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51359643030) confirmed HTTP 200 and visible `SWV-20261202-PR48-SAVE-READY-V1`. Closed [#98](https://github.com/ClayAllan/SiliconWolfVillage/issues/98).
 - [#100](https://github.com/ClayAllan/SiliconWolfVillage/issues/100) tracks website integration, independent invite flows and a multi-session mobile and desktop game. The Owner configures Secrets. [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) tracks optional live observations, with no assigned tester or release gate.
 
+## 2026-12-26 — Moonlit Table interface, local verification
+
+- Based on `b0648dc9877b0deac96e3d26440ccf2360ad5129` ([#101](https://github.com/ClayAllan/SiliconWolfVillage/pull/101)). [Main CI 51364026389](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364026389) and [deployment smoke 51364370160](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364370160) cover the base only.
+- Under [DEC-008](decisions/OWNER_DECISIONS.md), `feat/moonlit-table` adds the lobby, responsive day and night table, 14 illustrated roles, flip control, vote charts and timeline. The engine, authorization and save format are unchanged.
+- At `2c63b95965ce326a24479bf4542c17d4ca6eccd6`, Python 3.12.3 and Streamlit 1.57 passed 418 of 423 local tests. Five skipped for missing Windows symlink privileges. The wheel built and bundled assets matched the sources.
+- Local Chrome checks during development covered 320/390/768/1440 px layouts, example scenes, local and remote multiplayer through game end, reconnect and revocation, replay isolation, v6 save recovery and two ZIP downloads. The local table run timed out once and passed an unchanged rerun. No paid model requests. No UI issue or PR opened, branch CI, review and deployment pending. Cross-network observations in [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) remain separate.
+
+## 2026-12-27 — Physical club and paper judge
+
+- [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) builds on main `b0648dc9877b0deac96e3d26440ccf2360ad5129` via the local UI branch `06a88008df63f60658c0c9013df5df540f78c15b`. DEC-009 covers separate private club persistence, synthetic demos, voluntary judges, local drafts and confirmed terminal reports.
+- Local checks exercised queue races, two-session membership and revocation, Chrome mobile signup through settlement, fully offline drafts, vote weights and exports. The [guide](manuals/线下俱乐部.md) covers group activation. The baseline [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364370160) predates this work. Use the linked PR for final checked SHA, CI and review. No real group or WeChat acceptance claimed.
+- [PR #105](https://github.com/ClayAllan/SiliconWolfVillage/pull/105) at `f2ded4e2cc9b64c7046887b7eed92f6ddd0e3e9b` passed [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51982030330) and [preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51982030310). Independent review found a pending report surviving draft removal. The follow-up clears the parent confirmation, keeps the prompt visible and tests reimport of the downloaded JSON. See the PR for superseding checks.
+
 ## Append new entries
 
 For each meaningful milestone, record:

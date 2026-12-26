@@ -229,6 +229,10 @@ def exercise(browsers, url, *, remote_key=None):
     see(b, "已入座 · 2 号")
     click_host_control(host, "开始对局")
     see(a, "轮到你行动")
+    for page in (a, b):
+        expect(page.locator(".wv-identity-back")).to_be_visible(timeout=UI_TIMEOUT)
+        page.get_by_text("查看身份牌", exact=True).click()
+        expect(page.locator(".wv-identity-face")).to_be_visible(timeout=UI_TIMEOUT)
     see(a, "1 号 · 守卫")
     see(b, "2 号 · 狼人")
     for page in [host, b, watcher]:

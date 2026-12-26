@@ -21,6 +21,7 @@ def main():
         for package in ("engine", "service", "agent", "ui", "storage"):
             shutil.copytree(ROOT / package, root / package,
                             ignore=lambda _, names: [name for name in names if not name.endswith(".py")])
+        shutil.copytree(ROOT / "ui" / "assets", root / "ui" / "assets")
         shutil.copyfile(ROOT / "app.py", root / "app.py")
         key = secrets.token_urlsafe(32)
         (root / ".streamlit").mkdir()
