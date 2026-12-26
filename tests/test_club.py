@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from engine.config import DEFAULT_BOARD, GAME_BOARDS
 from service.club import Club, Identity, empty_club, rotation, validate
-from storage.club_store import MemoryStore
+from storage.club_store import GitHubStore, MemoryStore
 
 
 class ClubTest(TestCase):
@@ -117,11 +117,28 @@ class ClubTest(TestCase):
             for _ in range(6):
                 with self.assertRaises(PermissionError):
                     self.club.login(name, "wrong-password")
+            demo = Club(MemoryStore(self.club.store.read()), self.group, self.admin.key)
+            demo.reset_password(self.admin, name, "demo-pass")
+            self.assertEqual(demo.login(name, "demo-pass").name, name)
             with patch.object(self.club.store, "read") as read, self.assertRaisesRegex(PermissionError, "一分钟"):
                 self.club.login(name, self.judge.key)
             read.assert_not_called()
             clock.return_value += 61
             self.assertEqual(self.club.login(name, self.judge.key), self.judge)
+
+    def test_repository_login_limit_survives_reruns_and_varied_names(self):
+        from service.club import _limit_login
+
+        first = GitHubStore("fixture/Example", "x" * 40)
+        other = GitHubStore("fixture/example", "y" * 40)
+        club = Club(other, self.group, self.admin.key)
+        with patch("service.club._attempts", {}), patch.object(other, "read") as read:
+            for index in range(60):
+                _limit_login(first.login_scope, f"测试{index}")
+            with self.assertRaisesRegex(PermissionError, "请求过多"):
+                club.login("新成员", "test-password")
+            read.assert_not_called()
+            self.assertEqual(self.club.login(self.judge.name, self.judge.key), self.judge)
 
     def test_password_change_conflict_does_not_undo_owner_reset(self):
         actor = self.people[1]

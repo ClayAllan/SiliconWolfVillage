@@ -64,24 +64,25 @@ _attempts = {}
 _attempt_lock = Lock()
 
 
-def _limit_login(name):
+def _limit_login(scope, name):
     """Bound concurrent guesses before reading GitHub. Shared by sessions in this process."""
     now = monotonic()
     with _attempt_lock:
         for key, (_, until) in list(_attempts.items()):
             if until <= now:
                 del _attempts[key]
-        if name not in _attempts and len(_attempts) >= 512:
+        # Bound failed and in-flight lookups across different names in one club as well.
+        if sum(n for (club, _), (n, _) in _attempts.items() if club == scope) >= 60:
             raise PermissionError("登录请求过多，请稍后再试。")
-        count, until = _attempts.get(name, (0, now + 60))
+        count, until = _attempts.get((scope, name), (0, now + 60))
         if count >= 6:
             raise PermissionError("登录尝试过多，请一分钟后再试。")
-        _attempts[name] = count + 1, until
+        _attempts[scope, name] = count + 1, until
 
 
-def _clear_attempts(name):
+def _clear_attempts(scope, name):
     with _attempt_lock:
-        _attempts.pop(name, None)
+        _attempts.pop((scope, name), None)
 
 
 def _derive(password, salt):
@@ -222,7 +223,7 @@ class Club:
         validate_name(name)
         if not isinstance(password, str) or not 1 <= len(password) <= 160 or not password.isprintable():
             raise PermissionError(_LOGIN_ERROR)
-        _limit_login(name)
+        _limit_login(self.store.login_scope, name)
         data = validate(self.store.read())
         record = data["members"].get(name, "")
         match = _PASSWORD.fullmatch(record)
@@ -234,7 +235,7 @@ class Club:
             self._check(data, who)
         except PermissionError:
             raise PermissionError(_LOGIN_ERROR) from None
-        _clear_attempts(name)
+        _clear_attempts(self.store.login_scope, name)
         return who
 
     def view(self, who):
@@ -271,7 +272,7 @@ class Club:
             data["members"][name] = record
 
         self._write(None, add)
-        _clear_attempts(name)
+        _clear_attempts(self.store.login_scope, name)
         return who
 
     def change_password(self, who, current, password):
@@ -299,7 +300,7 @@ class Club:
                 data["organizers"].remove(name)
 
         self._write(who, rotate)
-        _clear_attempts(name)
+        _clear_attempts(self.store.login_scope, name)
 
     def set_organizer(self, who, name, enabled):
         """Membership alone never grants event administration or access to owner actions."""
