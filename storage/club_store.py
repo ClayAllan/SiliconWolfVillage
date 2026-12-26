@@ -59,6 +59,7 @@ class MemoryStore:
     """Isolated demo storage. Serialize changes and copy on both sides of the callback."""
 
     def __init__(self, data: dict | None = None):
+        self.login_scope = object()  # Each demo has an independent login budget.
         self._lock = Lock()
         self._raw = None if data is None else _encode(data)
 
@@ -95,6 +96,7 @@ class GitHubStore:
             raise ClubStoreError("请指定独立的私有数据仓库，格式为 owner/repo。")
         if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9_.=-]{1,1024}", token):
             raise ClubStoreError("请检查俱乐部数据仓库访问凭证。")
+        self.login_scope = repo.casefold()  # Stable across Streamlit reruns and sessions.
         self._repo = repo
         self._token = token
 

@@ -34,7 +34,7 @@ class ClubUITest(TestCase):
     def test_organizer_must_confirm_the_current_locked_roster(self):
         owner = Identity("", "XZ1_456-k9E")
         club = Club(MemoryStore(empty_club()), "Ab3-Gh7_90M", owner.key)
-        judge, organizer, *players = [club.register(club.group, f"成员{i}") for i in range(15)]
+        judge, organizer, *players = [club.register(club.group, f"成员{i}", "my-fixture") for i in range(15)]
         eid = club.create(owner, "2027-01-10 18:30", "模拟厅")
         club.signup(judge, eid, "担任法官")
         for p in players:
@@ -44,8 +44,7 @@ class ClubUITest(TestCase):
         with patch("ui.club_ui._configured", return_value=club):
             app = self.start()
             app.text_input[0].set_value(organizer.name)
-            app.text_input[1].set_value(club.group)
-            app.text_input[2].set_value(organizer.key)
+            app.text_input[1].set_value("my-fixture")
             self.click(app, "成员登录")
             self.assertNotIn("重新开放报名", [b.label for b in app.button])
             club.set_organizer(owner, organizer.name, True)
@@ -81,22 +80,23 @@ class ClubUITest(TestCase):
             player.radio[0].set_value("首次加入").run()
             player.text_input[0].set_value("夜枭")
             player.text_input[1].set_value(group)
+            player.text_input[2].set_value("test-member")
+            player.text_input[3].set_value("test-member")
             player.checkbox[0].check()
             self.click(player, "首次加入")
-            token = player.session_state["club_new_key"]
-            self.assertRegex(token, r"^[A-Za-z0-9_-]{10}[AEIMQUYcgkosw048]$")
-            self.click(player, "已保存，隐藏凭证")
+            self.assertNotIn("club_new_key", player.session_state)
+            self.assertNotEqual(player.session_state["club_identity"].key, "test-member")
             self.assertNotIn("发布活动", [b.label for b in player.button])
             self.click(player, "确定参加")
             self.click(admin, "刷新")
             self.assertTrue(any("夜枭" in x.proto.body for x in admin.get("html")))
-            self.assertNotIn(token, str(admin.get("code")))
+            self.assertNotIn("test-member", str(admin.get("code")))
             admin.selectbox(key="club_delegate_name").select("夜枭").run()
             self.click(admin, "授权 夜枭 代管活动")
             self.click(player, "刷新")
             labels = [b.label for b in player.button]
             self.assertIn("发布活动", labels)
-            self.assertNotIn("补发凭证", labels)
+            self.assertNotIn("club_rotate", [s.key for s in player.selectbox])
             self.assertFalse(any("撤销" in label for label in labels))
             next(t for t in player.text_input if t.label == "新集合地点").set_value("新的棋室")
             self.click(player, "保存时间和地点")
@@ -107,11 +107,41 @@ class ClubUITest(TestCase):
             self.assertNotIn("发布活动", [b.label for b in player.button])
             self.click(player, "退出")
             player.text_input[0].set_value("夜枭")
-            player.text_input[1].set_value(group)
-            player.text_input[2].set_value(token)
+            self.assertEqual([t.label for t in player.text_input], ["固定昵称", "密码"])
+            player.text_input[1].set_value("test-member")
             self.click(player, "成员登录")
             self.assertIn("取消报名", [b.label for b in player.button])
-            club.replace_key(admin.session_state["club_identity"], "夜枭")
+            admin.selectbox(key="club_rotate").select("夜枭").run()
+            for field in ("新密码", "确认新密码"):
+                next(t for t in admin.text_input if t.label == field).set_value("temp-test")
+            next(c for c in admin.checkbox if "原密码" in c.label).check()
+            self.click(admin, "重置 夜枭 的密码")
+            self.assertTrue(admin.success)
             self.click(player, "取消报名")
             self.assertTrue(player.warning)
             self.assertEqual(next(iter(club.store.read()["events"].values()))["queue"], ["夜枭"])
+            self.click(player, "退出")
+            player.text_input[0].set_value("夜枭")
+            player.text_input[1].set_value("temp-test")
+            self.click(player, "成员登录")
+            for box, value in zip(player.text_input, ["temp-test", "new-test", "new-test"]):
+                box.set_value(value)
+            self.click(player, "保存新密码")
+            self.assertTrue(player.success)
+            self.assertEqual(club.login("夜枭", "new-test"), player.session_state["club_identity"])
+            self.assertIn("取消报名", [b.label for b in player.button])
+
+    def test_registration_requires_consent_invite_and_matching_password(self):
+        club = Club(MemoryStore(empty_club()), "Ab3-Gh7_90M", "XZ1_456-k9E")
+        with patch("ui.club_ui._configured", return_value=club):
+            app = self.start()
+            app.radio[0].set_value("首次加入").run()
+            for invite, confirm, consent in (
+                ("wrong", "new-pass", True), (club.group, "mismatch", True), (club.group, "new-pass", False)
+            ):
+                for box, value in zip(app.text_input, ["夜枭", invite, "new-pass", confirm]):
+                    box.set_value(value)
+                app.checkbox[0].set_value(consent)
+                self.click(app, "首次加入")
+                self.assertTrue(app.warning)
+                self.assertEqual(club.store.read(), empty_club())

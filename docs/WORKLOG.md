@@ -182,6 +182,11 @@
 - [#108](https://github.com/ClayAllan/SiliconWolfVillage/pull/108) shipped from `31c265c23eb4a0c87303995523925e1bdeebf2b1` ([PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51993160330)) to `43162f5508b2c7d2b1d4a370a3f463bff7ec6513` ([main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51993486687), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51993689747)). [Hosted enrollment and cleanup](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8102491718) verified.
 - [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) under DEC-013 extends reopening to current event organizers. Regression coverage includes confirmation, stale rosters, revocation, relocking and rejecting mismatched reports. See the linked PR for final SHA, CI and review.
 
+### 2026-12-27 — Physical club member passwords
+
+- [#109](https://github.com/ClayAllan/SiliconWolfVillage/pull/109) shipped from reviewed `1ebcb94bf6fa7ad6a94ca9faf4e42994a6c5cfd8` ([PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52004873283), 453 tests on each of Python 3.11, 3.12 and 3.14) to `e64f483f874f82d162c2295e7829c672ab576e48` ([main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52005261371), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52005449515)).
+- [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) under DEC-014 keeps invitations at enrollment only. Members can change their passwords and the Owner can reset them. Existing credentials work until replaced. Synthetic verification covers mobile login, reset, stale sessions and retained signups. See the linked PR for final evidence. Group-device and WeChat acceptance remain open.
+
 ## Append new entries
 
 For each meaningful milestone, record:

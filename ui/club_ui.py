@@ -27,9 +27,11 @@ def _next_day():
 def _demo():
     """One disposable club per Streamlit session, isolated even from other demos."""
     owner = Identity("", secrets.token_urlsafe(32))
-    club = Club(MemoryStore(empty_club()), secrets.token_urlsafe(32), owner.key)
     names = "青禾 南风 栗子 小满 墨墨 年糕 松子 阿七 橘子 初九 小舟 阿白 阿岚 我".split()
-    people = [club.register(club.group, n) for n in names]
+    people = [Identity(n, secrets.token_urlsafe(32)) for n in names]
+    seed = empty_club()
+    seed["members"] = {p.name: sha256(p.key.encode()).hexdigest() for p in people}
+    club = Club(MemoryStore(seed), secrets.token_urlsafe(32), owner.key)
     eid = club.create(owner, f"{_next_day()} 18:30", "青松桌游社 · 二号厅")
     for p in people[:12]:
         club.signup(p, eid, "确定参加")
@@ -105,6 +107,18 @@ def _offline(seed=None):
     )
 
 
+def _new_password_fields():
+    password = st.text_input("新密码", type="password", placeholder="8–16 位", autocomplete="new-password")
+    confirm = st.text_input("确认新密码", type="password", autocomplete="new-password")
+    return password, confirm
+
+
+def _confirmed(password, confirm):
+    if password != confirm:
+        raise ValueError("两次输入的密码不一致，请重新填写。")
+    return password
+
+
 def _entry(club):
     ss = st.session_state
     _banner("周末，来村里坐坐。", "实体卡牌 · 12 位玩家 · 1 位轮值法官")
@@ -119,21 +133,23 @@ def _entry(club):
             "身份", ("成员登录", "首次加入", "群主管理"), horizontal=True, label_visibility="collapsed"
         )
         with st.form("club_login_" + tab, clear_on_submit=True):
-            if tab != "群主管理":
-                name = st.text_input("固定昵称", max_chars=16, help="汉字、字母、数字、下划线或短横线")
-                group = st.text_input("入群码", type="password", max_chars=160, autocomplete="off")
-            if tab != "首次加入":
-                key = st.text_input(
-                    "管理密钥" if tab == "群主管理" else "个人凭证",
-                    type="password",
-                    max_chars=160,
-                    autocomplete="off",
-                )
+            if tab == "群主管理":
+                key = st.text_input("管理密钥", type="password", max_chars=160, autocomplete="off")
             else:
-                consent = st.checkbox(
-                    "同意在群内展示昵称、报名和终局战绩，并保留在私有仓库及其版本历史中。"
+                name = st.text_input(
+                    "固定昵称", max_chars=16, help="汉字、字母、数字、下划线或短横线", autocomplete="username"
                 )
-                st.caption("请使用游戏昵称，不填写真实姓名或联系方式。")
+                if tab == "成员登录":
+                    key = st.text_input("密码", type="password", max_chars=160, autocomplete="current-password")
+                    st.caption("旧账号可用原个人凭证作密码。忘记密码或没保存凭证？请联系群主重置。")
+                else:
+                    group = st.text_input("入群码", type="password", max_chars=160, autocomplete="off")
+                    st.caption("入群码仅首次加入时使用。请设置自己的密码，下次用昵称和密码登录。")
+                    new = _new_password_fields()
+                    consent = st.checkbox(
+                        "同意在群内展示昵称、报名和终局战绩，并保留在私有仓库及其版本历史中。"
+                    )
+                    st.caption("请使用游戏昵称，不填写真实姓名或联系方式。")
             enter = st.form_submit_button(tab, width="stretch", type="primary")
             init = tab == "群主管理" and st.form_submit_button("仅首次使用 · 初始化空仓库", width="stretch")
         if init:
@@ -143,19 +159,14 @@ def _entry(club):
             if tab == "首次加入":
                 if not consent:
                     raise ValueError("请先确认昵称与战绩的保存范围。")
-                who = club.register(group, name)
-                ss.club_new_key = who.key
-            else:
-                if tab == "群主管理":
-                    club._owner(key)
-                    who = Identity("", key)
-                else:
-                    if not secrets.compare_digest(group.encode(), club.group.encode()):
-                        raise PermissionError("入群码或个人凭证无效。")
-                    who = Identity(name, key)
-                    if not name:
-                        raise ValueError("请填写固定昵称。")
+                who = club.register(group, name, _confirmed(*new))
+                ss.club_notice = "注册成功，已自动登录。下次只需填写昵称和密码。"
+            elif tab == "群主管理":
+                club._owner(key)
+                who = Identity("", key)
                 club.view(who)
+            else:
+                who = club.login(name, key)
             ss.club_identity = who
             st.rerun()
     with st.expander("不登录 · 使用纸牌法官助手"):
@@ -201,7 +212,7 @@ def _choose(data, statuses, key):
 def _delegation(club, who, data):
     with st.expander("活动代管 · 授权与撤销"):
         st.caption(
-            "代管员可发布活动、调整报名中的时间地点、解除法官、取消活动，也可重新开放未归档的锁定名单。不能转授权、补发凭证或代传战报。"
+            "代管员可发布活动、调整报名中的时间地点、解除法官、取消活动，也可重新开放未归档的锁定名单。不能转授权、重置成员密码或代传战报。"
         )
         organizers = data["organizers"]
         if organizers:
@@ -244,12 +255,33 @@ def _admin(club, who, data):
         return
     _delegation(club, who, data)
     if data["members"]:
-        with st.expander("成员管理 · 补发个人凭证"):
-            name = st.selectbox("核对本人后再补发", data["members"], key="club_rotate")
-            if st.checkbox("确认使原凭证失效并撤销该成员的代管权限", key="club_reset_confirm_" + name):
-                if st.button("补发凭证", key="club_reset_key"):
-                    st.session_state.club_new_key = club.replace_key(who, name)
-                    _notice(f"已为 {name} 补发，请单独告知本人。")
+        with st.expander("成员管理 · 重置密码"):
+            name = st.selectbox(
+                "核对本人后选择昵称", data["members"], index=None,
+                placeholder="选择要重置的成员", key="club_rotate",
+            )
+            if name:
+                with st.form("club_reset_" + name, clear_on_submit=True):
+                    st.caption("替他人重置时，请私下告知临时密码，提醒对方登录后立即修改。")
+                    new = _new_password_fields()
+                    confirmed = st.checkbox(f"确认使 {name} 的原密码、个人凭证及已有登录失效，并撤销其代管权限")
+                    if st.form_submit_button(f"重置 {name} 的密码", width="stretch"):
+                        if not confirmed:
+                            raise ValueError("请核对昵称并勾选确认。")
+                        club.reset_password(who, name, _confirmed(*new))
+                        _notice(f"已重置 {name} 的密码。请退出后用「成员登录」登录，报名和战绩已保留。")
+
+
+def _change_password(club, who):
+    with st.expander("修改密码"):
+        with st.form("club_password", clear_on_submit=True):
+            current = st.text_input(
+                "当前密码或原个人凭证", type="password", max_chars=160, autocomplete="current-password"
+            )
+            new = _new_password_fields()
+            if st.form_submit_button("保存新密码", width="stretch"):
+                st.session_state.club_identity = club.change_password(who, current, _confirmed(*new))
+                _notice("密码已修改，其他设备需重新登录。")
 
 
 def _meet(club, who, data, demo):
@@ -472,18 +504,13 @@ def _inside(club, who, demo):
     ss = st.session_state
     if msg := ss.pop("club_notice", None):
         st.success(msg)
-    if "club_new_key" in ss:
-        st.warning("个人凭证只在此处显示。请先单独保存，勿发到群里。")
-        st.code(ss.club_new_key, language=None, wrap_lines=True)
-        if st.button("已保存，隐藏凭证"):
-            del ss.club_new_key
-            st.rerun()
-        return
     with st.container(horizontal=True, vertical_alignment="center"):
         st.caption("体验场 · 不会写入正式数据" if demo else f"当前身份 · {who.name or '群主'}")
         st.button("刷新", key="club_refresh")
         st.button("退出体验" if demo else "退出", on_click=_reset, key="club_exit")
     data = club.view(who)
+    if who.name and not demo:
+        _change_password(club, who)
     page = (
         st.segmented_control(
             "页面",

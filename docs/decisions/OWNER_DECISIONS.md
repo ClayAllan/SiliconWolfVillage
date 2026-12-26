@@ -129,6 +129,14 @@
 - **Scope:** A locked, unarchived club event returns to registration with signups and judge retained. The designated judge confirms attendance again. No additional credential, delegation, archive or online-game permissions.
 - **Evidence:** Direct Owner request in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) on-site substitution follow-up.
 
+### DEC-014 — Member passwords and registration-only invitations
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Members choose an 8–16 character password. Returning members sign in with nickname and password alone. Keep the group invitation for registration.
+- **Scope:** Supersedes DEC-012 for newly issued member credentials only. No change to Owner or group keys, organizer authority, remote rooms or game saves.
+- **Evidence:** Direct Owner request in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) member login follow-up.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

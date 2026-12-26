@@ -1,19 +1,23 @@
 """No remote services or real identities."""
 
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 from unittest import TestCase
+from unittest.mock import patch
 
 from engine.config import DEFAULT_BOARD, GAME_BOARDS
 from service.club import Club, Identity, empty_club, rotation, validate
-from storage.club_store import MemoryStore
+from storage.club_store import GitHubStore, MemoryStore
 
 
 class ClubTest(TestCase):
     def setUp(self):
         self.group = "testing-group-capability-000001234"
         self.admin = Identity("", "testing-owner-capability-000001234")
-        self.club = Club(MemoryStore(empty_club()), self.group, self.admin.key)
-        self.people = [self.club.register(self.group, f"玩家{n}") for n in range(14)]
+        self.people = [Identity(f"玩家{n}", f"legacy_fixture_{n}") for n in range(14)]
+        seed = empty_club()
+        seed["members"] = {p.name: sha256(p.key.encode()).hexdigest() for p in self.people}
+        self.club = Club(MemoryStore(seed), self.group, self.admin.key)
         self.judge = self.people.pop()
         self.event = self.club.create(self.admin, "2027-01-03 18:30", "模拟厅")
         self.club.signup(self.judge, self.event, "担任法官")
@@ -35,7 +39,7 @@ class ClubTest(TestCase):
         with self.assertRaises(ValueError):
             Club(self.club.store, group, group)
         with self.assertRaises(PermissionError):
-            compact.register(self.group, "旧码")
+            compact.register(self.group, "旧码", "abcdefgh")
         with self.assertRaises(PermissionError):
             self.club.view(Identity("", self.admin.key[:22]))
 
@@ -54,21 +58,104 @@ class ClubTest(TestCase):
         with self.assertRaises(ValueError):
             Club(self.club.store, admin, admin)
 
-    def test_old_member_key_and_compact_replacement(self):
-        from hashlib import sha256
+    def test_legacy_login_and_self_change(self):
+        name = self.judge.name
+        for token in ("Ab3-Gh7_90M", "XyZ-89231_mnopqrSTUvwA", "legacy_member_0123456789ABCDEFGH"):
+            self.club.store.update(
+                lambda data: data["members"].update({name: sha256(token.encode()).hexdigest()})
+            )
+            old = self.club.login(name, token)
+            self.club.set_organizer(self.admin, name, True)
+            with self.assertRaises(PermissionError):
+                self.club.change_password(old, "incorrect", "new-pass")
+            actor = self.club.change_password(old, token, "new-pass")
+            self.assertTrue(self.club.view(actor)["can_organize"])
+            self.assertEqual(self.view()["judge"], name)
+            self.assertEqual(self.club.login(name, "new-pass"), actor)
+            with self.assertRaises(PermissionError):
+                self.club.login(name, token)
+            with self.assertRaises(PermissionError):
+                self.club.view(old)
 
-        old = Identity(self.judge.name, "legacy_member_0123456789ABCDEFGH")
-        self.club.store.update(
-            lambda data: data["members"].update({old.name: sha256(old.key.encode()).hexdigest()})
-        )
-        self.club.view(old)
+    def test_password_boundaries_and_verifiers(self):
+        for invalid in (None, 12345678, "", " " * 8, "1234567", "12345678901234567", "abcdefg\n"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.club.register(self.group, "新成员", invalid)
+        for n, password in enumerate(("八个字的测试密码", "aBcdef12" * 2)):
+            name = f"新成员{n}"
+            user = self.club.register(self.group, name, password)
+            other = self.club.register(self.group, name + "乙", password)
+            self.assertNotEqual(user.key, other.key)
+            record = self.club.store.read()["members"][name]
+            self.assertNotIn(password, record)
+            self.assertNotIn(user.key, record)
+            self.assertNotIn(record, str(self.club.view(user)))
+            self.assertNotEqual(user.key, password)
+            self.assertEqual(self.club.login(name, password), user)
+            with self.assertRaises(PermissionError):
+                self.club.view(Identity(name, record.split("$")[-1]))
+            for value in (record, user.key, password + "x", self.group):
+                with self.assertRaises(PermissionError):
+                    self.club.login(name, value)
+            with self.assertRaises(ValueError):
+                self.club.register(self.group, name, "otherpass")
+            self.assertEqual(self.club.login(name, password), user)
+            for malformed in (record + "a", record.replace("600000", "1"), record[:-1], "plaintext"):
+                data = self.club.store.read()
+                data["members"][name] = malformed
+                with self.assertRaises(ValueError):
+                    validate(data)
+        with self.assertRaises(ValueError):
+            self.club.login("", self.admin.key)
         with self.assertRaises(PermissionError):
-            self.club.view(Identity(old.name, old.key[:22]))
-        replacement = self.club.replace_key(self.admin, old.name)
-        self.assertRegex(replacement, r"^[A-Za-z0-9_-]{10}[AEIMQUYcgkosw048]$")
-        self.club.view(Identity(old.name, replacement))
-        with self.assertRaises(PermissionError):
-            self.club.view(old)
+            self.club.login("无此成员", self.admin.key)
+
+    def test_login_throttled_before_storage_and_recovers(self):
+        name = self.judge.name
+        with patch("service.club._attempts", {}), patch("service.club.monotonic") as clock:
+            clock.return_value = 123
+            for _ in range(6):
+                with self.assertRaises(PermissionError):
+                    self.club.login(name, "wrong-password")
+            demo = Club(MemoryStore(self.club.store.read()), self.group, self.admin.key)
+            demo.reset_password(self.admin, name, "demo-pass")
+            self.assertEqual(demo.login(name, "demo-pass").name, name)
+            with patch.object(self.club.store, "read") as read, self.assertRaisesRegex(PermissionError, "一分钟"):
+                self.club.login(name, self.judge.key)
+            read.assert_not_called()
+            clock.return_value += 61
+            self.assertEqual(self.club.login(name, self.judge.key), self.judge)
+
+    def test_repository_login_limit_survives_reruns_and_varied_names(self):
+        from service.club import _limit_login
+
+        first = GitHubStore("fixture/Example", "x" * 40)
+        other = GitHubStore("fixture/example", "y" * 40)
+        club = Club(other, self.group, self.admin.key)
+        with patch("service.club._attempts", {}), patch.object(other, "read") as read:
+            for index in range(60):
+                _limit_login(first.login_scope, f"测试{index}")
+            with self.assertRaisesRegex(PermissionError, "请求过多"):
+                club.login("新成员", "test-password")
+            read.assert_not_called()
+            self.assertEqual(self.club.login(self.judge.name, self.judge.key), self.judge)
+
+    def test_password_change_conflict_does_not_undo_owner_reset(self):
+        actor = self.people[1]
+        self.club.set_organizer(self.admin, actor.name, True)
+        stale = self.club.store.read()
+        original = self.club.store.update
+
+        def retry(mutate):
+            mutate(stale)
+            with patch.object(self.club.store, "update", original):
+                self.club.reset_password(self.admin, actor.name, "reset-pass")
+            return original(mutate)
+
+        with patch.object(self.club.store, "update", side_effect=retry), self.assertRaises(PermissionError):
+            self.club.change_password(actor, actor.key, "new-pass")
+        refreshed = self.club.login(actor.name, "reset-pass")
+        self.assertFalse(self.club.view(refreshed)["can_organize"])
 
     def test_activity_only_delegation_and_old_document(self):
         actor = self.people[0]
@@ -83,7 +170,7 @@ class ClubTest(TestCase):
         with self.assertRaises(PermissionError):
             self.club.set_organizer(actor, self.people[1].name, True)
         with self.assertRaises(PermissionError):
-            self.club.replace_key(actor, self.people[1].name)
+            self.club.reset_password(actor, self.people[1].name, "abcdefgh")
         self.club.signup(actor, self.event, "确定参加")
         another = self.club.create(actor, "2027-01-10 19:30", "周末桌")
         old = (self.view()["when"], self.view()["place"])
@@ -158,8 +245,6 @@ class ClubTest(TestCase):
         self.assertEqual(self.view()["status"], "已归档")
 
     def test_reopen_checks_revocation_on_retry_and_keeps_tentative_players(self):
-        from unittest.mock import patch
-
         actor = self.people[-1]
         self.club.set_organizer(self.admin, actor.name, True)
         for p in self.people[:12]:
@@ -192,15 +277,13 @@ class ClubTest(TestCase):
             with self.assertRaises(ValueError):
                 validate(dict(self.club.store.read(), organizers=invalid))
         self.club.set_organizer(self.admin, actor.name, True)
-        key = self.club.replace_key(self.admin, actor.name)
-        replacement = Identity(actor.name, key)
+        self.club.reset_password(self.admin, actor.name, "abcdefgh")
+        replacement = self.club.login(actor.name, "abcdefgh")
         self.assertFalse(self.club.view(replacement)["can_organize"])
         self.club.set_organizer(self.admin, actor.name, True)
         stale = self.club.store.read()
         self.club.set_organizer(self.admin, actor.name, False)
         # Simulate the store replaying the same operation after a conflicting revocation.
-        from unittest.mock import patch
-
         fresh = self.club.store.read()
 
         def retry(mutate):
@@ -238,21 +321,22 @@ class ClubTest(TestCase):
             with self.assertRaises(PermissionError):
                 self.club.manage(actor, self.event, "取消活动")
         with self.assertRaises(PermissionError):
-            self.club.register("wrong", "他人")
+            self.club.register("wrong", "他人", "abcdefgh")
         with self.assertRaises(ValueError):
-            self.club.register(self.group, "玩家1")
+            self.club.register(self.group, "玩家1", "abcdefgh")
         p = self.people[2]
-        replacement = self.club.replace_key(self.admin, p.name)
+        replacement = "new-pass!"
+        self.club.reset_password(self.admin, p.name, replacement)
         with self.assertRaises(PermissionError):
             self.club.signup(p, self.event, "暂定")
-        data = self.club.view(Identity(p.name, replacement))
+        data = self.club.view(self.club.login(p.name, replacement))
         self.assertNotIn(replacement, str(data))
         self.assertNotIn(self.group, str(data))
         self.assertIsInstance(data["members"], list)
         with self.assertRaises(PermissionError):
             self.club.create(self.people[0], "2027-01-04 18:30", "another")
         with self.assertRaises(PermissionError):
-            self.club.replace_key(self.people[0], p.name)
+            self.club.reset_password(self.people[0], p.name, "abcdefgh")
 
     def test_attendance_and_archive(self):
         for p in self.people:
