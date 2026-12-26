@@ -121,6 +121,14 @@
 - **Implementation scope:** 11 characters from eight random bytes for new credentials. Older values remain valid until individually changed. GitHub tokens and remote host keys are outside this change.
 - **Evidence:** Explicit Owner follow-up in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) activation session.
 
+### DEC-013 — Organizers may reopen locked club events
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Allow a designated event organizer to reopen a locked event for an on-site substitution without the Owner present. This supersedes only DEC-010's restriction on reopening.
+- **Scope:** A locked, unarchived club event returns to registration with signups and judge retained. The designated judge confirms attendance again. No additional credential, delegation, archive or online-game permissions.
+- **Evidence:** Direct Owner request in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) on-site substitution follow-up.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

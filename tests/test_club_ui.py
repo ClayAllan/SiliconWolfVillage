@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
-from service.club import Club, empty_club
+from service.club import Club, Identity, empty_club
 from storage.club_store import MemoryStore
 from ui.club_component import judge_html
 
@@ -30,6 +30,40 @@ class ClubUITest(TestCase):
         self.assertNotIn("</script><img>", html)
         self.assertNotIn("SWV_CLUB_TOKEN", html)
         self.assertNotIn("https://api.github.com", html)
+
+    def test_organizer_must_confirm_the_current_locked_roster(self):
+        owner = Identity("", "XZ1_456-k9E")
+        club = Club(MemoryStore(empty_club()), "Ab3-Gh7_90M", owner.key)
+        judge, organizer, *players = [club.register(club.group, f"成员{i}") for i in range(15)]
+        eid = club.create(owner, "2027-01-10 18:30", "模拟厅")
+        club.signup(judge, eid, "担任法官")
+        for p in players:
+            club.signup(p, eid, "确定参加")
+        queue = [p.name for p in players]
+        club.start(judge, eid, queue[:12])
+        with patch("ui.club_ui._configured", return_value=club):
+            app = self.start()
+            app.text_input[0].set_value(organizer.name)
+            app.text_input[1].set_value(club.group)
+            app.text_input[2].set_value(organizer.key)
+            self.click(app, "成员登录")
+            self.assertNotIn("重新开放报名", [b.label for b in app.button])
+            club.set_organizer(owner, organizer.name, True)
+            self.click(app, "刷新")
+            self.assertTrue(next(b for b in app.button if b.label == "重新开放报名").disabled)
+            app.checkbox[0].check().run()
+            self.assertFalse(next(b for b in app.button if b.label == "重新开放报名").disabled)
+            # Another organizer has already relocked the table with a new player.
+            club.manage(owner, eid, "重新开放")
+            club.start(judge, eid, queue[1:])
+            self.click(app, "重新开放报名")
+            self.assertEqual(club.view(owner)["events"][eid]["roster"], queue[1:])
+            self.assertTrue(next(b for b in app.button if b.label == "重新开放报名").disabled)
+            app.checkbox[0].check().run()
+            self.click(app, "重新开放报名")
+            self.assertEqual(club.view(owner)["events"][eid]["status"], "报名中")
+            self.assertNotIn("重新开放报名", [b.label for b in app.button])
+            self.assertIn("保存时间和地点", [b.label for b in app.button])
 
     def test_two_sessions_registration_privilege_and_revocation(self):
         group = "Ab3-Gh7_90M"

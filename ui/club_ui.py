@@ -1,6 +1,7 @@
 """Group-only club entry, isolated from AI play, remote rooms and online saves."""
 
 from datetime import datetime, timedelta, timezone, time
+from hashlib import sha256
 from html import escape
 from pathlib import Path
 import json
@@ -200,7 +201,7 @@ def _choose(data, statuses, key):
 def _delegation(club, who, data):
     with st.expander("活动代管 · 授权与撤销"):
         st.caption(
-            "代管员用自己的成员账号登录，可发布活动、修改报名中的时间地点、解除法官或取消活动。不能转授权、补发凭证、解锁已开局的名单或代传战报。"
+            "代管员可发布活动、调整报名中的时间地点、解除法官、取消活动，也可重新开放未归档的锁定名单。不能转授权、补发凭证或代传战报。"
         )
         organizers = data["organizers"]
         if organizers:
@@ -230,7 +231,7 @@ def _admin(club, who, data):
     if who.name:
         st.html(_line("活动代管员", who.name))
     with st.expander(
-        "发布新活动", expanded=not any(e["status"] == "报名中" for e in data["events"].values())
+        "发布新活动", expanded=not any(e["status"] in ("报名中", "进行中") for e in data["events"].values())
     ):
         with st.form("club_create", clear_on_submit=True):
             day = st.date_input("日期（北京时间）", _next_day())
@@ -313,23 +314,32 @@ def _meet(club, who, data, demo):
             )
     else:
         st.info("本局名单已锁定，结算并确认归档后可查看复盘。")
-    if data["can_organize"] and (not active or not who.name):
-        with st.expander("调整本次活动"):
-            if not active:
-                previous = (e["when"], e["place"])
-                moment = datetime.strptime(e["when"], "%Y-%m-%d %H:%M")
-                with st.form(f"club_schedule_{eid}_{moment.isoformat()}_{e['place']}"):
-                    day = st.date_input("新日期（北京时间）", moment.date())
-                    hour = st.time_input("新开场时间", moment.time())
-                    place = st.text_input("新集合地点", value=e["place"], max_chars=48)
-                    if st.form_submit_button("保存时间和地点", width="stretch"):
-                        club.reschedule(who, eid, f"{day} {hour:%H:%M}", place.strip(), previous=previous)
-                        _notice("已更新，原名单和报名顺序保留。请将变更告知群友。")
-            operation = st.selectbox(
-                "操作", ["重新开放"] if active else ["解除法官", "取消活动"], key="club_op_" + eid
+    if active and data["can_organize"]:
+        with st.expander("临时换人 · 重新开放"):
+            st.caption(
+                "保留法官、报名顺序、候补和暂定名单。请先和法官核对，重新开放后需再次锁定 12 人。"
+                "换人后请重新下载本场助手，停用旧文件。"
             )
-            confirm = "重新开放会解除到场锁定" if active else f"确认{operation}"
-            if st.checkbox(confirm, key="club_yes_" + eid + operation):
+            # A new roster must never inherit the last confirmation on an old tab.
+            snapshot = sha256(json.dumps(e, sort_keys=True).encode()).hexdigest()
+            key = f"club_reopen_{eid}_{snapshot}"
+            confirmed = st.checkbox("确认解除本次到场名单锁定", key=key + "_confirm")
+            if st.button("重新开放报名", key=key, disabled=not confirmed, width="stretch"):
+                club.manage(who, eid, "重新开放", previous=e)
+                _notice("已重新开放报名。请法官刷新「法官台」，选好实际到场的 12 人后重新锁定。")
+    elif data["can_organize"]:
+        with st.expander("调整本次活动"):
+            previous = (e["when"], e["place"])
+            moment = datetime.strptime(e["when"], "%Y-%m-%d %H:%M")
+            with st.form(f"club_schedule_{eid}_{moment.isoformat()}_{e['place']}"):
+                day = st.date_input("新日期（北京时间）", moment.date())
+                hour = st.time_input("新开场时间", moment.time())
+                place = st.text_input("新集合地点", value=e["place"], max_chars=48)
+                if st.form_submit_button("保存时间和地点", width="stretch"):
+                    club.reschedule(who, eid, f"{day} {hour:%H:%M}", place.strip(), previous=previous)
+                    _notice("已更新，原名单和报名顺序保留。请将变更告知群友。")
+            operation = st.selectbox("操作", ["解除法官", "取消活动"], key="club_op_" + eid)
+            if st.checkbox(f"确认{operation}", key="club_yes_" + eid + operation):
                 if st.button("确认调整", key="club_apply_" + eid):
                     club.manage(who, eid, operation)
                     _notice("活动已更新。")

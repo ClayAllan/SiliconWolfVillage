@@ -105,15 +105,16 @@ class ClubTest(TestCase):
         self.assertFalse(self.club.view(actor)["can_organize"])
         self.assertEqual(self.view()["queue"], [actor.name])
 
-    def test_delegate_cannot_reopen_or_archive_in_judges_place(self):
+    def test_delegate_reopens_for_substitution_without_archive_rights(self):
         actor = self.people[0]
         self.club.set_organizer(self.admin, actor.name, True)
-        for p in self.people[:12]:
+        for p in self.people:
             self.club.signup(p, self.event, "确定参加")
-        roster = self.view()["queue"]
+        roster = self.view()["queue"][:12]
         self.club.start(self.judge, self.event, roster)
-        with self.assertRaises(PermissionError):
-            self.club.manage(actor, self.event, "重新开放")
+        for ordinary in (self.people[1], self.judge):
+            with self.assertRaises(PermissionError):
+                self.club.manage(ordinary, self.event, "重新开放")
         with self.assertRaises(ValueError):
             self.club.manage(actor, self.event, "取消活动")
         with self.assertRaises(ValueError):
@@ -137,6 +138,53 @@ class ClubTest(TestCase):
             self.club.finish(actor, self.event, report)
         self.assertEqual(self.view()["status"], "进行中")
         self.assertFalse(self.club.view(actor)["reports"])
+        locked = self.view()
+        self.club.manage(actor, self.event, "重新开放", previous=locked)
+        self.assertEqual(self.view(), dict(locked, roster=[], status="报名中"))
+        with self.assertRaises(ValueError):
+            self.club.manage(actor, self.event, "重新开放")
+        with self.assertRaises(ValueError):
+            self.club.start(actor, self.event, roster)
+        replacement = locked["queue"][1:]
+        self.club.start(self.judge, self.event, replacement)
+        with self.assertRaisesRegex(ValueError, "名单已变化"):
+            self.club.manage(actor, self.event, "重新开放", previous=locked)
+        with self.assertRaisesRegex(ValueError, "名单不符"):
+            self.club.finish(self.judge, self.event, report)
+        report["players"][0]["name"] = replacement[-1]
+        self.club.finish(self.judge, self.event, report)
+        with self.assertRaises(ValueError):
+            self.club.manage(actor, self.event, "重新开放")
+        self.assertEqual(self.view()["status"], "已归档")
+
+    def test_reopen_checks_revocation_on_retry_and_keeps_tentative_players(self):
+        from unittest.mock import patch
+
+        actor = self.people[-1]
+        self.club.set_organizer(self.admin, actor.name, True)
+        for p in self.people[:12]:
+            self.club.signup(p, self.event, "确定参加")
+        self.club.signup(actor, self.event, "暂定")
+        self.club.start(self.judge, self.event, self.view()["queue"])
+        locked = self.view()
+        stale = self.club.store.read()
+        self.club.set_organizer(self.admin, actor.name, False)
+        fresh = self.club.store.read()
+
+        def retry(mutate):
+            mutate(stale)
+            return mutate(fresh)
+
+        with patch.object(self.club.store, "update", side_effect=retry), self.assertRaises(PermissionError):
+            self.club.manage(actor, self.event, "重新开放", previous=locked)
+        self.assertEqual(fresh["events"][self.event], locked)
+        self.club.manage(self.admin, self.event, "重新开放")
+        self.assertEqual(self.view(), dict(locked, roster=[], status="报名中"))
+        self.club.manage(self.admin, self.event, "取消活动")
+        self.club.set_organizer(self.admin, actor.name, True)
+        with self.assertRaises(ValueError):
+            self.club.manage(actor, self.event, "重新开放")
+        self.assertEqual(self.view()["status"], "已取消")
 
     def test_organizer_validation_reset_and_conflict(self):
         actor = self.people[0]

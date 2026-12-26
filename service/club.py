@@ -310,11 +310,12 @@ class Club:
 
         self._event(who, eid, apply)
 
-    def manage(self, who, eid, action):
+    def manage(self, who, eid, action, *, previous=None):
         def apply(data, e):
             self._organizer(data, who)
             if action == "重新开放" and e["status"] == "进行中":
-                self._owner(who.key)
+                # A conflicting write may have already locked a replacement roster.
+                _require(previous is None or previous == e, "名单已变化，请刷新后重新核对。")
                 e.update(roster=[], status="报名中")
             elif action == "取消活动" and e["status"] == "报名中":
                 e["status"] = "已取消"
