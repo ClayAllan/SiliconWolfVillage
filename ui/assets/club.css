@@ -6,7 +6,7 @@
 .c-banner small{font-size:13px;color:#ffdb9e;letter-spacing:.12em}
 .c-banner span{font-size:14px;color:#e0edea}
 .c-meta{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;color:var(--muted);font-size:14px}
-.c-meta b{font:600 22px/1.45 var(--serif);color:var(--ink);margin-right:auto}
+.c-meta b{font:600 19px/1.45 var(--serif);color:var(--ink);margin-right:auto}
 .c-meta strong{font-size:15px;color:var(--gold)}
 .c-roster{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 4px}
 .c-roster>div{padding:12px 6px;text-align:center;border-radius:8px;color:var(--ink);background:var(--surface2);display:flex;align-items:center;justify-content:center;gap:6px;overflow-wrap:anywhere;line-height:1.45}
@@ -19,17 +19,42 @@
 .c-steps{display:grid;gap:0;margin:12px 4px}
 .c-steps div{padding:8px 0 8px 18px;border-left:1px solid var(--hair);font-size:14px;position:relative;overflow-wrap:anywhere}
 .c-steps div:before{content:"";position:absolute;width:7px;height:7px;top:16px;left:-4px;background:var(--gold);transform:rotate(45deg)}
-.st-key-club_actions button,.st-key-club_entry button{min-height:44px}
+.c-name,.c-banner,.c-meta,.c-personal{overflow-wrap:anywhere}
+.c-name{color:var(--muted);font-size:14px}
+.c-personal{font-size:16px;color:var(--gold);font-weight:650;line-height:1.6}
+.c-judge{background:var(--surface2);padding:4px 10px;border-radius:30px;font-size:13px;color:var(--ink)}
+.st-key-club_signup_card{background:var(--surface);border-color:var(--hair)!important;border-radius:16px}
+.st-key-club_signup_card .c-meta b{font:inherit;font-weight:650;font-size:17px}
+.st-key-club_session [data-testid="stButton"] button{min-height:35px}
+.st-key-club_session [data-testid="stButton"] p{font-size:13px}
+.st-key-club_actions button,.st-key-club_entry button,[data-testid="stFormSubmitButton"] button{min-height:44px}
+[data-testid="stMainBlockContainer"] :is(button[kind="primary"],button[kind="primaryFormSubmit"]){color:#241b0e;background:linear-gradient(115deg,#f5d6a5,#e8c183);border:1px solid #efca8d;font-weight:650}
+[data-testid="stMainBlockContainer"] :is(button[kind="primary"],button[kind="primaryFormSubmit"]) p{color:inherit;font-weight:650}
+[data-testid="stMainBlockContainer"] :is(button[kind="primary"],button[kind="primaryFormSubmit"]):disabled{opacity:.55}
+.st-key-club_auth [role="radiogroup"]{display:flex;justify-content:space-around;gap:5px}
+.st-key-club_auth [role="radiogroup"] label{margin:0;min-height:36px}
+.st-key-club_auth [role="radiogroup"] label p{font-size:14px}
+.st-key-club_menu button,.st-key-club_owner_menu button{min-height:40px}
+.st-key-club_owner_menu button p{font-size:14px;white-space:nowrap}
 .st-key-club_actions{gap:9px!important}
 .st-key-club_actions>div{flex:1 1 115px!important;min-width:0}
 .st-key-club_actions button p{font-size:14px}
 .st-key-club_menu button p{font-size:14px}
 [data-testid="stMainBlockContainer"] [data-testid="stFileUploaderDropzone"]{flex-wrap:wrap}
 @media(max-width:520px){
- .c-banner{min-height:133px;padding:18px 14px;background-position:75% 37%}
+ .stApp [data-testid="stMainBlockContainer"]{padding-top:3.15rem}
+ .c-banner{min-height:119px;padding:17px 14px;gap:6px;background-position:75% 37%}
+ .c-banner b{font-size:clamp(18px,5.2vw,22px);letter-spacing:0}
+ .st-key-club_signup_card .c-meta b{font-size:15px}
+ .c-judge{font-size:12px;padding:3px 7px}
+ .st-key-club_owner_menu button{padding:5px 3px}
+ .st-key-club_owner_menu button p{font-size:12px}
+ .st-key-club_auth [role="radiogroup"] label p{font-size:13px}
+ .st-key-club_session{gap:6px!important}
+ .st-key-club_session button{padding-inline:8px}
  .c-banner span{font-size:13px}
  .c-head .v-logo{font-size:20px}
- .c-roster>div{flex-direction:column;gap:3px;padding:8px 2px;font-size:14px}
+ .c-roster>div{flex-direction:column;gap:1px;padding:6px 2px;font-size:14px}
  .c-roster{gap:6px}
  .c-meta{gap:6px 10px}
  .st-key-club_menu button{padding:5px 8px}

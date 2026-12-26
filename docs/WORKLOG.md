@@ -187,6 +187,11 @@
 - [#109](https://github.com/ClayAllan/SiliconWolfVillage/pull/109) shipped from reviewed `1ebcb94bf6fa7ad6a94ca9faf4e42994a6c5cfd8` ([PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52004873283), 453 tests on each of Python 3.11, 3.12 and 3.14) to `e64f483f874f82d162c2295e7829c672ab576e48` ([main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52005261371), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52005449515)).
 - [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) under DEC-014 keeps invitations at enrollment only. Members can change their passwords and the Owner can reset them. Existing credentials work until replaced. Synthetic verification covers mobile login, reset, stale sessions and retained signups. See the linked PR for final evidence. Group-device and WeChat acceptance remain open.
 
+### 2026-12-27 — Mobile meetup navigation and language
+
+- [#110](https://github.com/ClayAllan/SiliconWolfVillage/pull/110) shipped from reviewed `129664fa1db6944e2eda3384594e3618a6645472` ([PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52011679878), 458 tests on each of Python 3.11, 3.12 and 3.14) to `7f4da015cedd0e1a6c04a56f1715dbaa903d5550` ([main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52012024978), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52012238315)).
+- [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up moves personal signup controls above the roster, groups member and Owner settings, and binds judge actions to the selected event. Retains the separate Owner identity, existing permissions and data formats. See the linked PR for SHA, CI, review and deployment evidence. WeChat and group-device acceptance remain open.
+
 ## Append new entries
 
 For each meaningful milestone, record:

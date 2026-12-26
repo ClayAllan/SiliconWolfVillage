@@ -301,7 +301,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
         button("swap", pad(i), "", i) + '<input ' + (lockedRoster ? "readonly " : "") + 'aria-label="' + i + '号昵称" data-player="' + i +
         '" value="' + escape(state.names[i-1]) + '" maxlength="16" autocomplete="off"></div>'
       ).join("") + "</div>" +
-      caption(lockedRoster ? "名单已锁定，可交换座位。人员变化请先在活动页更新到场名单。" :
+      caption(lockedRoster ? "名单已锁定，可交换座位。换人请先在「约局」重新开放报名，再由法官锁定新名单。" :
         "可直接改名补位。使用 1–16 个汉字、字母、数字、下划线或短横线，法官与玩家昵称均需唯一。") +
       '<details><summary>活动编号与规则</summary><label>活动编号<input data-field="event_id" maxlength="16" value="' +
       escape(state.event_id) + '"' + (eventId ? " readonly" : "") + "></label>" +

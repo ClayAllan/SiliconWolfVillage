@@ -13,9 +13,9 @@
 
 规则由 Python 引擎裁决，模型负责发言、推理和行动选择。访客填写自己的 API Key，好人和狼人可分别选择模型。
 
-## [线下俱乐部 · 纸牌组局](https://siliconwolfvillage.streamlit.app/?play=club)
+## [线下约局 · 实体狼人杀](https://siliconwolfvillage.streamlit.app/?play=club)
 
-固定入口支持报名、候补、法官轮值、到场确认与分年战绩。使用实体卡牌，法官可下载本场离线助手，断网记录，终局再导入战报。无须模型或 GitHub 账号。正式活动需群主配置独立私有仓库，体验场仅使用虚构数据。[启用和操作手册](docs/manuals/线下俱乐部.md)
+群友用注册邀请码注册一次，之后凭游戏昵称和密码登录。固定入口支持报名、候补、法官轮值、到场确认与分年战绩。使用实体卡牌，法官可下载本场离线助手，断网记录，终局再导入战报。无须模型或 GitHub 账号。正式活动需群主配置独立私有仓库，体验场仅使用虚构数据。[启用和操作手册](docs/manuals/线下俱乐部.md)
 
 ## [远程联机 · 和朋友同桌](https://siliconwolfvillage.streamlit.app/?play=remote)
 

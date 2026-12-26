@@ -2,13 +2,13 @@
 
 > Snapshot date: 2026-12-26 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `e64f483f874f82d162c2295e7829c672ab576e48`
+> Main SHA at snapshot: `7f4da015cedd0e1a6c04a56f1715dbaa903d5550`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
 
-- Main includes [#109](https://github.com/ClayAllan/SiliconWolfVillage/pull/109) for delegated reopening. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52005261371) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52005449515) passed. [Hosted synthetic verification](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8102763270) covered substitution and relocking.
+- Main includes [#110](https://github.com/ClayAllan/SiliconWolfVillage/pull/110) for password login. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52012024978) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52012238315) passed. [Hosted verification](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8103925647) required an Owner-approved reboot. Verify the club forms separately after deployment.
 
 - Confirmed production recovery: PR #46 fixed the stale recorder-module cache dependency.
 - Root cause: Streamlit Cloud's long-running Python 3.14 process retained an old `storage.replay_recorder` module object without `validate_archive_basename`. The current source file contained the function, but the cached module did not.
@@ -108,7 +108,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 5. Next actions
 
-1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks the [physical club](manuals/线下俱乐部.md). See its DEC-014 follow-up PR for member passwords, login without an invitation and recovery of existing accounts. Group-device and WeChat acceptance remain open. Keep spectator exit #103 separate.
+1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks the [physical club](manuals/线下俱乐部.md). See the meetup UI follow-up PR for registration invitations, event-specific judge access and member settings. Owner login remains separate. Group-device and WeChat acceptance remain open. Keep spectator exit #103 separate.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.

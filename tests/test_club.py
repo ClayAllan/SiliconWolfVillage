@@ -294,6 +294,17 @@ class ClubTest(TestCase):
             self.club.manage(replacement, self.event, "取消活动")
         self.assertEqual(fresh["events"][self.event]["status"], "报名中")
 
+    def test_pending_cancellation_cannot_release_a_newly_promoted_seat(self):
+        for actor in self.people:
+            self.club.signup(actor, self.event, "确定参加")
+        last = self.people[-1]
+        self.club.signup(self.people[0], self.event, "取消报名")
+        with self.assertRaisesRegex(ValueError, "状态已变化"):
+            self.club.signup(last, self.event, "取消报名", previous="候补第 1 位")
+        self.assertEqual(self.view()["queue"][-1], last.name)
+        self.club.signup(last, self.event, "取消报名", previous="正选第 12 位")
+        self.assertNotIn(last.name, self.view()["queue"])
+
     def test_tie_for_last_place_and_promotion(self):
         for p in self.people[:11]:
             self.club.signup(p, self.event, "确定参加")
