@@ -1,23 +1,23 @@
 """原生主题的自定义区域配色；不维护第二套外观选择状态。"""
 
 DARK = {
-    "bg":"#0d1420", "surface":"#151e2b", "surface2":"#1c293b", "hover":"#2a3b50",
-    "ink":"#edf2f8", "body":"#d2dce9", "muted":"#b1bfd1", "line":"#42536a",
-    "gold":"#e4c38d", "accent-fill":"#e4c38d", "on-accent":"#17202a",
-    "stage1":"#273749", "stage2":"#1b2939", "stage3":"#152131", "stage4":"#111b29",
+    "bg":"#08131e", "surface":"#0f202d", "surface2":"#142838", "hover":"#2a3b50",
+    "ink":"#f3eddf", "body":"#c8d4d9", "muted":"#a7bbc6", "line":"#3b5161",
+    "gold":"#eac58b", "accent-fill":"#eac58b", "on-accent":"#17202a",
+    "stage1":"#193840", "stage2":"#102e37", "stage3":"#102630", "stage4":"#0d1c28",
     "avatar":"#263345", "wolf-bg":"#3a2b35", "wolf":"#f2b9c3",
     "god-bg":"#253c43", "god":"#b4dfdf", "positive":"#a5dfc5",
-    "thinking-bg":"#453d2e", "thinking":"#f6dba5", "on-bar":"#ffffff",
+    "thinking-bg":"#453d2e", "thinking":"#f6dba5", "on-bar":"#fffdf7",
 }
 
 LIGHT = {
-    "bg":"#f2f5f9", "surface":"#ffffff", "surface2":"#e8eef6", "hover":"#dce6f2",
-    "ink":"#1c293b", "body":"#2e4057", "muted":"#4c5e75", "line":"#b7c4d4",
-    "gold":"#76501b", "accent-fill":"#79521c", "on-accent":"#ffffff",
-    "stage1":"#dfe9f4", "stage2":"#eaf1f8", "stage3":"#f6f9fc", "stage4":"#e9f0f7",
+    "bg":"#f5f1e6", "surface":"#fffdf7", "surface2":"#ede9dd", "hover":"#dce6f2",
+    "ink":"#142838", "body":"#344d55", "muted":"#4a5b5e", "line":"#c7c4b8",
+    "gold":"#76501b", "accent-fill":"#79501e", "on-accent":"#fffdf7",
+    "stage1":"#dae6dd", "stage2":"#e2ebe4", "stage3":"#fffdf7", "stage4":"#f3efdf",
     "avatar":"#e0e9f4", "wolf-bg":"#f7e5eb", "wolf":"#8e3048",
     "god-bg":"#dff0ef", "god":"#155e62", "positive":"#155e44",
-    "thinking-bg":"#f8e9c9", "thinking":"#6b4514", "on-bar":"#ffffff",
+    "thinking-bg":"#f8e9c9", "thinking":"#6b4514", "on-bar":"#fffdf7",
 }
 
 

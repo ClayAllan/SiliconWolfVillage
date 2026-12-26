@@ -2,6 +2,7 @@
 import streamlit as st
 
 from engine.vote_labels import zero_votes
+from ui import moon_cards, moon_recap, moonlight
 
 
 def manage(room, owner, display, close):
@@ -106,7 +107,7 @@ def public_log(view):
     with st.container(height=320):
         for row in reversed(view["public_log"]):
             if row["kind"] == "votechart":
-                st.text(row.get("title", "投票"))
+                st.html(moon_recap.vote_chart(row))
                 st.json({"票型": row["votes"], "票重合计": row["totals"], "零票原因": zero_votes(row)})
             else:
                 prefix = f'{row["seat"]} 号 · ' if row.get("seat") else ""
@@ -125,6 +126,9 @@ def replay(room, token, browser, observer):
         position = st.number_input("公开事件序号", 1, len(timeline), 1)
         view = room.replay(token, browser, timeline[position - 1]["cursor"], observer=observer)["view"]
     st.caption(f'{view["phase"]} · 共 {len(timeline)} 个公开位置')
+    if view.get("winner"):
+        with st.expander("终局复盘 · 公开时间线"):
+            st.html(moon_recap.recap_html(view["public_log"], view["winner"], players=view["players"]))
     public_log(view)
 
 
@@ -134,7 +138,8 @@ def play(room, token, browser):
     if not view["started"]:
         st.success(f"已入座 · {seat} 号，等待房主开局")
         return
-    st.subheader(f'{seat} 号 · {view["players"][str(seat)]["role"]}　 /　{view["phase"]}')
+    st.html(moonlight.room_phase(view["phase"]))
+    shown = moon_cards.render_card(st, view["players"][str(seat)]["role"], seat, view["game_id"])
     if view["failed"]:
         st.error("服务异常，无法继续。请联系房主。")
     elif view["done"]:
@@ -164,11 +169,15 @@ def play(room, token, browser):
             st.text(message)
         if skills := view["skill_states"].get(str(seat)):
             st.json(skills)
-    with st.expander("席位与公开状态", expanded=True):
+    with st.expander("席位与公开状态"):
         for number, player in view["players"].items():
             badge = "　警长" if view["sheriff"] == int(number) else ""
-            st.text(f'{int(number):02}　{player["role"]}　{player["status"]}{badge}')
+            visible_role = player["role"] if shown or view["winner"] else "未知"
+            st.text(f'{int(number):02}　{visible_role}　{player["status"]}{badge}')
     if view["done"]:
+        if view.get("winner"):
+            with st.expander("终局身份与复盘"):
+                st.html(moon_recap.recap_html(view["public_log"], view["winner"], players=view["players"]))
         replay(room, token, browser, False)
     else:
         public_log(view)

@@ -10,28 +10,28 @@ maxCachedMessageAge = 50
 font = "sans serif"
 
 [theme.light]
-primaryColor = "#79521c"
-backgroundColor = "#f2f5f9"
-secondaryBackgroundColor = "#e8eef6"
-textColor = "#1c293b"
-borderColor = "#b7c4d4"
+primaryColor = "#79501e"
+backgroundColor = "#f5f1e6"
+secondaryBackgroundColor = "#ede9dd"
+textColor = "#142838"
+borderColor = "#c7c4b8"
 
 [theme.light.sidebar]
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#e8eef6"
-textColor = "#1c293b"
+backgroundColor = "#fffdf7"
+secondaryBackgroundColor = "#ede9dd"
+textColor = "#142838"
 
 [theme.dark]
-primaryColor = "#e4c38d"
-backgroundColor = "#0d1420"
-secondaryBackgroundColor = "#1c293b"
-textColor = "#edf2f8"
-borderColor = "#42536a"
+primaryColor = "#eac58b"
+backgroundColor = "#08131e"
+secondaryBackgroundColor = "#142838"
+textColor = "#f3eddf"
+borderColor = "#3b5161"
 
 [theme.dark.sidebar]
-backgroundColor = "#151e2b"
-secondaryBackgroundColor = "#1c293b"
-textColor = "#edf2f8"
+backgroundColor = "#0f202d"
+secondaryBackgroundColor = "#142838"
+textColor = "#f3eddf"
 
 [server]
 # The legacy archive parser accepts at most 32 MiB; reject larger uploads before buffering.

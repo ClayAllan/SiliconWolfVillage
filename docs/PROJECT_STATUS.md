@@ -1,12 +1,14 @@
 # SiliconWolfVillage — Project Status
 
-> Snapshot date: 2026-12-23 (UTC)
+> Snapshot date: 2026-12-26 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `3091b4ea41d5fcdf2954b696276ba4180a494a27`
+> Main SHA at snapshot: `b0648dc9877b0deac96e3d26440ccf2360ad5129`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
+
+- Main includes [#101](https://github.com/ClayAllan/SiliconWolfVillage/pull/101). [CI 51364026389](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364026389) and [smoke 51364370160](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364370160) succeeded on the snapshot SHA. These checks predate the Moonlit Table branch.
 
 - Confirmed production recovery: PR #46 fixed the stale recorder-module cache dependency.
 - Root cause: Streamlit Cloud's long-running Python 3.14 process retained an old `storage.replay_recorder` module object without `validate_archive_basename`. The current source file contained the function, but the cached module did not.
@@ -100,13 +102,13 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 4. Remaining project work
 
-1. [#100](https://github.com/ClayAllan/SiliconWolfVillage/issues/100) tracks the remote website and mobile browser verification under DEC-007. The Owner handles Secrets. [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) tracks optional cross-network observations. #95 and draft #96 are separate.
+1. The remote website shipped in #101 under DEC-007. The Owner handles Secrets. [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) tracks optional cross-network observations. #95 and draft #96 are separate.
 2. The Owner waived the ten live checks in [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) under [DEC-002](decisions/OWNER_DECISIONS.md). They remain unperformed. The local two-session Chrome regression uses synthetic data and a simulated provider.
 3. [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) is closed as not planned. The #61 save panel caption “保存或导入成功后会自动选中新存档” was not checked by the production smoke.
 
 ## 5. Next actions
 
-1. Check [#100](https://github.com/ClayAllan/SiliconWolfVillage/issues/100) and its linked PR for final checks and post-merge evidence.
+1. The Moonlit Table interface is local to `feat/moonlit-table`. See the [user guide](../README.md#第一次开局) and [work log](WORKLOG.md). Review and CI are pending before any merge. Keep the spectator exit change in #103 separate.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.

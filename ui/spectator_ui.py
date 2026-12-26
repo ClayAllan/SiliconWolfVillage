@@ -13,7 +13,7 @@ from storage.replay_reader import legacy_public_rows, MAX_LEGACY_ARCHIVE_BYTES
 from storage.archive_review import load_archive_review
 from service.live_feed import schedule_page_refresh
 from ui.feed_ui import scroll_script
-from ui import ui_design as design
+from ui import ui_design as design, moon_recap, moonlight
 
 
 def feed_command(state, key, action):
@@ -203,7 +203,11 @@ def _render_player(st, read, key):
     st.caption("直播 · 最新可见画面" if cursor is None else f"正在回看 · {index + 1}/{len(timeline)} · 后方还有 {len(timeline) - index - 1} 个可见更新")
     if packet["issue"]:
         st.warning(packet["issue"])
+    st.html(moonlight.room_phase(view["phase"]))
     render_board(st, view)
+    if view.get("winner"):
+        with st.expander("终局复盘 · 发言与投票时间线"):
+            st.html(moon_recap.recap_html(view["public_log"], view["winner"], players=view["players"]))
     scope = hashlib.sha256(f"{key}:{cursor or 'live'}".encode()).hexdigest()[:16]
     if ss.get(key + "_feed_scope") != scope:
         ss[key + "_feed_scope"] = scope
@@ -221,7 +225,7 @@ def _render_player(st, read, key):
         rows = view["public_log"][-90:]
         for row in rows:
             if row["kind"] == "votechart":
-                st.markdown("**" + str(row.get("title", "票型")) + "**")
+                st.html(moon_recap.vote_chart(row))
                 st.json({"票型": row.get("votes", {}), "票重合计": row.get("totals", {}), "零票原因": zero_votes(row)})
             else:
                 st.markdown(design.event(row), unsafe_allow_html=True)
@@ -342,6 +346,7 @@ def _review_event(st, position, row):
     prefix = f"位置 {position + 1}{seq} · {phase}"
     if row["kind"] == "votechart":
         st.text(f"{prefix} · 投票 · {row['title']}")
+        st.html(moon_recap.vote_chart(row))
         st.json({"票型": row["votes"], "票重合计": row["totals"],
                  "零票原因": row.get("zero_votes", {}), "出局座位": row["winner"], "警长": row["sheriff"]})
     else:
@@ -423,7 +428,7 @@ def owner_panel(st, replay_root):
     replay_dirs = [p for p in recent_dirs if (p / "replay_frames.jsonl").is_file()]
     archive_dirs = [p for p in recent_dirs if (p / "manifest.json").is_file()]
     with st.expander("共享房间与独立回放"):
-        st.caption("本机多浏览器可用。现有服务仅监听 127.0.0.1，尚未开放远程访问。下方原工作台始终显示实时对局。")
+        st.caption("本机多浏览器可用。现有服务仅监听 127.0.0.1，尚未开放远程访问。实时对局与这里的回放相互独立。")
         receipts = ss.setdefault("owned_room_receipts", {})
         active_receipt = ss.get("room_receipt")
         if active_receipt and active_receipt[0] not in receipts:

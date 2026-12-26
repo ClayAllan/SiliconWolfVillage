@@ -9,7 +9,7 @@ class PreviewManager:
         return {"total_tokens": 0}
 
 
-def preview_engine():
+def preview_engine(chapter="白天讨论"):
     engine = GameEngine(PreviewManager())
     engine.game_id = "preview-only"
     engine.board_name = config.DEFAULT_BOARD
@@ -35,4 +35,45 @@ def preview_engine():
         engine.reasoning_log[seat] = [{"label":"第2天 · 发言前","reasoning":"我会先核对公开发言与票型，再判断哪些解释仍然成立。这里展示的是编写的界面示例，并非真实模型运行结果。", "speech":"先核对证据，再决定站边。"}]
     engine.reasoning_log[7][-1]["speech"] = engine.public_log[-1]["text"]
     engine.reasoning_log[7][-1]["reasoning"] = "3 号提出了可以逐项核对的疑点，6 号给出了解释，但 9 号还没有回应。暂不把两人打成同一阵营，等发言结束后再比较动机。此内容为静态示例。"
+    if chapter in ("夜幕降临", "终局复盘"):
+        _later_scene(engine, chapter)
     return engine
+
+
+def _later_scene(engine, chapter):
+    """Static showcase only. These excerpts never enter a game, room, or archive."""
+    engine.game_id = "preview-night" if chapter == "夜幕降临" else "preview-end"
+    engine.current_speaker = None
+
+    def record(day, kind, message, **fields):
+        engine.public_log.append({"phase": day, "kind": kind, "text": message, **fields})
+
+    def ballot(day, target, votes):
+        record(day, "judge", f"📌 警长 3号 归票：建议大家投 {target}号。")
+        totals = {}
+        for voter, choice in votes.items():
+            if choice:
+                totals[choice] = totals.get(choice, 0) + (1.5 if voter == 3 else 1)
+        record(day, "votechart", "", title=f"{day} · 放逐投票票型", votes=votes,
+               totals=totals, winner=target, sheriff=3,
+               decision_sources={voter: "model" for voter in votes})
+        record(day, "judge", f"{target} 号被放逐。")
+        engine.players[target]["alive"] = False
+
+    record("第2天", "player", "我改票是因为听了 06 号的分析。", seat=9)
+    record("第2天", "player", "你投票前说要看 04 号的解释，现在怎么只提 06 号？", seat=3)
+    ballot("第2天", 9, {1:7, 2:9, 3:9, 4:9, 5:9, 6:7, 7:9, 8:0, 9:7, 11:7, 12:9})
+    engine.day, engine.phase = 3, "第3夜"
+    record("第3夜", "judge", "天黑，请闭眼。")
+    if chapter == "夜幕降临":
+        return
+
+    record("第3天", "judge", "昨夜 08 号出局，猎人开枪带走 06 号。")
+    engine.players[8]["alive"] = engine.players[6]["alive"] = False
+    record("第3天", "player", "昨天替 09 号辩护的两个人，今天都没再提改票时间。", seat=7)
+    ballot("第3天", 11, {1:7, 2:11, 3:11, 4:11, 5:11, 7:11, 11:7, 12:1})
+    record("第4天", "judge", "昨夜平安。")
+    record("第4天", "player", "回看两天的票，01 号始终和 11 号站在一起。", seat=3)
+    ballot("第4天", 1, {1:3, 2:1, 3:1, 4:1, 5:1, 7:1, 12:1})
+    engine.day, engine.phase, engine.winner = 4, "游戏结束", "好人"
+    record("游戏结束", "win", "狼人全部出局，好人获胜。")
