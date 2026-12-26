@@ -197,7 +197,38 @@ def _choose(data, statuses, key):
     )
 
 
+def _delegation(club, who, data):
+    with st.expander("活动代管 · 授权与撤销"):
+        st.caption(
+            "代管员用自己的成员账号登录，可发布活动、修改报名中的时间地点、解除法官或取消活动。不能转授权、补发凭证、解锁已开局的名单或代传战报。"
+        )
+        organizers = data["organizers"]
+        if organizers:
+            st.html(_line("代管员", "、".join(organizers)))
+        candidates = [n for n in data["members"] if n not in organizers]
+        if candidates:
+            name = st.selectbox(
+                "指定已注册成员",
+                candidates,
+                index=None,
+                placeholder="先核对成员昵称",
+                key="club_delegate_name",
+            )
+            if name and st.button(f"授权 {name} 代管活动", key="club_grant_" + name):
+                club.set_organizer(who, name, True)
+                _notice(f"已授权 {name}。请对方使用成员登录并刷新组局页。")
+        elif not organizers:
+            st.caption("请先让群友通过「首次加入」注册自己的昵称。")
+        if organizers:
+            target = st.selectbox("撤销已有授权", organizers, key="club_revoke_name")
+            if st.button(f"撤销 {target} 的代管权限", key="club_revoke_" + target):
+                club.set_organizer(who, target, False)
+                _notice(f"已撤销 {target} 的代管权限，成员身份和既有活动保留。")
+
+
 def _admin(club, who, data):
+    if who.name:
+        st.html(_line("活动代管员", who.name))
     with st.expander(
         "发布新活动", expanded=not any(e["status"] == "报名中" for e in data["events"].values())
     ):
@@ -208,17 +239,20 @@ def _admin(club, who, data):
             if st.form_submit_button("发布活动", type="primary", width="stretch"):
                 club.create(who, f"{day} {hour:%H:%M}", place.strip())
                 _notice("活动已发布，群友可从固定入口报名。")
+    if who.name:
+        return
+    _delegation(club, who, data)
     if data["members"]:
         with st.expander("成员管理 · 补发个人凭证"):
             name = st.selectbox("核对本人后再补发", data["members"], key="club_rotate")
-            if st.checkbox("确认使该成员的原凭证失效", key="club_reset_confirm"):
+            if st.checkbox("确认使原凭证失效并撤销该成员的代管权限", key="club_reset_confirm_" + name):
                 if st.button("补发凭证", key="club_reset_key"):
                     st.session_state.club_new_key = club.replace_key(who, name)
                     _notice(f"已为 {name} 补发，请单独告知本人。")
 
 
 def _meet(club, who, data, demo):
-    if not who.name:
+    if data["can_organize"]:
         _admin(club, who, data)
     eid = _choose(data, ["报名中", "进行中"], "meet")
     if not eid:
@@ -279,12 +313,23 @@ def _meet(club, who, data, demo):
             )
     else:
         st.info("本局名单已锁定，结算并确认归档后可查看复盘。")
-    if not who.name:
+    if data["can_organize"] and (not active or not who.name):
         with st.expander("调整本次活动"):
+            if not active:
+                previous = (e["when"], e["place"])
+                moment = datetime.strptime(e["when"], "%Y-%m-%d %H:%M")
+                with st.form(f"club_schedule_{eid}_{moment.isoformat()}_{e['place']}"):
+                    day = st.date_input("新日期（北京时间）", moment.date())
+                    hour = st.time_input("新开场时间", moment.time())
+                    place = st.text_input("新集合地点", value=e["place"], max_chars=48)
+                    if st.form_submit_button("保存时间和地点", width="stretch"):
+                        club.reschedule(who, eid, f"{day} {hour:%H:%M}", place.strip(), previous=previous)
+                        _notice("已更新，原名单和报名顺序保留。请将变更告知群友。")
             operation = st.selectbox(
                 "操作", ["重新开放"] if active else ["解除法官", "取消活动"], key="club_op_" + eid
             )
-            if st.checkbox("确认修改，重新开放会解除到场锁定", key="club_yes_" + eid + operation):
+            confirm = "重新开放会解除到场锁定" if active else f"确认{operation}"
+            if st.checkbox(confirm, key="club_yes_" + eid + operation):
                 if st.button("确认调整", key="club_apply_" + eid):
                     club.manage(who, eid, operation)
                     _notice("活动已更新。")

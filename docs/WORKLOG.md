@@ -162,6 +162,11 @@
 - Local checks exercised queue races, two-session membership and revocation, Chrome mobile signup through settlement, fully offline drafts, vote weights and exports. The [guide](manuals/线下俱乐部.md) covers group activation. The baseline [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364370160) predates this work. Use the linked PR for final checked SHA, CI and review. No real group or WeChat acceptance claimed.
 - [PR #105](https://github.com/ClayAllan/SiliconWolfVillage/pull/105) at `f2ded4e2cc9b64c7046887b7eed92f6ddd0e3e9b` passed [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51982030330) and [preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51982030310). Independent review found a pending report surviving draft removal. The follow-up clears the parent confirmation, keeps the prompt visible and tests reimport of the downloaded JSON. See the PR for superseding checks.
 
+### 2026-12-27 — Physical club release and follow-up
+
+- [#105](https://github.com/ClayAllan/SiliconWolfVillage/pull/105) shipped from `44547d7e828c3298c9751f94c415f17a6a7635d0` ([PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51982547165)) to `b39874c0a74850a01c8f10ba749f63e0f745183f` ([main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51982902587), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51983114457)). Hosted synthetic roster and waitlist verified. Hosted registration awaits Owner setup.
+- [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up under DEC-010 adds judge review of duplicate ballots and revocable event organizers. Tests cover legacy data, authorization during conflicting writes and mobile ballot decisions. See the linked PR for final SHA, checks and independent review.
+
 ## Append new entries
 
 For each meaningful milestone, record:
