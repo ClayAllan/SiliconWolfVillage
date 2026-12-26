@@ -39,6 +39,21 @@ class ClubTest(TestCase):
         with self.assertRaises(PermissionError):
             self.club.view(Identity("", self.admin.key[:22]))
 
+    def test_mobile_club_keys_and_mixed_config(self):
+        group, admin = "Ab3-Gh7_90M", "XZ1_456-k9E"
+        for other in (admin, "XyZ-89231_mnopqrSTUvwA", self.admin.key):
+            club = Club(self.club.store, group, other)
+            club.view(Identity("", other))
+            with self.assertRaises(PermissionError):
+                club.view(Identity("", other[:10]))
+        for value in (group[:-1], group + "A", group[:-1] + "B", "A" * 11, "!" + group[1:]):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                Club(self.club.store, value, admin)
+            with self.assertRaises(ValueError):
+                Club(self.club.store, group, value)
+        with self.assertRaises(ValueError):
+            Club(self.club.store, admin, admin)
+
     def test_old_member_key_and_compact_replacement(self):
         from hashlib import sha256
 
@@ -50,7 +65,7 @@ class ClubTest(TestCase):
         with self.assertRaises(PermissionError):
             self.club.view(Identity(old.name, old.key[:22]))
         replacement = self.club.replace_key(self.admin, old.name)
-        self.assertRegex(replacement, r"^[A-Za-z0-9_-]{21}[AQgw]$")
+        self.assertRegex(replacement, r"^[A-Za-z0-9_-]{10}[AEIMQUYcgkosw048]$")
         self.club.view(Identity(old.name, replacement))
         with self.assertRaises(PermissionError):
             self.club.view(old)

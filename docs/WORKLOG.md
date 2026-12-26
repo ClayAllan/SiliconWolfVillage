@@ -172,6 +172,11 @@
 - [#106](https://github.com/ClayAllan/SiliconWolfVillage/pull/106) shipped from `a5d73f783471f4d2919490088b06d6cda2ae9c2c` ([PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51988775884)) to `ed77de0c0224fa7b10f5d648ff100ad4efaa9cf3` ([main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51989073764), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51989269380)).
 - [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) under DEC-011 supports 22-character base64url club codes with 16 random bytes. Existing long codes and member digests remain valid. The hosted signup form is visible. Real credentials, registration and group-device acceptance are excluded from automated testing. See the linked PR for final SHA, checks and review.
 
+### 2026-12-27 — Mobile entry follow-up
+
+- [#107](https://github.com/ClayAllan/SiliconWolfVillage/pull/107) shipped from `d49b043a80e7b304230bac55966aa8eaf580b49d` ([PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51992469501)) to `0efdfb24bc6b80ef8696c01dcbfd3690fd25f568` ([main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51992778393), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51992972980)).
+- [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up to DEC-011 supports 11-character codes generated from eight random bytes for mobile entry. Both earlier formats remain valid. No automatic rotation. See the linked PR for final checks and review.
+
 ## Append new entries
 
 For each meaningful milestone, record:

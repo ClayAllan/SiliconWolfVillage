@@ -2,13 +2,13 @@
 
 > Snapshot date: 2026-12-26 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `ed77de0c0224fa7b10f5d648ff100ad4efaa9cf3`
+> Main SHA at snapshot: `0efdfb24bc6b80ef8696c01dcbfd3690fd25f568`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
 
-- Main includes [#106](https://github.com/ClayAllan/SiliconWolfVillage/pull/106) for disputed ballots and event organizers. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51989073764) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51989269380) passed. The hosted club now shows the registration form. This alone does not verify private storage access.
+- Main includes [#107](https://github.com/ClayAllan/SiliconWolfVillage/pull/107) for compact credentials. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51992778393) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51992972980) passed. The Owner confirmed saving the club settings. The registration form is live. Successful storage access still needs verification.
 
 - Confirmed production recovery: PR #46 fixed the stale recorder-module cache dependency.
 - Root cause: Streamlit Cloud's long-running Python 3.14 process retained an old `storage.replay_recorder` module object without `validate_archive_basename`. The current source file contained the function, but the cached module did not.
