@@ -42,11 +42,13 @@ def phase_strip(phase, *, alive=None, sheriff=None, label=""):
 
 
 def choose_mode(state, human):
+    state["_v_to_top"] = True
     state["next_human"] = human
     state["setup_open"] = True
 
 
 def preview(state, enabled):
+    state["_v_to_top"] = True
     state["preview_mode"] = enabled
     state["setup_open"] = False
     if enabled:
@@ -54,6 +56,17 @@ def preview(state, enabled):
 
 
 def navigation(st, *, demo=False, setup=False):
+    # Only intentional navigation resets scroll. Keep the reader's position on widget reruns.
+    slot = st.empty()
+    if st.session_state.pop("_v_to_top", False):
+        destination = "demo" if demo else "setup" if setup else "lobby"
+        slot.html(
+            f"""<script>/* {destination} */
+            requestAnimationFrame(() => requestAnimationFrame(() =>
+              document.querySelector('[data-testid="stMain"]')?.scrollTo({{top:0,behavior:'instant'}})
+            ));</script>""",
+            unsafe_allow_javascript=True,
+        )
     with st.container(horizontal=True, vertical_alignment="center", key="v_nav"):
         st.markdown(f'<div class="v-logo">{CREST}硅基狼村</div>', unsafe_allow_html=True)
         if demo:

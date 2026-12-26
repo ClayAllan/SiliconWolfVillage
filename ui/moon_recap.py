@@ -132,9 +132,9 @@ def _final_seats(players):
         return ""
     counts = ""
     if sum(map(len, groups.values())) == 12:
-        movement = "　·　".join(f"{label} {len(groups[label])} → {sum(groups[label])}"
-                              for label in ("狼人", "神职", "平民"))
-        counts = f'<div class="wv-balance">开局 → 终局存活　{movement}</div>'
+        movement = "".join(f"<span>{label} {len(groups[label])} → {sum(groups[label])}</span>"
+                           for label in ("狼人", "神职", "平民"))
+        counts = f'<div class="wv-balance"><span>开局 → 终局存活</span>{movement}</div>'
     return counts + '<div class="wv-final-seats">' + "".join(badges) + '</div>'
 
 
@@ -219,9 +219,14 @@ def stylesheet() -> str:
 .wv-vote .wv-from,.wv-vote .wv-zero,.wv-verdict span{font-size:13px;color:var(--muted)}
 .wv-zero:not(:empty){border-top:1px solid var(--line);padding-top:9px;margin-top:10px}
 .wv-recap .wv-verdict strong{font:700 24px/1.5 "Noto Serif SC","SimSun",serif}
-.wv-recap .wv-balance{padding:10px 0;color:var(--ink)}
-.wv-final-seats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;margin:10px 0 18px}
-.wv-final-seats>div{background:var(--surface2);padding:8px 12px;border-radius:7px}
+.wv-recap{container-type:inline-size}
+.wv-recap .wv-balance{display:flex;flex-wrap:wrap;gap:4px 18px;padding:10px 0;color:var(--ink)}
+.wv-final-seats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 18px}
+@container (min-width:440px){.wv-final-seats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (min-width:600px){.wv-final-seats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container (min-width:890px){.wv-final-seats{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@container (max-width:300px){.wv-final-seats>div{font-size:13px;--wv-seat-side:6px}.wv-final-seats>div b{margin-right:4px}}
+.wv-final-seats>div{background:var(--surface2);padding:8px var(--wv-seat-side,12px);border-radius:7px}
 .wv-final-seats b,.wv-speech b{margin-right:8px;color:var(--gold)}
 .wv-final-seats small{display:block;color:var(--muted);font-size:12px}
 .wv-recap summary{cursor:pointer;min-height:44px;line-height:1.6;padding:10px 0;color:var(--gold)}

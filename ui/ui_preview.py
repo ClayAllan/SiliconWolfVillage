@@ -44,6 +44,9 @@ def _later_scene(engine, chapter):
     """Static showcase only. These excerpts never enter a game, room, or archive."""
     engine.game_id = "preview-night" if chapter == "夜幕降临" else "preview-end"
     engine.current_speaker = None
+    for entry in engine.public_log:
+        if entry["phase"] == "第2天 · 发言":
+            entry["phase"] = "第2天"
 
     def record(day, kind, message, **fields):
         engine.public_log.append({"phase": day, "kind": kind, "text": message, **fields})

@@ -76,8 +76,9 @@ class SceneTests(TestCase):
             next(t for t in app.toggle if t.label == "查看身份牌").set_value(True).run()
             self.assertIn('aria-label="7号 平民 存活"', stage())
             app.segmented_control(key="v_chapter").set_value("终局复盘").run()
-            self.assertTrue(any("wv-recap" in e.proto.body and "3 轮投票" in e.proto.body
-                                for e in app.get("html")))
+            recap = next(e.proto.body for e in app.get("html") if 'class="wv-recap"' in e.proto.body)
+            self.assertIn("3 轮投票", recap)
+            self.assertEqual(recap.count("<summary>第2天</summary>"), 1)
             click("退出示例")
             self.assertIsNone(app.session_state["engine"])
             self.assertIsNone(app.session_state["game_service"])
