@@ -29,6 +29,19 @@ def _require(ok, reason="俱乐部数据格式有误，请群主核查。"):
         raise ValueError(reason)
 
 
+def _valid_club_secret(value):
+    # Preserve all previously valid secrets. Compact ones must encode exactly
+    # 16 bytes as unpadded base64url, including zero padding bits at the end.
+    return (
+        isinstance(value, str)
+        and (32 <= len(value) <= 160 or re.fullmatch(r"[A-Za-z0-9_-]{21}[AQgw]", value) is not None)
+        and value.isascii()
+        and value.isprintable()
+        and not value.isspace()
+        and len(set(value)) >= 8
+    )
+
+
 def _digest(key):
     # Keys are high-entropy, randomly generated bearer capabilities, never passwords.
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
@@ -128,16 +141,7 @@ def rotation(data, event):
 class Club:
     def __init__(self, store, group, admin):
         _require(
-            all(
-                isinstance(k, str)
-                and 32 <= len(k) <= 160
-                and k.isascii()
-                and k.isprintable()
-                and not k.isspace()
-                and len(set(k)) >= 8
-                for k in (group, admin)
-            )
-            and group != admin,
+            _valid_club_secret(group) and _valid_club_secret(admin) and group != admin,
             "请分别配置随机入群码和管理密钥。",
         )
         self.store, self.group, self.admin = store, group, admin
@@ -184,7 +188,7 @@ class Club:
         if not _matches(group, self.group):
             raise PermissionError("入群码无效。请联系群主。")
         name = validate_name(name)
-        key = secrets.token_urlsafe(24)
+        key = secrets.token_urlsafe(16)
 
         def add(data):
             _require(name not in data["members"], "该昵称已登记，请使用个人凭证登录。")
@@ -196,7 +200,7 @@ class Club:
 
     def replace_key(self, who, name):
         self._owner(who.key)
-        key = secrets.token_urlsafe(24)
+        key = secrets.token_urlsafe(16)
 
         def rotate(data):
             _require(name in data["members"], "成员不存在。")

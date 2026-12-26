@@ -105,6 +105,14 @@
 - **Constraints:** Event management only. No delegated credential administration, onward delegation, unlocking a started event or report privileges. Keep judge and Owner roles separate.
 - **Evidence:** Explicit Owner selections in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up session.
 
+### DEC-011 — Hosted signup and shorter club credentials
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Enable real club registration with assistance, involve the Owner where login or manual action is necessary, and shorten club credentials.
+- **Scope:** Applies only to the physical club. Keep the remote host capability separate, preserve valid existing credentials, and keep the data repository private.
+- **Evidence:** Direct Owner request in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) activation session.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

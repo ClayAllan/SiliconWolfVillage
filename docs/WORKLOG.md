@@ -167,6 +167,11 @@
 - [#105](https://github.com/ClayAllan/SiliconWolfVillage/pull/105) shipped from `44547d7e828c3298c9751f94c415f17a6a7635d0` ([PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51982547165)) to `b39874c0a74850a01c8f10ba749f63e0f745183f` ([main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51982902587), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51983114457)). Hosted synthetic roster and waitlist verified. Hosted registration awaits Owner setup.
 - [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up under DEC-010 adds judge review of duplicate ballots and revocable event organizers. Tests cover legacy data, authorization during conflicting writes and mobile ballot decisions. See the linked PR for final SHA, checks and independent review.
 
+### 2026-12-27 — Compact club credentials
+
+- [#106](https://github.com/ClayAllan/SiliconWolfVillage/pull/106) shipped from `a5d73f783471f4d2919490088b06d6cda2ae9c2c` ([PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51988775884)) to `ed77de0c0224fa7b10f5d648ff100ad4efaa9cf3` ([main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51989073764), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51989269380)).
+- [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) under DEC-011 supports 22-character base64url club codes with 16 random bytes. Existing long codes and member digests remain valid. The hosted signup form is visible. Real credentials, registration and group-device acceptance are excluded from automated testing. See the linked PR for final SHA, checks and review.
+
 ## Append new entries
 
 For each meaningful milestone, record:

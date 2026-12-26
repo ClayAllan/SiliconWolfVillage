@@ -21,6 +21,40 @@ class ClubTest(TestCase):
     def view(self):
         return self.club.view(self.admin)["events"][self.event]
 
+    def test_compact_club_keys_validate_and_preserve_legacy_access(self):
+        group = "Abcdef_12345-kLMnoPQrg"
+        owner = Identity("", "XyZ-89231_mnopqrSTUvwA")
+        compact = Club(self.club.store, group, owner.key)
+        compact.view(owner)
+        compact.view(self.judge)
+        for value in (group[:-1], group + "A", group[:-1] + "B", "A" * 22, "!" + group[1:]):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                Club(self.club.store, value, owner.key)
+            with self.assertRaises(ValueError):
+                Club(self.club.store, group, value)
+        with self.assertRaises(ValueError):
+            Club(self.club.store, group, group)
+        with self.assertRaises(PermissionError):
+            compact.register(self.group, "旧码")
+        with self.assertRaises(PermissionError):
+            self.club.view(Identity("", self.admin.key[:22]))
+
+    def test_old_member_key_and_compact_replacement(self):
+        from hashlib import sha256
+
+        old = Identity(self.judge.name, "legacy_member_0123456789ABCDEFGH")
+        self.club.store.update(
+            lambda data: data["members"].update({old.name: sha256(old.key.encode()).hexdigest()})
+        )
+        self.club.view(old)
+        with self.assertRaises(PermissionError):
+            self.club.view(Identity(old.name, old.key[:22]))
+        replacement = self.club.replace_key(self.admin, old.name)
+        self.assertRegex(replacement, r"^[A-Za-z0-9_-]{21}[AQgw]$")
+        self.club.view(Identity(old.name, replacement))
+        with self.assertRaises(PermissionError):
+            self.club.view(old)
+
     def test_activity_only_delegation_and_old_document(self):
         actor = self.people[0]
         self.assertNotIn("organizers", self.club.store.read())

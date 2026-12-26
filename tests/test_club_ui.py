@@ -32,8 +32,8 @@ class ClubUITest(TestCase):
         self.assertNotIn("https://api.github.com", html)
 
     def test_two_sessions_registration_privilege_and_revocation(self):
-        group = "example-group-secret-00000123456789"
-        admin_key = "example-admin-secret-00000123456789"
+        group = "Abcdef_12345-kLMnoPQrg"
+        admin_key = "XyZ-89231_mnopqrSTUvwA"
         club = Club(MemoryStore(empty_club()), group, admin_key)
         with patch("ui.club_ui._configured", return_value=club):
             admin = self.start()
@@ -50,6 +50,7 @@ class ClubUITest(TestCase):
             player.checkbox[0].check()
             self.click(player, "首次加入")
             token = player.session_state["club_new_key"]
+            self.assertRegex(token, r"^[A-Za-z0-9_-]{21}[AQgw]$")
             self.click(player, "已保存，隐藏凭证")
             self.assertNotIn("发布活动", [b.label for b in player.button])
             self.click(player, "确定参加")

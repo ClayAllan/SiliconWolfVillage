@@ -2,13 +2,13 @@
 
 > Snapshot date: 2026-12-26 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `b39874c0a74850a01c8f10ba749f63e0f745183f`
+> Main SHA at snapshot: `ed77de0c0224fa7b10f5d648ff100ad4efaa9cf3`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
 
-- Main includes [#105](https://github.com/ClayAllan/SiliconWolfVillage/pull/105) with Moonlit Table and the physical club. [CI 51982902587](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51982902587) and [smoke 51983114457](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51983114457) passed on the snapshot SHA. The hosted synthetic club works. Real registrations require Owner configuration.
+- Main includes [#106](https://github.com/ClayAllan/SiliconWolfVillage/pull/106) for disputed ballots and event organizers. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51989073764) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51989269380) passed. The hosted club now shows the registration form. This alone does not verify private storage access.
 
 - Confirmed production recovery: PR #46 fixed the stale recorder-module cache dependency.
 - Root cause: Streamlit Cloud's long-running Python 3.14 process retained an old `storage.replay_recorder` module object without `validate_archive_basename`. The current source file contained the function, but the cached module did not.
@@ -108,7 +108,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 5. Next actions
 
-1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [physical club](manuals/线下俱乐部.md) activation. The Owner configures Secrets and checks real devices. See the linked follow-up PR for DEC-010 ballot adjudication and event delegation checks. Keep spectator exit #103 separate.
+1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [physical club](manuals/线下俱乐部.md) activation, shorter credentials and verification with the Owner. Do not reinitialize an existing club or record credentials. Keep spectator exit #103 separate.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.
