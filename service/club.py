@@ -197,13 +197,13 @@ class Club:
     def __init__(self, store, group, admin):
         _require(
             _valid_club_secret(group) and _valid_club_secret(admin) and group != admin,
-            "请分别配置随机入群码和管理密钥。",
+            "请分别配置随机注册邀请码和群主管理密钥。",
         )
         self.store, self.group, self.admin = store, group, admin
 
     def _owner(self, key):
         if not _matches(key, self.admin):
-            raise PermissionError("管理密钥无效。")
+            raise PermissionError("群主管理密钥无效。")
 
     def initialize(self, admin):
         self._owner(admin)
@@ -262,7 +262,7 @@ class Club:
 
     def register(self, group, name, password):
         if not _matches(group, self.group):
-            raise PermissionError("入群码无效。请联系群主。")
+            raise PermissionError("注册邀请码不正确，请核对群里分享的邀请码。")
         name = validate_name(name)
         who, record = _new_password(name, password)
 
@@ -360,12 +360,14 @@ class Club:
 
         return self._write(who, operation)
 
-    def signup(self, who, eid, intent):
+    def signup(self, who, eid, intent, *, previous=None):
         _require(who.name and intent in SIGNUPS, "请使用成员身份报名。")
 
         def apply(data, event):
             _require(event["status"] == "报名中", "活动已锁定，请刷新。")
             name = who.name
+            if previous is not None:
+                _require(signup_status(event, name) == previous, "报名状态已变化，请刷新后重新确认。")
             if intent == "担任法官":
                 _require(event["judge"] in (None, name), "已有法官，请刷新名单。")
             if intent == "确定参加" and name in event["queue"]:

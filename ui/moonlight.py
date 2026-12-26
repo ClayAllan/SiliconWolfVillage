@@ -110,7 +110,7 @@ def lobby(st):
                               icon=":material/arrow_forward:", icon_position="right", help=tip)
 
     st.html('<a class="v-club-door" href="?play=club" target="_self">'
-            '<span>☾　<b>线下俱乐部</b></span><span>实体牌组局 · 法官助手 · 战绩　→</span></a>')
+            '<span>☾　<b>线下约局</b></span><span>报名候补 · 法官助手 · 战绩　→</span></a>')
 
 
 def room_banner(st, title):
