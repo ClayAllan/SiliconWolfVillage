@@ -108,7 +108,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 5. Next actions
 
-1. The Moonlit Table interface is local to `feat/moonlit-table`. See the [user guide](../README.md#第一次开局) and [work log](WORKLOG.md). Review and CI are pending before any merge. Keep the spectator exit change in #103 separate.
+1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) combines the Moonlit Table branch and [physical club](manuals/线下俱乐部.md) on `feat/offline-village-club`. Check the PR, its exact-HEAD review and deployment before relying on the new routes. Hosted group credentials are an Owner setup step. Keep spectator exit #103 separate.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.

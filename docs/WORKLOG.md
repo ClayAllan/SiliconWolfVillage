@@ -156,6 +156,11 @@
 - At `2c63b95965ce326a24479bf4542c17d4ca6eccd6`, Python 3.12.3 and Streamlit 1.57 passed 418 of 423 local tests. Five skipped for missing Windows symlink privileges. The wheel built and bundled assets matched the sources.
 - Local Chrome checks during development covered 320/390/768/1440 px layouts, example scenes, local and remote multiplayer through game end, reconnect and revocation, replay isolation, v6 save recovery and two ZIP downloads. The local table run timed out once and passed an unchanged rerun. No paid model requests. No UI issue or PR opened, branch CI, review and deployment pending. Cross-network observations in [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) remain separate.
 
+## 2026-12-27 — Physical club and paper judge
+
+- [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) builds on main `b0648dc9877b0deac96e3d26440ccf2360ad5129` via the local UI branch `06a88008df63f60658c0c9013df5df540f78c15b`. DEC-009 covers separate private club persistence, synthetic demos, voluntary judges, local drafts and confirmed terminal reports.
+- Local checks exercised queue races, two-session membership and revocation, Chrome mobile signup through settlement, fully offline drafts, vote weights and exports. The [guide](manuals/线下俱乐部.md) covers group activation. The baseline [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364370160) predates this work. Use the linked PR for final checked SHA, CI and review. No real group or WeChat acceptance claimed.
+
 ## Append new entries
 
 For each meaningful milestone, record:

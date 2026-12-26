@@ -165,3 +165,9 @@ h1.v-title {font:700 clamp(45px,4.6vw,73px)/1.35 var(--serif);color:#fff2d9;lett
 .v-daylight{background:linear-gradient(90deg,#0b2632d9,#1c324050),var(--scene-day) center 43%/cover}
 .v-midnight{background:linear-gradient(90deg,#08131ec9,transparent),var(--scene-night) 67% 40%/cover}
 .v-daylight,.v-midnight{color:#fff4d7;font:650 20px var(--serif);letter-spacing:.04em;border-radius:12px;padding:18px 20px;transition:background-color .7s}
+
+.v-club-door,.v-club-door:visited{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;
+gap:4px 16px;color:var(--body)!important;background:var(--surface);border:1px solid var(--hair);border-radius:12px;
+padding:15px 22px;text-decoration:none!important;font-size:14px}
+.v-club-door:hover{border-color:var(--gold)}
+.v-club-door span:first-child{color:var(--gold);font:600 19px/1.6 var(--serif)}

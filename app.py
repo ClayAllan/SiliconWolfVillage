@@ -23,6 +23,12 @@ if "remote" in st.query_params.get_all("play"):
     render_remote()
     st.stop()
 
+if "club" in st.query_params.get_all("play"):
+    st.set_page_config(page_title="线下俱乐部 · 硅基狼村", page_icon="🌙", layout="centered")
+    from ui.club_ui import render_club
+    render_club()
+    st.stop()
+
 from engine import config
 from ui import ui_design as design
 from ui.ui_preview import preview_engine

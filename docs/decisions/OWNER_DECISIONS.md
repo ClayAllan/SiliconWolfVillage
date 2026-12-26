@@ -88,6 +88,15 @@
 - **Scope:** Implement the selected moonlit village lobby, desktop and mobile table, day/night scenes, illustrated identities and card reveal, voting visualization and end-of-game timeline.
 - **Constraints:** Retain existing play and spectator modes, replay, save and export features. No new game rules, permissions, account settings, production credentials or model calls.
 
+### DEC-009 — Physical club and offline paper judge
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Add the separate physical club to the existing site, using a private GitHub data repository and an offline-capable judge. The Owner authorized publication through the project release process.
+- **Scope:** Group-only registration, queue and volunteer judge, 12-seat paper games, terminal report and season statistics. The designated judge adjudicates physical games. Group members can read completed club records. The private repository retains revision history.
+- **Constraints:** Keep the existing online engine, temporary remote games, online saves and permissions isolated. Do not publish private data or credentials. The Owner configures hosted Secrets. No paid infrastructure or model access.
+- **Evidence:** [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104), explicit Owner selections in the implementation session.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

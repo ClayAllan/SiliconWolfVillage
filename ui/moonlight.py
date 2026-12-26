@@ -109,6 +109,9 @@ def lobby(st):
                               args=(st.session_state, bool(i)), width="stretch",
                               icon=":material/arrow_forward:", icon_position="right", help=tip)
 
+    st.html('<a class="v-club-door" href="?play=club" target="_self">'
+            '<span>☾　<b>线下俱乐部</b></span><span>实体牌组局 · 法官助手 · 战绩　→</span></a>')
+
 
 def room_banner(st, title):
     st.markdown(f'<div class="v-room">{CREST}<b>硅基狼村</b><span>{escape(title)}</span></div>', unsafe_allow_html=True)

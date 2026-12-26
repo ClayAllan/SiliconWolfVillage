@@ -1,0 +1,140 @@
+"""Run the paper-card judge from disk, with Chrome's network disabled.
+
+    python tests/run_club_judge_browser.py
+    # Set SWV_BROWSER_CHANNEL=chrome to use the locally installed browser.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+from playwright.sync_api import Page, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from service.club_reports import parse_report
+from ui.club_component import judge_html
+
+
+def play(page: Page, *actions):
+    """Use seat numbers for seat taps and (action, value) for option buttons."""
+    for step in actions:
+        if isinstance(step, int):
+            step = ("seat", step)
+        if isinstance(step, tuple):
+            action, value = step
+            selector = f'[data-do="{action}"][data-value="{value}"]'
+        else:
+            selector = f'[data-do="{step}"]'
+        page.locator(selector).first.click()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), step
+
+
+def first_night(page, guard, knife, medicine):
+    play(page, "start", 1, "identify", guard, "next",
+         3, 4, 5, 6, "identify", knife, "next", 7, "identify", *medicine, "next",
+         8, "identify", 3, "next", 9, "identify", "next")
+
+
+def download_report(page):
+    with page.expect_download() as pending:
+        play(page, "json")
+    return parse_report(pending.value.path().read_bytes())
+
+
+def standalone(page: Page):
+    page.goto((ROOT / "ui/club_judge/index.html").as_uri())
+    page.locator('[data-player="1"]').fill("02号")
+    play(page, "start")
+    assert page.locator("#notice").inner_text()
+    page.locator('[data-player="1"]').fill("01号")
+    first_night(page, 2, 2, [("drug", "save")])
+    play(page, "skip")
+    assert "2号出局" in page.locator("#page").inner_text()
+    play(page, "next", "manual", 9, "applyDay")
+    assert "猎人行动" in page.locator("#page").inner_text()
+    play(page, 3, "next")
+    assert page.locator('[data-do="seat"][data-value="2"]').is_disabled()
+    play(page, "lock")
+    assert page.locator("#page").is_hidden()
+    page.reload()
+    assert page.locator("#curtain").is_visible()
+    play(page, "unlock", "undo")
+    assert "猎人行动" in page.locator("#page").inner_text()
+    assert page.locator('[data-do="seat"][data-value="3"]').get_attribute("aria-pressed") == "true"
+    play(page, "next", "next", "next", "next", 4, "next", "next", "next")
+    play(page, "end", ("winner", "好人"), "finish")
+    report = download_report(page)
+    assert report["winner"] == "好人" and len(report["players"]) == 12
+    assert any("猎人" in line and "3" in line for line in report["timeline"]), report["timeline"]
+    with page.expect_download() as image:
+        play(page, "image")
+    assert image.value.path().read_bytes().startswith(b"\x89PNG")
+    play(page, "clear", "cancelClear")
+    assert page.locator('[data-do="json"]').is_visible()
+    play(page, "clear", "confirmClear")
+    assert page.evaluate("localStorage.length") == 0
+
+
+def event_copy(page: Page, directory: Path):
+    seed = dict(event_id="fedcba9876543210", judge="测试员", board="预女猎守",
+                players=[f"甲{i}" for i in range(1, 13)])
+    offline = directory / "judge.html"
+    offline.write_text(judge_html(seed), encoding="utf-8")
+    page.goto(offline.as_uri())
+    assert page.locator('[data-field="judge"]').is_editable() is False
+    play(page, ("swap", 1), ("swap", 2))
+    assert page.locator('[data-player="1"]').input_value() == "甲2"
+    first_night(page, 2, 2, [("drug", "poison"), 9])
+    play(page, 3, 4, "withdraw", "elect", ("target", 3), ("voter", 2),
+         ("target", 4), ("voter", 5), "tally")
+    assert "PK" in page.locator("#page").inner_text()
+    play(page, ("target", 4), ("voter", 6), "tally", "next")
+    # Poisoned hunter skips the gun prompt. A sheriff vote breaks a 1:1 tie.
+    play(page, "ballots", ("target", 3), ("voter", 4), ("target", 4), ("voter", 1))
+    assert "1.5票" in page.locator("#page").inner_text()
+    play(page, "tally")
+    assert page.locator('[data-do="seat"][data-value="2"]').is_disabled()
+    assert page.locator('[data-do="seat"][data-value="3"]').is_disabled()
+    play(page, "end", ("winner", "狼人"), "finish")
+    result = download_report(page)
+    assert result["event_id"] == seed["event_id"]
+    assert result["judge"] == seed["judge"]
+    assert result["players"][0] == {"name": "甲2", "role": "守卫"}
+    assert any("毒杀" in item for item in result["timeline"])
+    assert not any("猎人带走" in item for item in result["timeline"])
+    play(page, "image")
+    assert page.locator("dialog img").first.evaluate("(el)=>el.complete && el.naturalWidth>0")
+
+
+def main():
+    with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
+        channel = os.getenv("SWV_BROWSER_CHANNEL", "chromium")
+        browser = playwright.chromium.launch(channel=None if channel == "chromium" else channel)
+        errors = []
+        requests = []
+        try:
+            for width, exercise in ((320, standalone), (390, event_copy)):
+                page = browser.new_page(
+                    viewport={"width": width, "height": 816}, is_mobile=True, has_touch=True, offline=True
+                )
+                page.set_default_timeout(8_000)
+                page.on("pageerror", errors.append)
+                page.on("request", lambda req: requests.append(req.url.split(":")[0]))
+                if exercise == event_copy:
+                    event_copy(page, Path(folder))
+                else:
+                    standalone(page)
+                page.close()
+            assert not errors, errors
+            assert not ({"http", "https"} & set(requests)), requests
+            print("PASS offline paper judge, draft recovery, skills, voting, validated export and images")
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    main()

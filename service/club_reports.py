@@ -1,0 +1,162 @@
+"""Validation and post-game summaries for the club's physical 12-seat board."""
+
+import json
+import re
+from collections import Counter, defaultdict
+
+from engine.config import GAME_BOARDS
+
+
+BOARD = "预女猎守"
+_ROLES = Counter(GAME_BOARDS["12人标准预女猎守"])
+_FIELDS = {"schema", "event_id", "board", "judge", "players", "winner", "timeline"}
+_NAME = re.compile(r"[一-鿿㐀-䶿a-zA-Z0-9_-]{1,16}")
+MAX_REPORT_BYTES = 256 * 1024
+
+
+def validate_name(name: str) -> str:
+    """Keep one exact spelling for registration, seating and statistics."""
+    if type(name) is not str or not _NAME.fullmatch(name):
+        raise ValueError("昵称限 1 至 16 个汉字、英文字母、数字、下划线或短横线。")
+    return name
+
+
+def validate_report(report: dict) -> dict:
+    """Check a terminal record and detach the returned value from mutable input.
+
+    The judge confirms the outcome. Free-form notes cannot establish who won,
+    which players attended, or who may archive a report for this event.
+    """
+    if type(report) is not dict or report.keys() != _FIELDS:
+        raise ValueError("战报字段不完整或包含额外内容。")
+    if type(report["schema"]) is not int or report["schema"] != 1:
+        raise ValueError("不支持此战报版本。")
+    event_id = report["event_id"]
+    if type(event_id) is not str or not re.fullmatch(r"[0-9a-f]{16}", event_id):
+        raise ValueError("活动编号应为 16 位小写十六进制字符。")
+    if (type(report["board"]) is not str or report["board"] != BOARD
+            or type(report["winner"]) is not str or report["winner"] not in ("好人", "狼人")):
+        raise ValueError("请选择预女猎守板子，并由法官确认好人或狼人获胜。")
+
+    seated = report["players"]
+    if type(seated) is not list or len(seated) != 12:
+        raise ValueError("战报需要按座位顺序记录 12 名玩家。")
+    names = {validate_name(report["judge"])}
+    players = []
+    for player in seated:
+        if type(player) is not dict or player.keys() != {"name", "role"}:
+            raise ValueError("每个座位只需记录昵称和身份。")
+        name = validate_name(player["name"])
+        if name in names:
+            raise ValueError("玩家与法官的昵称不能重复。")
+        names.add(name)
+        role = player["role"]
+        if type(role) is not str or role not in _ROLES:
+            raise ValueError("玩家身份不属于预女猎守板子。")
+        players.append({"name": name, "role": role})
+    if Counter(player["role"] for player in players) != _ROLES:
+        raise ValueError("请核对身份，四名狼人、四名平民、预言家、女巫、猎人和守卫各一名。")
+
+    timeline = report["timeline"]
+    if type(timeline) is not list or len(timeline) > 160:
+        raise ValueError("战报时间线最多记录 160 条。")
+    for entry in timeline:
+        if (type(entry) is not str or not 1 <= len(entry) <= 120 or not entry.strip()
+                or not entry.replace("　", " ").isprintable() or "<" in entry or ">" in entry):
+            raise ValueError("每条记录限 1 至 120 个可见字符，请去掉换行、控制符和尖括号。")
+    return {**report, "players": players, "timeline": timeline.copy()}
+
+
+def _unique_object(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("战报字段重复。")
+        obj[key] = value
+    return obj
+
+
+def parse_report(data: bytes) -> dict:
+    """Accept only a bounded UTF-8 JSON export with no ambiguous fields."""
+    if type(data) is not bytes or not data or len(data) > MAX_REPORT_BYTES:
+        raise ValueError("请选择有效的 JSON 战报文件，大小须在 256 KiB 以内。")
+    try:
+        parsed = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_object)
+    except (ValueError, RecursionError):
+        raise ValueError("无法读取战报，请检查 UTF-8 编码、JSON 格式和重复字段。") from None
+    return validate_report(parsed)
+
+
+def battle_text(report: dict) -> str:
+    """Post-game plaintext for copying, including all revealed seats in order."""
+    game = validate_report(report)
+    lines = [f"硅基狼村 · {game['board']} · {game['winner']}获胜", f"法官　{game['judge']}", "", "终局身份"]
+    for seat, player in enumerate(game["players"], 1):
+        lines.append(f"{seat:02} 号　{player['name']} · {player['role']}")
+    if game["timeline"]:
+        lines.extend(["", "对局时间线", *game["timeline"]])
+    return "\n".join(lines)
+
+
+def _record() -> dict:
+    return {"games": 0, "wins": 0, "losses": 0, "win_rate": None}
+
+
+def _score(record, won):
+    record["games"] += 1
+    record["wins"] += int(won)
+    record["losses"] += int(not won)
+    record["win_rate"] = round(record["wins"] * 100 / record["games"], 1)
+
+
+def _member() -> dict:
+    return {
+        **_record(), "judged": 0, "titles": [], "roles": {},
+        "sides": {"好人": _record(), "狼人": _record()},
+    }
+
+
+def statistics(reports: list[dict]) -> dict:
+    """Count completed events once. Judge assignments never affect win rates.
+
+    Each participant's sample count and wins are tracked overall, by side and
+    by role. Rates are percentages rounded to one decimal, or None when absent.
+
+    All tied leaders share a title. Awards use recorded counts, so an unlogged
+    action or an inferred interpretation of the timeline cannot influence them.
+    """
+    if type(reports) is not list:
+        raise ValueError("请选择一组终局战报。")
+    seen = set()
+    players = defaultdict(_member)
+    wins = {"好人": 0, "狼人": 0}
+    for raw in reports:
+        game = validate_report(raw)
+        if game["event_id"] in seen:
+            raise ValueError("活动编号重复，请先核对归档。")
+        seen.add(game["event_id"])
+        winner = game["winner"]
+        wins[winner] += 1
+        players[game["judge"]]["judged"] += 1
+        for player in game["players"]:
+            member = players[player["name"]]
+            role = player["role"]
+            side = "狼人" if role == "狼人" else "好人"
+            won = side == winner
+            _score(member, won)
+            _score(member["sides"][side], won)
+            _score(member["roles"].setdefault(role, _record()), won)
+
+    titles = {}
+    for title, count in (
+        ("幕后功臣", lambda p: p["judged"]),
+        ("常驻村民", lambda p: p["games"]),
+        ("狼队劳模", lambda p: p["sides"]["狼人"]["games"]),
+    ):
+        best = max(map(count, players.values()), default=0)
+        if best:
+            leaders = sorted(name for name, p in players.items() if count(p) == best)
+            titles[title] = leaders
+            for name in leaders:
+                players[name]["titles"].append(title)
+    return {"games": len(seen), "wins": wins, "players": dict(players), "titles": titles}

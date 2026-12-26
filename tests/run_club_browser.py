@@ -1,0 +1,151 @@
+"""Exercise the group entrance, private judge frame and archive without a model or remote repository."""
+
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+from playwright.sync_api import sync_playwright
+
+from run_local_browser import ROOT, wait_for_server
+
+
+def exercise(page, url, folder):
+    def click(label):
+        page.get_by_text(label, exact=True).first.click()
+
+    def check(text):
+        page.get_by_text(text, exact=False).first.wait_for()
+        assert not page.locator("[data-testid=stException]").count()
+
+    def shot(label):
+        if output := os.getenv("SWV_DEMO_SHOTS"):
+            page.wait_for_timeout(500)
+            page.screenshot(path=Path(output) / (label + ".png"))
+        assert page.locator("[data-testid=stMain]").first.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+
+    page.set_default_timeout(18000)
+    page.goto(url, wait_until="domcontentloaded")
+    page.get_by_role("link", name="线下俱乐部").click()
+    check("体验一场组局")
+    shot("club-entry")
+    click("体验一场组局")
+    check("加入候补")
+    shot("club-signup")
+    click("加入候补")
+    check("模拟青禾临时退出")
+    click("模拟青禾临时退出")
+    check("正选第 12 位")
+    click("法官")
+    click("法官台")
+    check("锁定名单并开局")
+    page.get_by_role("button", name="锁定名单并开局").click()
+    check("夜间行动只存在法官设备")
+    inner = page.frame_locator('iframe[title="实体牌法官助手"]')
+
+    def press(key, val=None):
+        selector = f'[data-do="{key}"]'
+        if val is not None:
+            selector += f'[data-value="{val}"]'
+        inner.locator(selector).first.click()
+
+    inner.locator('[data-do="start"]').wait_for()
+    shot("club-desk")
+    with page.expect_download() as info:
+        page.get_by_text("下载离线法官助手", exact=True).first.click()
+    file = folder / "judge.html"
+    info.value.save_as(file)
+    offline = page.context.new_page()
+    offline.goto(file.as_uri())
+    offline.locator('[data-do="start"]').click()
+    offline.locator('[data-do="seat"]').first.wait_for()
+    offline.close()
+    press("start")
+    for seats, target in [([1], 2), ([3, 4, 5, 6], 7), ([7], None), ([8], 3), ([9], None)]:
+        for n in seats:
+            press("seat", n)
+        press("identify")
+        if target:
+            press("seat", target)
+        press("next")
+    press("skip")
+    press("next")
+    press("end")
+    press("winner", "好人")
+    press("finish")
+    check("确认归档到俱乐部")
+    press("image")
+    inner.locator("dialog img").first.wait_for()
+    inner.locator("dialog button").first.click()
+    click("确认归档到俱乐部")
+    check("已归档。打开")
+    click("复盘")
+    check("保存战报 JSON")
+    click("战绩")
+    check("全部年份 · 2 局")
+    shot("club-stats")
+    click("退出体验")
+    check("体验一场组局")
+    print(
+        "PASS signup, standby, promotion, judge handoff, offline download, night, PNG, archive and totals"
+    )
+
+
+def main():
+    with TemporaryDirectory() as temp, socket.socket() as sock:
+        root = Path(temp)
+        for pkg in ("agent", "engine", "service", "storage", "ui"):
+            shutil.copytree(ROOT / pkg, root / pkg, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        shutil.copyfile(ROOT / "app.py", root / "app.py")
+        (root / ".streamlit").mkdir()
+        shutil.copyfile(ROOT / ".streamlit" / "config.toml", root / ".streamlit" / "config.toml")
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "streamlit",
+                "run",
+                "app.py",
+                "--server.address=127.0.0.1",
+                "--server.port=" + str(port),
+                "--server.headless=true",
+                "--browser.gatherUsageStats=false",
+                "--server.fileWatcherType=none",
+            ],
+            cwd=root,
+            env=dict(os.environ, HOME=temp, USERPROFILE=temp),
+            stdout=subprocess.DEVNULL,
+        )
+        try:
+            wait_for_server(proc, port)
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(channel=os.getenv("SWV_BROWSER_CHANNEL") or None)
+                page = browser.new_context(
+                    viewport={"width": 390, "height": 844},
+                    has_touch=True,
+                    is_mobile=True,
+                    color_scheme="dark",
+                ).new_page()
+                page.on("pageerror", lambda err: print("ERR", str(err)[:120]))
+                try:
+                    exercise(page, f"http://127.0.0.1:{port}/", root)
+                except Exception:
+                    print("Last demo screen", page.locator("body").inner_text()[-390:])
+                    for f in page.frames[1:]:
+                        print(f.name, f.locator("body").inner_text(timeout=1000)[-230:])
+                    raise
+                finally:
+                    browser.close()
+        finally:
+            proc.terminate()
+            proc.wait(timeout=12)
+
+
+if __name__ == "__main__":
+    main()
