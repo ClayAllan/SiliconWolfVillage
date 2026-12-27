@@ -192,6 +192,11 @@
 - [#110](https://github.com/ClayAllan/SiliconWolfVillage/pull/110) shipped from reviewed `129664fa1db6944e2eda3384594e3618a6645472` ([PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52011679878), 458 tests on each of Python 3.11, 3.12 and 3.14) to `7f4da015cedd0e1a6c04a56f1715dbaa903d5550` ([main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52012024978), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52012238315)).
 - [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up moves personal signup controls above the roster, groups member and Owner settings, and binds judge actions to the selected event. Retains the separate Owner identity, existing permissions and data formats. See the linked PR for SHA, CI, review and deployment evidence. WeChat and group-device acceptance remain open.
 
+### 2026-12-27 — Member-created meetups
+
+- [#111](https://github.com/ClayAllan/SiliconWolfVillage/pull/111) shipped from reviewed `a44af3efa7d7d398508ac569b57d99c16576ea5d` ([PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52020611100), 461 tests per Python version) to `2fb1b6a59bb00bea09ab7366cfb67c9c3d3a285f` ([main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52020977125), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52021173273), [hosted demo](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8105557378)).
+- [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) under DEC-015 allows members to publish and adjust their own open events. Optional creator metadata on active club records grants no judge or reopening powers. Legacy tables remain organizer-managed. See the linked PR and Issue for exact verification and deployment results. WeChat and group-device checks remain open.
+
 ## Append new entries
 
 For each meaningful milestone, record:

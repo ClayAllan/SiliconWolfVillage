@@ -187,10 +187,99 @@ class ClubTest(TestCase):
         self.club.set_organizer(self.admin, actor.name, False)
         with self.assertRaises(PermissionError):
             self.club.manage(actor, self.event, "取消活动")
-        with self.assertRaises(PermissionError):
-            self.club.create(actor, *old)
+        own = self.club.create(actor, *old)
+        self.assertIn(own, self.club.view(actor)["created_events"])
         self.assertFalse(self.club.view(actor)["can_organize"])
         self.assertEqual(self.view()["queue"], [actor.name])
+
+    def test_member_publish_and_manage_only_own_open_event(self):
+        creator, other = self.people[:2]
+        details = ("2027-01-04 18:30", "另一桌")
+        for actor in (None, Identity("", self.group), Identity(creator.name, other.key)):
+            with self.assertRaises(PermissionError):
+                self.club.create(actor, *details)
+        self.assertEqual(self.club.view(creator)["created_events"], [])
+        eid = self.club.create(creator, *details)
+        view = self.club.view(creator)
+        self.assertEqual(view["created_events"], [eid])
+        self.assertFalse(view["can_organize"])
+        self.assertNotIn("creator", self.club.view(other)["events"][eid])
+        self.assertEqual(self.club.view(other)["created_events"], [])
+        self.assertIsNone(view["events"][eid]["judge"])
+        self.assertEqual(view["events"][eid]["queue"], [])
+        self.club.signup(other, eid, "确定参加")
+        self.club.signup(self.judge, eid, "担任法官")
+        for actor in (other, self.judge):
+            with self.assertRaises(PermissionError):
+                self.club.reschedule(actor, eid, *details, previous=details)
+            for action in ("解除法官", "取消活动"):
+                with self.assertRaises(PermissionError):
+                    self.club.manage(actor, eid, action)
+        self.club.reschedule(creator, eid, "2027-01-05 19:00", "新厅", previous=details)
+        before = self.club.view(creator)["events"][eid]
+        self.assertEqual((before["place"], before["queue"]), ("新厅", [other.name]))
+        self.club.manage(creator, eid, "解除法官", previous=before)
+        self.club.signup(other, eid, "担任法官")
+        for action in ("解除法官", "取消活动"):
+            with self.assertRaises(ValueError):
+                self.club.manage(creator, eid, action, previous=before)
+        self.assertEqual(self.club.view(creator)["events"][eid]["judge"], other.name)
+        self.club.manage(creator, eid, "取消活动")
+        cancelled = self.club.store.read()["events"][eid]
+        self.assertEqual(cancelled["status"], "已取消")
+        self.assertNotIn("creator", cancelled)
+
+    def test_creator_lock_race_reopen_revocation_and_archive(self):
+        creator = self.people[-1]
+        self.club.set_organizer(self.admin, creator.name, True)
+        self.event = self.club.create(creator, "2027-01-05 18:30", "新厅")
+        self.club.set_organizer(self.admin, creator.name, False)
+        self.club.signup(self.judge, self.event, "担任法官")
+        for person in self.people[:12]:
+            self.club.signup(person, self.event, "确定参加")
+        roster = self.view()["queue"]
+        with self.assertRaises(ValueError):
+            self.club.start(creator, self.event, roster)
+        stale = self.club.store.read()
+        self.club.start(self.judge, self.event, roster)
+        fresh = self.club.store.read()
+
+        def retry(mutate):
+            mutate(stale)
+            return mutate(fresh)
+
+        with patch.object(self.club.store, "update", side_effect=retry), self.assertRaises(PermissionError):
+            self.club.manage(creator, self.event, "取消活动")
+        self.assertEqual(fresh, self.club.store.read())
+        for action in ("重新开放", "解除法官", "取消活动"):
+            with self.assertRaises(PermissionError):
+                self.club.manage(creator, self.event, action)
+        old = ("2027-01-05 18:30", "新厅")
+        with self.assertRaises(PermissionError):
+            self.club.reschedule(creator, self.event, *old, previous=old)
+        delegate = self.people[0]
+        self.club.set_organizer(self.admin, delegate.name, True)
+        self.club.manage(delegate, self.event, "重新开放", previous=self.view())
+        self.club.reschedule(creator, self.event, old[0], "大厅", previous=old)
+        self.club.start(self.judge, self.event, roster)
+        report = dict(
+            schema=1, board="预女猎守", judge=self.judge.name, event_id=self.event,
+            winner="狼人", timeline=[],
+            players=[dict(name=n, role=r) for n, r in zip(roster, GAME_BOARDS[DEFAULT_BOARD])],
+        )
+        with self.assertRaises(ValueError):
+            self.club.finish(creator, self.event, report)
+        self.club.finish(self.judge, self.event, report)
+        self.assertNotIn("creator", self.club.store.read()["events"][self.event])
+
+    def test_creator_metadata_validation(self):
+        self.assertNotIn("creator", self.club.store.read()["events"][self.event])
+        for extra in ({"creator": None}, {"creator": []}, {"creator": ""}, {"creator": "未注册"},
+                      {"creator": self.judge.name, "admin": True}):
+            data = self.club.store.read()
+            data["events"][self.event].update(extra)
+            with self.assertRaises(ValueError):
+                validate(data)
 
     def test_delegate_reopens_for_substitution_without_archive_rights(self):
         actor = self.people[0]
@@ -345,7 +434,7 @@ class ClubTest(TestCase):
         self.assertNotIn(self.group, str(data))
         self.assertIsInstance(data["members"], list)
         with self.assertRaises(PermissionError):
-            self.club.create(self.people[0], "2027-01-04 18:30", "another")
+            self.club.create(p, "2027-01-04 18:30", "another")
         with self.assertRaises(PermissionError):
             self.club.reset_password(self.people[0], p.name, "abcdefgh")
 

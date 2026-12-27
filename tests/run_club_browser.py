@@ -35,6 +35,21 @@ def exercise(page, url, folder):
     click("查看示例")
     check("加入候补")
     shot("club-signup")
+    # Publish alongside the seeded table, then cancel only the new one.
+    click("发布新活动")
+    page.get_by_label("集合地点", exact=True).fill("模拟新场")
+    click("发布活动")
+    check("我发起的")
+    check("模拟新场")
+    click("调整本次活动")
+    check("保存时间和地点")
+    shot("club-created")
+    page.locator('[data-testid="stSelectbox"]').filter(has_text="其他操作").get_by_role("combobox").click()
+    page.get_by_role("option", name="取消活动", exact=True).click()
+    click("确认取消活动")
+    click("确认调整")
+    check("活动已取消")
+    check("加入候补")
     # Keep the change panel open as the previous status notice disappears.
     page.set_viewport_size({"width": 320, "height": 760})
     click("先待定")
@@ -145,7 +160,7 @@ def exercise(page, url, folder):
     click("退出体验")
     check("查看示例")
     print(
-        "PASS signup, delegated reopening, promotion, relock, offline download, night, PNG, archive and totals"
+        "PASS member publishing, cancellation, signup, delegated reopening, promotion, relock, offline download, night, PNG, archive and totals"
     )
 
 

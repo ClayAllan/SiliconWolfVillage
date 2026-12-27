@@ -64,6 +64,28 @@ class ClubUITest(TestCase):
             self.assertNotIn("重新开放报名", [b.label for b in app.button])
             self.assertIn("保存时间和地点", [b.label for b in app.button])
 
+    def test_member_publishes_first_event_and_changes_judge(self):
+        owner = Identity("", "XZ1_456-k9E")
+        club = Club(MemoryStore(empty_club()), "Ab3-Gh7_90M", owner.key)
+        creator, judge = [club.register(club.group, name, "my-fixture") for name in ("夜枭", "白鹭")]
+        with patch("ui.club_ui._configured", return_value=club):
+            app = self.start()
+            app.text_input[0].set_value(creator.name)
+            app.text_input[1].set_value("my-fixture")
+            self.click(app, "成员登录")
+            app.text_input[0].set_value("测试棋室")
+            self.click(app, "发布活动")
+            eid, = club.view(creator)["created_events"]
+            self.assertIn("我要参加", [b.label for b in app.button])
+            self.assertIn("保存时间和地点", [b.label for b in app.button])
+            club.signup(judge, eid, "担任法官")
+            self.click(app, "刷新")
+            self.assertNotIn("进入法官台", [b.label for b in app.button])
+            next(b for b in app.selectbox if b.label == "其他操作").select("更换法官").run()
+            next(c for c in app.checkbox if c.label == "确认更换法官").check().run()
+            self.click(app, "确认调整")
+            self.assertIsNone(club.view(creator)["events"][eid]["judge"])
+
     def test_two_sessions_registration_privilege_and_revocation(self):
         group = "Ab3-Gh7_90M"
         admin_key = "XZ1_456-k9E"
@@ -86,7 +108,8 @@ class ClubUITest(TestCase):
             self.click(player, "注册账号")
             self.assertNotIn("club_new_key", player.session_state)
             self.assertNotEqual(player.session_state["club_identity"].key, "test-member")
-            self.assertNotIn("发布活动", [b.label for b in player.button])
+            self.assertIn("发布活动", [b.label for b in player.button])
+            self.assertNotIn("保存时间和地点", [b.label for b in player.button])
             self.click(player, "我要参加")
             self.click(admin, "刷新")
             self.assertTrue(any("夜枭" in x.proto.body for x in admin.get("html")))
@@ -105,7 +128,8 @@ class ClubUITest(TestCase):
             self.assertEqual((event["place"], event["queue"]), ("新的棋室", ["夜枭"]))
             self.click(admin, "撤销 夜枭 的代管权限")
             self.click(player, "刷新")
-            self.assertNotIn("发布活动", [b.label for b in player.button])
+            self.assertIn("发布活动", [b.label for b in player.button])
+            self.assertNotIn("保存时间和地点", [b.label for b in player.button])
             player.segmented_control[0].set_value("我的").run()
             self.click(player, "退出登录")
             player.text_input[0].set_value("夜枭")
