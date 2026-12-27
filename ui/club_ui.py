@@ -185,8 +185,6 @@ def _example():
         who = people[perspective]
     elif mode == "auto" and people.get("练习"):
         who = people["席位"][0]
-    elif mode == "auto" and people.get("练习"):
-        who = people["席位"][0]
     elif mode == "auto" and ss.get("club_hosting") == eid:
         # The fragment owns the selector while playing. Navigation outside it
         # still uses the selected participant, even after a manual seat change.

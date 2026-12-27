@@ -992,7 +992,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     const voters = election ? electorate(s).filter(i => !s.candidates.includes(i)) :
       live.filter(i => !s.pk || !s.targets.includes(i));
     const allowed = election ? s.candidates.filter(i => !s.withdrawn.includes(i)) : live;
-    if (!voters.length || s.targets.length < (election || s.pk ? 2 : 1) ||
+    if ((!voters.length && s.phase !== "runoffWords") || s.targets.length < (election || s.pk ? 2 : 1) ||
         (!s.pk && s.targets.length !== allowed.length) ||
         s.targets.some(i => !allowed.includes(i)) || new Set(s.targets).size !== s.targets.length ||
         s.ballots.length !== voters.length || new Set(s.ballots).size !== voters.length ||
@@ -1038,10 +1038,11 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   function runoffWords() {
     const speaker = state.targets[state.speechIndex];
     const upcoming = state.targets[state.speechIndex+1];
+    const runoff = state.ballots.length > 0;
     return heading("放逐 PK 发言",seatList(state.targets) + "平票，依次发言。") +
       panel('<strong class="pk-seat">' + label(speaker) + '</strong>' +
-        caption(state.names[speaker-1]) + caption(upcoming ? "下一位 · " + label(upcoming) : "发言后由其余在场玩家复投")) +
-      timer() + next(upcoming ? "下一位发言" : "发言结束，开始复投") +
+        caption(state.names[speaker-1]) + caption(upcoming ? "下一位 · " + label(upcoming) : runoff ? "发言后由其余在场玩家复投" : "全员平票，无人可复投")) +
+      timer() + next(upcoming ? "下一位发言" : runoff ? "发言结束，开始复投" : "发言结束，无人放逐") +
       button("explode","狼人自爆","warn full");
   }
 
@@ -1068,7 +1069,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     const candidates = state.targets.map(i => button("target",i + "号",state.target === i ? "chosen" : "",i));
     const total = Object.keys(state.votes).length;
     const eligible = state.ballots.filter(i => i !== state.target);
-    const canRunoff = !state.pk && tied.length > 1 && (election || living().length > tied.length);
+    const canRunoff = !state.pk && tied.length > 1;
     const submit = canRunoff ? "确认平票，进入 PK" :
       leader ? "确认" + result : election ? "确认流警" : "确认无人放逐";
     return heading(election ? "警长" + (state.pk ? " PK " : "竞选") + "投票" :
@@ -1094,7 +1095,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       if (tied.length > 1 && !state.pk) {
         startVote("election", tied, state.ballots, true);
       } else setSheriff(leader);
-    } else if (tied.length > 1 && !state.pk && living().length > tied.length) {
+    } else if (tied.length > 1 && !state.pk) {
       const order = tied.sort((a,b) => a-b);
       log(seatList(order) + "平票，进入放逐 PK");
       startVote("vote",order,living().filter(i => !order.includes(i)),true);
@@ -1289,7 +1290,11 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     } else if (state.phase === "runoffWords") {
       log(label(state.targets[state.speechIndex]) + "放逐 PK 发言结束");
       if (++state.speechIndex < state.targets.length) go("runoffWords");
-      else go("ballot");
+      else if (state.ballots.length) go("ballot");
+      else {
+        log("平票后无人可复投，无人放逐");
+        resolve("night");
+      }
     } else if (state.phase === "wolfWords") {
       log(label(state.exploded) + "自爆遗言结束");
       announce();

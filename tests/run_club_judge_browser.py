@@ -218,6 +218,27 @@ def exile_runoff(page: Page):
     assert draft(page)["state"]["dead"] == [4]
 
 
+def all_tied(page: Page):
+    page.goto((ROOT / "ui/club_judge/index.html").as_uri())
+    page.locator('[data-config="size"]').select_option("8")
+    play(page, "start", 1, 2, "identify", "next", 5, "identify", "next",
+         6, "identify", 1, "next", 7, "identify", "next", "next", "ballots")
+    for voter in range(1, 9):
+        play(page, ("target", voter % 8 + 1), ("voter", voter))
+    play(page, "tally")
+    assert draft(page)["state"]["ballots"] == []
+    page.reload()
+    play(page, "unlock", "explode", 1, "applyDay")
+    assert draft(page)["state"]["day"] == 2
+    play(page, "undo", "undo")
+    for seat in range(1, 9):
+        assert page.locator(".pk-seat").inner_text().startswith(str(seat))
+        play(page, "next")
+    state = draft(page)["state"]
+    assert state["day"] == 2 and state["dead"] == []
+    assert any("无人可复投" in line for line in state["timeline"])
+
+
 def offline_voice(page: Page, directory: Path):
     from ui.club_voice import _bank
 
@@ -532,7 +553,7 @@ def main():
         requests = []
         try:
             for width, exercise in ((320, stage_layout), (390, stage_layout), (1024, stage_layout), (320, standalone), (320, ballot_recovery), (390, event_copy),
-                                    (320, smaller_boards), (320, digital_frame), (320, pause_and_privacy), (320, exile_runoff), (320, offline_voice)):
+                                    (320, smaller_boards), (320, digital_frame), (320, pause_and_privacy), (320, exile_runoff), (320, all_tied), (320, offline_voice)):
                 page = browser.new_page(
                     viewport={"width": width, "height": 816}, is_mobile=True, has_touch=True, offline=True
                 )

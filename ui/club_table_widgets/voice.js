@@ -217,7 +217,9 @@ function mount(root) {
       kind === "reminder" ? [{text:"请按口令完成操作。", clips:reminderBank ? ["reminder"] : []}] :
       kind === "clock" ? [{text:"发言还剩十秒。", clips:["clock"]}] : data.lines;
     if (kind === "resume") {
-      lines = lines.filter(line => !line.clips.includes("dark")).map(line => ({
+      // A new night can share its prompt with the previous day's outcome.
+      // After a break only the current actor should open their eyes.
+      lines = lines.slice(-1).map(line => ({
         text:line.text.split("请闭眼。").at(-1), clips:line.clips.filter(id => !id.endsWith("Off")),
       }));
     }
