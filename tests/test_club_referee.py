@@ -29,6 +29,8 @@ class RefereeTests(unittest.TestCase):
     def answer(self, action, values=None, default=0):
         for s in self.actors(action):
             self.act(s, action, (values or {}).get(s, default))
+            if action == "wolf":
+                break
 
     def advance(self):
         turn = self.r.turn
@@ -39,11 +41,12 @@ class RefereeTests(unittest.TestCase):
     def night(self, kill=0, guard=0, witch=("skip", None), check=5):
         for phase, action, value in [
             ("guard", "guard", guard), ("wolf", "wolf", kill), ("witch", *witch),
-            ("seer", "seer", check), ("hunter", None, None),
+            ("seer", "seer", check), ("hunter", "ack_hunter", None),
         ]:
             self.assertEqual(self.r.phase, phase)
-            if action:
-                self.answer(action, default=value)
+            self.answer(action, default=value)
+            if phase == "seer":
+                self.answer("ack_seer", default=None)
             self.advance()
 
     def speeches(self, phase):
@@ -96,26 +99,32 @@ class RefereeTests(unittest.TestCase):
         self.assertFalse(self.r.tick(self.now + 999))
         self.assertEqual(self.r.phase, "wolf")
 
-    def test_secret_intents_dont_vote_and_secret_night_choices(self):
+    def test_first_valid_kill_locks_for_pack_and_preserves_secret_night_choices(self):
         self.act(12, "guard", 7)
         self.advance()
-        before = self.view()
-        self.act(1, "intent", 6)
-        self.assertFalse(self.view(1)["submitted"])
-        self.assertIn("意向为6号", str(self.view(2)["private"]))
-        self.assertIn("意向为6号", str(self.view(2)["notes"]))
+        observers = {s: self.view(s) for s in [None, *SEATS[4:]]}
+        self.assertFalse(self.actors("intent"))
+        self.assertEqual(self.actors("wolf"), [1, 2, 3, 4])
+        for seat, action, value in [(1, "intent", 7), (5, "wolf", 6), (2, "wolf", True),
+                                    (3, "wolf", 13), (4, "wolf", None)]:
+            with self.assertRaises(ValueError):
+                self.act(seat, action, value)
         self.assertEqual(self.view(2)["marks"], {1: "狼队", 3: "狼队", 4: "狼队"})
-        for who in (None, 5, 9, 12):
-            self.assertFalse(self.view(who)["marks"] or self.view(who)["notes"])
-        self.assertEqual(before, self.view())
-        self.assertEqual(self.view(5)["private"], [])
-        with self.assertRaises(ValueError):
-            self.act(1, "intent", 7)
-        self.act(1, "wolf", 5)
-        with self.assertRaises(ValueError):
-            self.act(1, "wolf", 6)
-        self.answer("wolf", default=5)
+        self.act(3, "wolf", 5)
+        for s in range(1, 5):
+            self.assertTrue(self.view(s)["submitted"])
+            self.assertEqual(self.view(s)["result"], {"kind": "wolf", "target": 5})
+            self.assertIn("狼队最终刀口为5号", str(self.view(s)["notes"]))
+            self.assertFalse(self.view(s)["actions"])
+            with self.assertRaises(ValueError):
+                self.act(s, "wolf", 6)
+        for s, before in observers.items():
+            self.assertEqual(before, self.view(s))
+        self.assertEqual([line for line in self.r.timeline if "狼队落刀" in line],
+                         ["第1天 · 狼队落刀 · 3号确认刀口为5号。"])
+        self.assertFalse(self.r.tick(self.now + 23.99))
         self.advance()
+        self.assertFalse(self.view(1)["marks"] or self.view(1)["result"] or self.view(1)["notes"])
         self.assertIn("刀口为5号", str(self.view(10)["private"]))
         self.assertFalse(self.view()["private"])
         self.assertNotIn("刀口为5号", str(self.view(12)))
@@ -133,10 +142,14 @@ class RefereeTests(unittest.TestCase):
         self.assertEqual(self.view(9)["marks"], {2: "狼人"})
         self.assertFalse(any(self.view(s)["marks"] for s in SEATS if s != 9))
         self.assertNotIn("查验2号", str(self.view(4)))
+        self.act(9, "ack_seer")
+        self.assertFalse(self.r.tick(self.now + 14.99))
         self.advance()
         self.assertIn("具备开枪能力", str(self.view(11)["private"]))
         self.assertFalse(self.view(9)["notes"])
         self.assertIn("具备开枪能力", str(self.view(11)["notes"]))
+        self.act(11, "ack_hunter")
+        self.assertFalse(self.r.tick(self.now + 9.99))
         self.advance()
         self.assertEqual(self.view()["public"], [])
         self.elect()
@@ -151,6 +164,127 @@ class RefereeTests(unittest.TestCase):
         self.advance()
         self.assertNotIn("刀口为6号", str(self.view(10)))
         self.assertFalse(self.actors("antidote"))
+
+    def test_late_empty_kill_is_visible_before_witch_and_cannot_be_changed(self):
+        self.act(12, "guard", 0)
+        self.advance()
+        self.now += 40
+        self.assertFalse(self.r.tick(self.now))
+        self.act(4, "wolf", 0)
+        self.assertEqual(self.view(2)["result"], {"kind": "wolf", "target": 0})
+        self.assertIn("狼队最终空刀", str(self.view(2)["private"]))
+        self.assertFalse(self.r.tick(self.now + 2.99))
+        with self.assertRaises(ValueError):
+            self.act(2, "wolf", 6)
+        self.assertTrue(self.r.tick(self.now + 3))
+        self.assertEqual(self.r.phase, "witch")
+        self.assertFalse(self.actors("antidote"))
+
+    def test_late_inspection_and_poisoned_hunter_wait_for_explicit_personal_ack(self):
+        self.act(12, "guard", 0)
+        self.advance()
+        self.act(1, "wolf", 11)
+        self.advance()
+        self.act(10, "poison", 11)
+        self.advance()
+        self.now += 60
+        turn = self.r.turn
+        public = self.view()
+        self.assertFalse(self.r.tick(self.now))
+        with self.assertRaises(ValueError):
+            self.act(9, "ack_seer")
+        self.act(9, "seer", 5)
+        self.assertEqual(self.r.turn, turn)
+        self.assertEqual(self.view(), public)
+        self.assertFalse(self.actors("seer"))
+        self.assertEqual(self.actors("ack_seer"), [9])
+        for s, action, value in [(9, "seer", 2), (9, "ack_seer", 0), (9, "ack_hunter", None),
+                                 (8, "ack_seer", None)]:
+            with self.assertRaises(ValueError):
+                self.act(s, action, value)
+        self.now += 180
+        self.assertFalse(self.r.tick(self.now))
+        self.assertFalse(self.view(9)["submitted"])
+        self.assertEqual(copy.deepcopy(self.r).view(9, self.now)["result"],
+                         {"kind": "seer", "target": 5, "camp": "好人"})
+        self.assertTrue(all(self.view(s)["result"] is None for s in [None, *SEATS] if s != 9))
+        self.act(9, "ack_seer")
+        self.assertEqual(self.r.phase, "hunter")
+        self.assertEqual(self.actors("ack_hunter"), [11])
+        self.assertEqual(self.view(11)["result"], {"kind": "hunter", "canShoot": False})
+        self.assertTrue(all(self.view(s)["result"] is None for s in [None, *SEATS] if s != 11))
+        self.assertIn("查验5号，结果为好人", str(self.view(9)["private"]))
+        for s, action, value in [(9, "ack_seer", None), (1, "ack_hunter", None),
+                                 (11, "ack_hunter", False), (11, "shoot", 1)]:
+            with self.assertRaises(ValueError):
+                self.act(s, action, value)
+        self.now += 100
+        self.assertFalse(self.r.tick(self.now))
+        self.assertEqual(self.view(11)["result"], {"kind": "hunter", "canShoot": False})
+        self.act(11, "ack_hunter")
+        self.assertEqual(self.r.phase, "join")
+        self.assertIsNone(self.view(11)["result"])
+        self.assertIn("不能开枪", str(self.view(11)["private"]))
+        self.elect()
+        self.assertFalse(self.actors("shoot"))
+
+    def test_confirmed_results_close_before_the_minimum_and_reset_next_night(self):
+        self.act(12, "guard", 0)
+        self.advance()
+        self.act(2, "wolf", 0)
+        self.advance()
+        self.act(10, "skip")
+        self.advance()
+        self.act(9, "seer", 1)
+        self.assertEqual(self.view(9)["result"], {"kind": "seer", "target": 1, "camp": "狼人"})
+        self.act(9, "ack_seer")
+        self.assertTrue(self.view(9)["submitted"])
+        self.assertFalse(self.view(9)["result"] or self.view(9)["notes"])
+        with self.assertRaises(ValueError):
+            self.act(9, "ack_seer")
+        self.advance()
+        self.assertEqual(self.view(11)["result"], {"kind": "hunter", "canShoot": True})
+        self.act(11, "ack_hunter")
+        self.assertTrue(self.view(11)["submitted"])
+        self.assertFalse(self.view(11)["result"] or self.view(11)["notes"])
+        with self.assertRaises(ValueError):
+            self.act(11, "ack_hunter")
+        self.advance()
+        self.elect()
+        self.discuss()
+        self.answer("vote")
+        self.act(12, "guard", 0)
+        self.advance()
+        self.assertFalse(self.view(1)["result"] or self.view(1)["submitted"])
+        self.act(3, "wolf", 0)
+        self.advance()
+        self.act(10, "skip")
+        self.advance()
+        self.assertFalse(self.view(9)["result"] or self.view(9)["notes"])
+        self.assertEqual(self.view(9)["marks"], {1: "狼人"})
+        self.assertEqual(self.actors("seer"), [9])
+        self.assertFalse(self.actors("ack_seer"))
+
+    def test_out_seer_and_hunter_keep_minimum_without_ack(self):
+        self.night(9, witch=("poison", 11))
+        self.elect()
+        self.advance()
+        self.speeches("last_words")
+        self.discuss()
+        self.answer("vote")
+        self.act(12, "guard", 0)
+        self.advance()
+        self.act(1, "wolf", 0)
+        self.advance()
+        self.act(10, "skip")
+        self.advance()
+        for phase, seat, minimum in (("seer", 9, 15), ("hunter", 11, 10)):
+            self.assertEqual(self.r.phase, phase)
+            self.assertEqual(self.view()["remaining"], minimum)
+            self.assertFalse(self.view(seat)["actions"] or self.view(seat)["notes"] or self.view(seat)["result"])
+            self.assertFalse(self.r.tick(self.now + minimum - .01))
+            self.advance()
+        self.assertEqual(self.r.phase, "speech")
 
     def test_double_protection_kills_and_dead_candidate_can_receive_badge(self):
         self.night(6, 6, ("antidote", 6))
@@ -296,12 +430,15 @@ class RefereeTests(unittest.TestCase):
         self.act(12, "guard", 0)
         self.advance()
         self.assertEqual(self.actors("wolf"), [1, 2, 3, 4])
-        self.answer("wolf")
+        self.act(1, "wolf", 0)
+        self.assertEqual(self.view(1)["result"], self.view(2)["result"])
         self.advance()
         self.act(10, "skip")
         self.advance()
         self.act(9, "seer", 5)
+        self.act(9, "ack_seer")
         self.advance()
+        self.assertFalse(self.actors("ack_hunter"))
         self.advance()
         self.assertNotIn(11, self.actors("join"))
         self.assertEqual(self.r.phase, "join")
@@ -339,8 +476,8 @@ class RefereeTests(unittest.TestCase):
         self.assertFalse(self.r.tick(self.now + 99))
         self.assertTrue(all(not self.view(s)["actions"] for s in SEATS))
         self.assertEqual(sum("放逐投票 · " in x for x in self.r.timeline), 4)
-        self.assertIn("狼队刀票", str(self.r.timeline))
-        self.assertNotIn("狼队刀票", str(self.view()["public"]))
+        self.assertIn("狼队落刀", str(self.r.timeline))
+        self.assertNotIn("狼队落刀", str(self.view()["public"]))
         self.assertLessEqual(max(map(len, self.r.timeline)), 120)
 
     def test_full_wolf_game_no_last_words_after_first_night(self):

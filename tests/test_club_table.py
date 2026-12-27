@@ -115,6 +115,63 @@ class TableTest(TestCase):
         with self.assertRaises(ValueError):
             self.club.reopen_table(self.owner, self.eid, previous=e, void=True)
 
+    def test_one_pack_decision_and_private_acknowledgments_survive_reconnect(self):
+        self.start()
+        self.deal()
+        self.act(self.host, "game:guard", 0)
+        self.now += 60
+        wolves = self.p[1:5]
+        tokens = [self.view(p)["token"] for p in wolves]
+        with self.assertRaises(ValueError):
+            self.act(wolves[0], "game:intent", 8)
+
+        def decide(i):
+            try:
+                self.act(wolves[i], "game:wolf", 9 + i, tokens[i])
+                return 9 + i
+            except ValueError:
+                return None
+
+        with ThreadPoolExecutor(4) as pool:
+            winners = [target for target in pool.map(decide, range(4)) if target]
+        self.assertEqual(len(winners), 1)
+        for p in wolves:
+            game = self.view(p)["game"]
+            self.assertEqual(game["result"], {"kind": "wolf", "target": winners[0]})
+            self.assertTrue(game["submitted"])
+            self.assertFalse(game["actions"])
+        self.assertIsNone(self.view(self.host, True)["game"]["result"])
+        self.assertIsNone(self.view(self.p[8])["game"]["result"])
+
+        self.now += 60
+        self.act(self.p[5], "game:poison", 8)
+        self.now += 60
+        seer, hunter = self.p[6:8]
+        stale = self.view(seer)["token"]
+        self.now += 100
+        self.act(seer, "game:seer", 2, stale)
+        with self.assertRaises(ValueError):
+            self.act(seer, "game:ack_seer", token=stale)
+        for actor, ack, expected in (
+            (seer, "game:ack_seer", dict(kind="seer", target=2, camp="狼人")),
+            (hunter, "game:ack_hunter", dict(kind="hunter", canShoot=False)),
+        ):
+            self.now += 100
+            self.assertEqual(self.view(actor)["game"]["result"], expected)
+            self.assertIsNone(self.view(self.host, True)["game"]["result"])
+            with self.assertRaises(ValueError):
+                self.act(self.host, ack)
+            self.act(self.owner, "pause")
+            self.now += 300
+            with self.assertRaises(ValueError):
+                self.act(actor, ack)
+            self.act(self.host, "resume")
+            self.assertEqual(self.view(actor)["game"]["result"], expected)
+            self.act(actor, ack)
+            with self.assertRaises(ValueError):
+                self.act(actor, ack)
+        self.assertEqual(self.view(self.host)["game"]["phase"], "join")
+
     def test_hidden_projection_reconnect_pause_and_restart(self):
         self.start()
         original = self.store.read()
@@ -142,8 +199,8 @@ class TableTest(TestCase):
             self.act(self.host, "game:guard", 0, guard["token"])
         self.act(self.host, "game:guard", 0)
         self.now += 60
-        self.act(self.p[1], "game:intent", 7)
-        self.assertTrue(any("意向" in x for x in self.view(self.p[2])["game"]["private"]))
+        self.act(self.p[1], "game:wolf", 7)
+        self.assertEqual(self.view(self.p[2])["game"]["result"], {"kind": "wolf", "target": 7})
         self.assertFalse(self.view(self.host, True)["game"]["private"])
         self.assertEqual(self.store.read(), original)
         for lost in (False, True):
@@ -223,7 +280,7 @@ class TableTest(TestCase):
                     game = v["game"]
                     for a in game["actions"]:
                         action = a["action"]
-                        if action in ("intent", "explode", "poison", "antidote"):
+                        if action in ("explode", "poison", "antidote"):
                             continue
                         choices = [c["value"] for c in a["choices"]]
                         value = 0 if 0 in choices else (choices or [None])[0]

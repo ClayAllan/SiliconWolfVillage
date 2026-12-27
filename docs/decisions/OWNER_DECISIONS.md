@@ -164,6 +164,15 @@
 - **Scope:** Presentation within DEC-016. No new access to other players' data, public-screen disclosures, retention or rules. Earlier private messages remain opt-in. The 60-second reminder for untimed choices is an implementation setting.
 - **Evidence:** Direct Owner approval of all three proposed directions and the three-mode/example update for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
 
+### DEC-018 — In-person night confirmations and one shared wolf decision
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27 UTC
+- **Owner decision:** For in-person automatic play and its example, require the seer to acknowledge the inspected seat and camp after choosing a target, and the hunter to acknowledge the nightly ability to shoot. Preserve minimum waits and empty windows for eliminated roles. Keep the later death action separate.
+- **Wolf team:** Adopt option B. Any wolf entitled to act that night may commit the agreed target or abstain for the whole pack. The first valid submission is final. Remove intent polling and individual knife votes. Show the decision and distinct teammate marks privately to eligible wolves. Preserve the final night of participation after self-destruction.
+- **Visibility:** Show self-destruction immediately to eligible wolves during the existing legal phases, with a second confirmation. Respect manual privacy mode, screen concealment and opt-in history. No new disclosures on public screens or over audio. No change to human judging, online rules or retention.
+- **Evidence:** Owner explicitly selected option B and approved the accompanying changes for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

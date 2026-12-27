@@ -227,6 +227,11 @@
 - Verified main `faeb1cac8fd84a2584b181ce5a41d086f9b80743` after [#117](https://github.com/ClayAllan/SiliconWolfVillage/pull/117), reviewed head `efbbad8593f877d9906b74ada03cd0e243a89c52`. [PR](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52147563137) and [main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52147878150) passed 496 tests per interpreter. [Smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52148115613) and [hosted check](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8126749471) passed.
 - Implement DEC-017 across all three hosting modes and their examples. Current-seat cues are separate from previous messages. The same opted-in speaker can give one anonymous reminder, recorded with the existing Sound voice and trimmed locally. No automatic choices or change to the data store. Chrome exercised the 320/390 px examples, desktop and mobile judge, private masking and the overdue guard window. See #104 for release checks and remaining on-device observations.
 
+### 2026-12-27 UTC — Automatic night confirmations ([#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104))
+
+- Verified main `36547f834e3bfac4d48fa70884b5c018eece5845` after [#118](https://github.com/ClayAllan/SiliconWolfVillage/pull/118), reviewed HEAD `b60831d88cc7fec0a8aff176ace198433c11c6c6`. [PR](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52157981237) and [main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52158684509) ran 497 tests per interpreter. [Smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52158953261) passed before the [authorized reboot and hosted check](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8128566895).
+- DEC-018 makes one eligible wolf's first valid choice final and keeps the seer and hunter waiting for personal acknowledgment. The shared example uses the same actions. Synthetic tests cover concurrent decisions, late confirmation, reconnection, pause and privacy. See #104 for release and hosted evidence. Group phone checks remain open.
+
 ## Append new entries
 
 For each meaningful milestone, record:
