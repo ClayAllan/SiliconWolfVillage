@@ -170,11 +170,15 @@ class TableTest(TestCase):
         before = self.store.read()
         self.deal()
         self.assertEqual(judge_seed(*args)["roles"], ROLES)
-        draft = dict(round_id=self.rid, seq=1, state={"phase": "night"})
+        draft = dict(round_id=self.rid, seq=1, base=0, writer="a"*24, state={"phase": "night"})
         judge_draft(*args, draft)
         judge_draft(*args, draft)
         self.assertEqual(judge_draft(self.connect(), *args[1:]), draft)
-        judge_draft(*args, dict(draft, seq=2, state=None))
+        cleared = dict(draft, seq=2, base=1, writer="b"*24, state=None)
+        judge_draft(*args, cleared)
+        with self.assertRaises(ValueError):
+            judge_draft(*args, dict(draft, seq=10))
+        self.assertEqual(judge_draft(*args), cleared)
         with self.assertRaises(ValueError):
             judge_draft(*args, draft)
         self.assertEqual(self.store.read(), before)
@@ -191,6 +195,16 @@ class TableTest(TestCase):
         self.assertEqual(self.event()["status"], "已归档")
         with self.assertRaises(PermissionError):
             judge_draft(*args)
+
+    def test_archive_keeps_first_and_last_turns_when_abstentions_exceed_limit(self):
+        from service.club_table import _report_lines
+        lines = [f"记录{i}" for i in range(1, 1026)]
+        self.assertEqual(_report_lines(lines[:1000]), lines[:1000])
+        report = _report_lines(lines)
+        self.assertEqual(len(report), 1000)
+        self.assertEqual(report[:499], lines[:499])
+        self.assertIn("共 26 条", report[499])
+        self.assertEqual(report[-500:], lines[-500:])
 
     def test_complete_game_failed_write_retry_without_duplicate_statistics(self):
         self.start()

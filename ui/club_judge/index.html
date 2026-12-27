@@ -185,7 +185,10 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   const VOID = -1;
   let state;
   let history = [];
-  let seq = 0;
+  // A remounted frame starts a new draft branch at the last saved revision.
+  const writer = digital ? Array.from(crypto.getRandomValues(new Uint8Array(12)),
+    n => n.toString(16).padStart(2, "0")).join("") : null;
+  let seq = 0, base = 0;
   let persist = true;
   let swap = 0;
   let remaining = 90;
@@ -216,7 +219,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   // so a delayed message cannot resurrect an old hand.
   function syncDraft(value) {
     try {
-      window.clubDraft({round_id: seed.round_id, seq: ++seq, state: value});
+      window.clubDraft({round_id: seed.round_id, seq: ++seq, writer, base, state: value});
       $("saving").textContent = value ? "同步至本场 · 服务重启后失效" : "已提交清除请求，电子牌不变";
       $("saving").className = "";
       return true;
@@ -246,7 +249,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
         if (!snapshot) return;
         if (snapshot.round_id !== seed.round_id || !Number.isSafeInteger(snapshot.seq) || snapshot.seq < 1)
           throw Error("wrong round");
-        seq = snapshot.seq;
+        base = seq = snapshot.seq;
         if (snapshot.state === null) return;
         draft = snapshot.state;
       } else {

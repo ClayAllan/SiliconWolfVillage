@@ -842,10 +842,13 @@ def render_club():
             club, people = ss.club_demo
             if "club_trial" in ss:
                 options = {f"{i:02} 号 · {p.name}": p for i, p in enumerate(people["席位"], 1)}
+                labels = list(options)
                 if ss.club_trial == "digital":
+                    # Put the judge next to the first seat on a short phone screen.
                     options["真人法官"] = people["法官"]
-                st.caption("模拟牌桌 · 可切换座位分别操作。正式局只能操作自己的座位。")
-                role = st.selectbox("切换模拟视角", list(options), key="club_trial_seat")
+                    labels.insert(1, "真人法官")
+                st.caption("模拟牌桌 · 可切换座位。正式局只能操作本人座位。")
+                role = st.selectbox("切换模拟视角", labels, key="club_trial_seat")
                 _inside(club, options[role], True)
                 return
             perspective = st.radio(

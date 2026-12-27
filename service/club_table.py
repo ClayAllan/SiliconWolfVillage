@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import secrets
 from threading import Lock, RLock
 from time import monotonic
@@ -199,6 +200,13 @@ def _access(club, who, eid, rid):
     return table, admin, "lost" if not table else table.stage
 
 
+def _report_lines(lines):
+    # A long run of repeated abstentions must not permanently block archiving.
+    if len(lines) <= 1000:
+        return lines
+    return [*lines[:499], f"第 500 至 {len(lines)-500} 条共 {len(lines)-999} 条记录因长度限制省略。", *lines[-500:]]
+
+
 def _archive(club, who, eid, table):
     # A terminal record is derived solely from authoritative in-memory state.
     def save(data, event):
@@ -208,7 +216,7 @@ def _archive(club, who, eid, table):
             raise PermissionError("已无本场访问权限。")
         report = validate_report(dict(schema=2, event_id=eid, judge=None, board=BOARD,
                                       players=table.players(), winner=table.game.winner,
-                                      timeline=table.game.timeline))
+                                      timeline=_report_lines(table.game.timeline)))
         _match(report, eid, event)
         data["reports"][eid] = report
         event.update(status="已归档")
@@ -291,9 +299,10 @@ def judge_draft(club, who, eid, rid, draft=None):
         table = club.tables.tables[eid]
         if draft is None:
             return copy.deepcopy(table.draft)
-        _require(type(draft) is dict and set(draft) == {"round_id", "seq", "state"}
+        _require(type(draft) is dict and set(draft) == {"round_id", "seq", "state", "writer", "base"}
                  and draft["round_id"] == rid and type(draft["seq"]) is int
-                 and 0 < draft["seq"] < 2**53
+                 and type(draft["base"]) is int and 0 <= draft["base"] < draft["seq"] < 2**53
+                 and type(draft["writer"]) is str and re.fullmatch("[0-9a-f]{24}", draft["writer"])
                  and (draft["state"] is None or type(draft["state"]) is dict))
         try:
             encoded = json.dumps(draft, ensure_ascii=False, allow_nan=False).encode("utf-8")
@@ -302,7 +311,13 @@ def judge_draft(club, who, eid, rid, draft=None):
         _require(len(encoded) <= 2 * 1024 * 1024, "法官草稿过大，请保留当前页面。")
         if table.draft and table.draft == draft:
             return
-        _require(not table.draft or draft["seq"] > table.draft["seq"], "另一页面已保存新进度，请刷新。")
+        # A fast series of clicks may coalesce into one frame. Accept skipped
+        # revisions only on the same branch, never a stale tab's newer counter.
+        old = table.draft
+        current = old["seq"] if old else 0
+        continuing = old and (draft["writer"], draft["base"]) == (old["writer"], old["base"])
+        _require(draft["seq"] > current and (continuing or draft["base"] == current),
+                 "另一页面已保存新进度，请刷新后核对。")
         table.draft = json.loads(encoded)
 
 

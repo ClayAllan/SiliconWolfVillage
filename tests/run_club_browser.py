@@ -80,7 +80,7 @@ def exercise(page, url, folder):
     click("我的")
     check("我的账号")
     page.get_by_role("button", name="先待定", exact=True).wait_for(state="hidden")
-    assert not page.locator(".st-key-club_signup_card").count()
+    expect(page.locator(".st-key-club_signup_card")).to_have_count(0)
     shot("club-account")
     click("约局")
     check("候补第 1 位")
@@ -177,7 +177,8 @@ def exercise(page, url, folder):
     click("退出体验")
     check("查看示例")
     for mode in ("体验自动法官", "体验电子牌真人法官"):
-        click("体验电子牌桌")
+        if not page.get_by_text(mode, exact=True).is_visible():
+            click("体验电子牌桌")
         click(mode)
         check("11 / 12 人已看牌")
         hold = page.get_by_role("button", name="按住看牌", exact=True)
@@ -200,7 +201,7 @@ def exercise(page, url, folder):
             click("开启公共主持屏")
             check("公共主持屏")
             expect(hold).to_have_count(0)
-            click("退出公屏并登出")
+            page.get_by_role("button", name="退出公屏并登出", exact=True).click()
         else:
             check("请听现场法官口令")
             selector = page.locator('[data-testid="stSelectbox"]').filter(has_text="切换模拟视角")
