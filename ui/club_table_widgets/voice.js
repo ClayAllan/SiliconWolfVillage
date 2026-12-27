@@ -26,6 +26,7 @@ function mount(root) {
           <button type="button" class="listen">试听</button>
           <label><input type="checkbox" checked>氛围音效</label>
         </div>
+        <label class="level">夜间环境声<input type="range" min="0" max="100" value="62"><output>62%</output></label>
         <div class="hint" role="status"></div>
       </div>
     </details>`;
@@ -33,16 +34,31 @@ function mount(root) {
   const [toggle, replay, test] = root.querySelectorAll("button");
   const effects = root.querySelector("input");
   const hint = root.querySelector(".hint");
+  const level = root.querySelector("input[type=range]");
+  const levelLabel = root.querySelector("output");
+  const cues = {
+    closing:["closing","对局即将暂停，请保持闭眼，放下手机。"],
+    rest:["rest","对局已暂停，大家可以睁眼休息了。"],
+    overdue:["breakDone","休息时间到了，请大家回到座位，等待主持人继续游戏。"],
+    resuming:["resuming","游戏继续。天黑请闭眼。"],
+    request:["request","有玩家申请暂停，请主持人确认。"],
+    resumeDay:["resumeDay","游戏继续。"],
+  };
+  const accentsByClip = {
+    guard:"fxGuard", wolf:"fxWolf", witch:"fxWitch", seer:"fxSeer", hunter:"fxHunter",
+    dawn:"birds", dead:"bell", shoot:"gun", boom:"blast", boomElection:"blast",
+  };
   const synth = window.speechSynthesis;
   const local = () => synth?.getVoices().find(v => v.localService && /^zh([-_]|$)/i.test(v.lang));
   const sources = new Set();
   const accents = new Set();
   let data, ctx, bank, loading, bed, spoken, lock, lockPending;
   let syncing = false, trigger, reminderBank, reminded = false;
+  let requested = false, speechUntil = 0;
   let enabled = false, disposed = false, generation = 0, warned = false, problem = "";
   const active = () => enabled && !syncing && !data.paused && !document.hidden && !disposed;
   const fx = () => effects.checked && !!bank;
-  const valid = token => !disposed && token === generation && !document.hidden && !data.paused;
+  const valid = token => !disposed && token === generation && !document.hidden && !syncing;
 
   function refresh() {
     summary.textContent = "声音 · " + (problem ? "查看提示" : !enabled ? "关闭" :
@@ -52,7 +68,7 @@ function mount(root) {
     toggle.disabled = !enabled && (syncing || data.paused);
     replay.disabled = test.disabled = syncing || data.paused;
     hint.textContent = syncing ? "正在核对最新口令，请稍候。若长时间无响应，请刷新牌桌。" :
-      data.paused ? "对局已暂停，语音同步暂停。" :
+      data.paused ? "休息中，等待主持人继续。" :
       problem || (loading && !bank ? "正在加载主持语音…" :
       !enabled ? "请先试听，全桌只开一台手机。" :
       (bank ? "本机正在播报" : "使用本机中文语音，音效不可用") +
@@ -105,8 +121,12 @@ function mount(root) {
     const controller = new AbortController();
     let timeout;
     async function decode(path) {
+      if (path.startsWith("data:audio/mpeg;base64,")) {
+        const bytes = Uint8Array.from(atob(path.split(",")[1]), c => c.charCodeAt(0));
+        return ctx.decodeAudioData(bytes.buffer);
+      }
       const url = new URL(path.replace(/^\/media\//, "./media/"), document.baseURI);
-      if (url.origin !== location.origin) throw Error();
+      if (url.origin !== new URL(document.baseURI).origin) throw Error();
       const response = await fetch(url, {mode:"same-origin", signal:controller.signal});
       if (!response.ok) throw Error();
       return ctx.decodeAudioData(await response.arrayBuffer());
@@ -145,7 +165,7 @@ function mount(root) {
       bed = {source, gain};
     } else {
       sources.add(source);
-      if (id === "howl" || id === "birds") accents.add(source);
+      if (id === "howl" || Object.values(accentsByClip).includes(id)) accents.add(source);
       source.onended = () => {
         sources.delete(source);
         accents.delete(source);
@@ -156,7 +176,14 @@ function mount(root) {
   }
   function ambience() {
     if (!active() || !data.night || !fx()) stopBed();
-    else if (!bed) sound("night", ctx.currentTime, .19, true);
+    else {
+      const t = ctx.currentTime, volume = Number(level.value) * .008;
+      if (!bed) sound("night", t, 0, true);
+      const gain = bed.gain.gain;
+      gain.cancelScheduledValues(t);
+      if (speechUntil > t) gain.setTargetAtTime(volume * .36, t, .055);
+      gain.setTargetAtTime(volume, Math.max(t, speechUntil), .32);
+    }
   }
   function fallback(text) {
     const voice = local();
@@ -185,11 +212,20 @@ function mount(root) {
     const token = generation;
     problem = "";
     const preview = kind === "preview";
-    const lines = preview ? [{text:"语音试听，请确认大家都能听清。", clips:["preview"]}] :
+    let lines = cues[kind] ? [{text:cues[kind][1], clips:[cues[kind][0]]}] :
+      preview ? [{text:"语音试听，请确认大家都能听清。", clips:["preview"]}] :
       kind === "reminder" ? [{text:"请按口令完成操作。", clips:reminderBank ? ["reminder"] : []}] :
       kind === "clock" ? [{text:"发言还剩十秒。", clips:["clock"]}] : data.lines;
+    if (kind === "resume") {
+      // A new night can share its prompt with the previous day's outcome.
+      // After a break only the current actor should open their eyes.
+      lines = lines.slice(-1).map(line => ({
+        text:line.text.split("请闭眼。").at(-1), clips:line.clips.filter(id => !id.endsWith("Off")),
+      }));
+    }
     await prepare();
     if (!valid(token)) return;
+    if (!lines.length) { ambience(); refresh(); return; }
     try {
       ambience();
       if (!bank || ctx.state !== "running") {
@@ -213,10 +249,13 @@ function mount(root) {
             sound("howl", t, .32);
             t += .85;
           }
-          if (fx() && id === "dawn") sound("birds", t + 1.1, .38);
+          const accent = accentsByClip[id];
+          if (fx() && accent) sound(accent, t + (id === "dawn" ? 1.1 : .06), .32);
           t += sound(id, t) + (id === "dark" ? 1.25 : .12);
         }
       }
+      speechUntil = t;
+      ambience();
     } catch {
       stop(false);
       fallback(lines.map(l => l.text).join(""));
@@ -231,7 +270,12 @@ function mount(root) {
   };
   replay.onclick = () => play();
   test.onclick = () => play("preview");
+  level.oninput = () => {
+    levelLabel.textContent = level.value + "%";
+    ambience();
+  };
   effects.onchange = () => {
+    level.disabled = !effects.checked;
     if (!effects.checked) for (const source of accents) source.stop();
     ambience();
   };
@@ -250,13 +294,24 @@ function mount(root) {
     trigger = setTriggerValue;
     const resumed = syncing && data && next.sync !== data.sync;
     if (resumed) syncing = false;
-    const change = resumed || !data || next.turn !== data.turn || next.paused !== data.paused;
+    const restart = data?.paused && !next.paused && data.breakPhase !== "live";
+    const change = resumed || !data || next.turn !== data.turn || next.paused !== data.paused ||
+      next.breakPhase !== data.breakPhase;
+    if (!next.requested) requested = false;
     if (!data || data.turn !== next.turn) warned = reminded = false;
     data = next;
     if (data.turn === "ended") release();
     if (change) {
-      if (!active()) stop();
-      else { keepAwake(); play(); }
+      if (!active()) {
+        stop();
+        if (enabled && !syncing && !document.hidden && data.paused && cues[data.breakPhase]) play(data.breakPhase);
+      } else {
+        keepAwake();
+        play(restart ? data.night ? "resume" : "resumeDay" : "turn");
+      }
+    } else if (active() && data.requested && !requested && !sources.size && !loading && !spoken) {
+      requested = true;
+      play("request");
     } else if (active() && data.overdue && !reminded && !loading && !sources.size && !spoken) {
       reminded = true;
       play("reminder");

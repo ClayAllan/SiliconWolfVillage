@@ -9,6 +9,7 @@ import copy
 import json
 import re
 import secrets
+from math import ceil
 from threading import Lock, RLock
 from time import monotonic
 from weakref import WeakKeyDictionary
@@ -102,6 +103,10 @@ def _deal(size):
     return roles
 
 
+_BREAK_ACTIONS = {"request_pause", "dismiss_pause", "pause", "extend", "resume"}
+_COVER_SECONDS = 5
+
+
 class _Table:
     def __init__(self, e):
         self.round_id = e["round_id"]
@@ -115,7 +120,16 @@ class _Table:
         self.roles = []
         self.game = None
         self.fast_demo = False
+        self.practice = False
         self.pause_at = None
+        self.break_phase = "live"
+        self.break_until = None
+        self.rest_until = None
+        self.break_night = False
+        self.requested = False
+        self.request_version = 0
+        self.next_request = {}
+        self.requests_open = 0
         self.offset = 0
         self.epoch = 0
         self.serial = {}
@@ -141,30 +155,99 @@ class _Table:
     def time(self):
         return (monotonic() if self.pause_at is None else self.pause_at) - self.offset
 
-    def token(self, name):
+    def token(self, name, admin=False):
         # Other players' simultaneous votes and seat reservations stay valid.
         turn = self.game.turn if self.game else 0
         actor = self.roster.index(name) if name in self.roster else "host"
-        return f"{self.round_id}-{self.stage}-{turn}-{self.epoch}-{actor}-{self.serial.get(name, 0)}"
+        request = self.request_version if admin else 0
+        return f"{self.round_id}-{self.stage}-{turn}-{self.epoch}-{actor}-{self.serial.get(name, 0)}-{request}"
+
+    def _finish_break(self, when):
+        self.offset += when - self.pause_at
+        self.break_phase = "live"
+        self.break_night = False
+        self.pause_at = self.break_until = self.rest_until = None
+        self.epoch += 1
 
     def tick(self):
+        # Wall time runs through the break. Logical game time resumes only after
+        # the closing-eyes countdown, even when no device polls the boundary.
+        if self.pause_at is not None and self.break_until is not None and monotonic() >= self.break_until:
+            if self.break_phase == "closing":
+                self.break_phase = "rest"
+                self.break_until = self.rest_until
+                self.epoch += 1
+            elif self.break_phase == "resuming":
+                self._finish_break(self.break_until)
         if self.stage == "playing" and self.pause_at is None:
             self.game.tick(self.time())
 
-    def apply(self, name, admin, action, value):
-        if action in ("pause", "resume"):
-            if not admin or self.mode != "auto":
-                raise PermissionError("仅本场组织者能控制自动主持。")
-            _require(self.stage == "playing")
-            if action == "pause":
-                _require(self.pause_at is None)
-                self.pause_at = monotonic()
-            else:
-                _require(self.pause_at is not None)
-                self.offset += monotonic() - self.pause_at
-                self.pause_at = None
-            self.epoch += 1
+    def _may_request(self, name, now):
+        return (name in self.roster and not self.requested and self.pause_at is None
+                and now >= max(self.requests_open, self.next_request.get(name, 0)))
+
+    def break_view(self, name, admin):
+        now = monotonic()
+        enabled = self.stage in ("playing", "judge")
+        left = None if self.break_until is None else max(0, ceil(self.break_until - now))
+        return dict(phase=self.break_phase, remaining=left,
+                    overdue=self.break_phase == "rest" and left == 0,
+                    night=self.break_night, epoch=self.epoch,
+                    requested=enabled and admin and self.requested,
+                    can_request=enabled and not admin and self._may_request(name, now))
+
+    def break_action(self, name, admin, action, minutes):
+        """All input checks precede the mutation, serialized by the table lock."""
+        if action != "request_pause" and not admin:
+            raise PermissionError("仅本场主持人员可处理暂停。")
+        _require(self.stage in ("playing", "judge"), "请在全员确认身份后使用暂停。")
+        if action in ("pause", "extend"):
+            _require(minutes is None or (type(minutes) is int and minutes in (1, 3, 5, 10)),
+                     "请选择 1、3、5、10 分钟或手动恢复。")
+        else:
+            _require(minutes is None)
+        now = monotonic()
+        if action == "request_pause":
+            _require(not admin and self._may_request(name, now), "已有申请或申请过于频繁，请稍后再试。")
+            self.requested = True
+            self.next_request[name] = now + 60
+            self.serial[name] = self.serial.get(name, 0) + 1
+            self.request_version += 1
             return
+        if action == "dismiss_pause":
+            _require(self.requested and self.pause_at is None)
+            self.requested = False
+            self.requests_open = now + 15
+            self.request_version += 1
+            return
+        if action == "pause":
+            _require(self.pause_at is None)
+            # A human judge's saved phase is only a hint for the shared cover
+            # interval. Never expose the draft or use it to grant any action.
+            snapshot = (self.draft or {}).get("state")
+            draft = snapshot.get("state") if isinstance(snapshot, dict) else None
+            self.break_night = (bool(self.game.view(None, self.time())["night"]) if self.game else
+                                isinstance(draft, dict) and draft.get("phase") == "action")
+            self.pause_at = now
+            self.requested = False
+            self.break_phase = "closing" if self.break_night else "rest"
+            start = now + _COVER_SECONDS if self.break_night else now
+            self.rest_until = None if minutes is None else start + minutes * 60
+            self.break_until = start if self.break_night else self.rest_until
+        elif action == "extend":
+            _require(self.break_phase == "rest")
+            _require(minutes is None or self.break_until is not None, "已设为手动恢复。")
+            self.break_until = None if minutes is None else max(self.break_until, now) + minutes * 60
+        else:
+            _require(action == "resume" and self.break_phase == "rest")
+            if not self.break_night:
+                self._finish_break(now)
+                return
+            self.break_phase = "resuming"
+            self.break_until = now + _COVER_SECONDS
+        self.epoch += 1
+
+    def apply(self, name, admin, action, value):
         if name not in self.roster:
             raise PermissionError("只有名单内的本人可以操作座位。")
         _require(self.pause_at is None, "对局已暂停。")
@@ -213,6 +296,8 @@ def _access(club, who, eid, rid):
     if not admin and who.name not in e["roster"]:
         raise PermissionError("本场仅向到场成员和主持人员开放。")
     table = club.tables.get(eid, e)
+    if table and table.practice and who.name != table.seats[0]:
+        raise PermissionError("身份体验仅开放本人 1 号座位。")
     return table, admin, "lost" if not table else table.stage
 
 
@@ -259,8 +344,14 @@ def demo_focus(club, eid, rid, *, fast=False):
         if not rid or event.get("round_id") != rid or event.get("mode") != "auto":
             return None
         table = club.tables.get(eid, event)
-        if table is None or table.pause_at is not None:
+        if table is None:
             return None
+        if table.pause_at is not None:
+            table.tick()
+            if table.pause_at is not None:
+                return None
+        if table.practice:
+            return 1 if table.stage in ("cards", "playing") else None
         if table.stage == "cards":
             # The last reader's submission may immediately enter a live night.
             table.fast_demo = fast
@@ -286,7 +377,9 @@ def table_view(club, who, eid, rid, public=False):
     with club.tables.lock:
         table, admin, stage = _access(club, who, eid, rid)
         result = dict(stage=stage, mode="", seats=[], ready=[], read=[], seat=None, role=None,
-                      controller=False, paused=False, token="", game=None, archived=False, error="")
+                      controller=False, paused=False, token="", game=None, archived=False, error="",
+                      break_state=dict(phase="live", remaining=None, overdue=False, night=False, epoch=0,
+                                       requested=False, can_request=False))
         if not table:
             data = club.tables.read(club)
             result["seats"] = [None] * data["events"].get(eid, {}).get("size", 12)
@@ -303,12 +396,16 @@ def table_view(club, who, eid, rid, public=False):
             raise PermissionError("请由本场组织者开启公屏。")
         table.tick()
         seat = None if public else table.seat(who.name)
+        paused = table.pause_at is not None
         result.update(stage=table.stage, mode=table.mode, seats=table.seats.copy(), ready=sorted(table.ready),
-                      read=sorted(table.read), seat=seat, controller=admin and not public and table.mode == "auto",
-                      role=table.roles[seat - 1] if seat and table.roles else None,
-                      paused=table.pause_at is not None, token="" if public else table.token(who.name))
+                      read=sorted(table.read), seat=seat, controller=admin and not public,
+                      role=table.roles[seat - 1] if seat and table.roles and not paused else None,
+                      paused=paused, token="" if public else table.token(who.name, admin),
+                      break_state=table.break_view(None if public else who.name, admin and not public))
         if table.game:
-            result["game"] = copy.deepcopy(table.game.view(seat, table.time()))
+            # Discard all role-specific actions, signals and old private messages
+            # while the phone is on the rest screen, including on reconnection.
+            result["game"] = copy.deepcopy(table.game.view(None if paused else seat, table.time()))
         if table.stage == "ended":
             if not table.error:
                 result["archived"] = _archive(club, who, eid, table)
@@ -321,7 +418,10 @@ def table_action(club, who, eid, rid, token, action, value=None):
         table, admin, _ = _access(club, who, eid, rid)
         _require(table and isinstance(action, str))
         table.tick()
-        _require(token == table.token(who.name), "阶段或操作已变化，请核对后重新提交。")
+        _require(token == table.token(who.name, admin), "阶段或操作已变化，请核对后重新提交。")
+        if action in _BREAK_ACTIONS:
+            table.break_action(who.name, admin, action, value)
+            return
         if action == "archive":
             _require(table.stage == "ended")
             if not _archive(club, who, eid, table):
@@ -375,5 +475,5 @@ def judge_draft(club, who, eid, rid, draft=None):
 
 def check_judge_report(club, eid, event, rid, report):
     table = club.tables.get(eid, event)
-    _require(table and table.stage == "judge" and table.round_id == rid
+    _require(table and table.stage == "judge" and table.pause_at is None and table.round_id == rid
              and table.players() == report["players"], "电子牌座次或身份与本轮不符，请使用本场助手的战报。")

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from engine.club_referee import Referee
 from ui.club_table import _voice
-from ui.club_voice import _bank, _FIXED, _NUMBERED, _SLICES, public_cue
+from ui.club_voice import _bank, _FIXED, _NUMBERED, _LEAD, public_cue
 
 
 def cue(prompt, **extra):
@@ -18,8 +18,8 @@ class VoiceTests(unittest.TestCase):
         game = Referee(roles, 0)
         now = 0
         for action, value, expected in [
-            ("guard", 2, ["dark", "guard"]), ("wolf", 5, ["wolf"]),
-            ("skip", None, ["witch"]), ("seer", 3, ["seer"]), ("ack_hunter", None, ["hunter"]),
+            ("guard", 2, ["dark", "guard"]), ("wolf", 5, ["guardOff", "wolf"]),
+            ("skip", None, ["wolfOff", "witch"]), ("seer", 3, ["witchOff", "seer"]), ("ack_hunter", None, ["seerOff", "hunter"]),
         ]:
             def projected(seat):
                 return public_cue(dict(stage="playing", paused=False, game=game.view(seat, now)))
@@ -27,7 +27,7 @@ class VoiceTests(unittest.TestCase):
             before = projected(None)
             self.assertEqual([c for line in before["lines"] for c in line["clips"]], expected)
             self.assertTrue(before["night"])
-            self.assertEqual(set(before), {"turn", "overdue", "lines", "warning", "night", "paused"})
+            self.assertEqual(set(before), {"turn", "overdue", "lines", "warning", "night", "paused", "breakPhase", "requested"})
             for seat in range(1, 13):
                 self.assertEqual(projected(seat), before)
                 if action and any(item["action"] == action for item in game.view(seat, now)["actions"]):
@@ -38,7 +38,18 @@ class VoiceTests(unittest.TestCase):
                 self.assertEqual(projected(seat), before)
             now += 30
             self.assertTrue(game.tick(now))
-        self.assertEqual([line["clips"] for line in projected(None)["lines"]], [["dawn"], ["join"]])
+        self.assertEqual([line["clips"] for line in projected(None)["lines"]], [["hunterOff", "dawn"], ["join"]])
+
+    def test_break_cue_does_not_include_requester_or_private_actions(self):
+        game = {"turn": 4, "prompt": "守卫请睁眼，选择守护对象。", "night": True,
+                "private": ["secret"], "role_info": {"previous": 3}}
+        rest = {"phase": "rest", "overdue": True, "remaining": 0, "requested": False}
+        data = public_cue(dict(stage="playing", game=game, paused=True, break_state=rest))
+        self.assertEqual(data["breakPhase"], "overdue")
+        self.assertNotIn("secret", str(data))
+        self.assertNotIn("previous", str(data))
+        self.assertNotIn("remaining", data)
+        self.assertEqual(cue("警长竞选顺延至明天。")["lines"][0]["clips"], ["postpone"])
 
     def test_overdue_uses_only_the_public_window(self):
         for remaining, elapsed, expected in ((1, 119, False), (0, 120, True),
@@ -90,7 +101,7 @@ class VoiceTests(unittest.TestCase):
         from engine.club_boards import roles_for
         game = Referee(roles_for(8), 0)
         self.assertEqual([x["clips"] for x in cue(game.view(None, 0)["prompt"])["lines"]],
-                         [["dark"], ["wolfStart"]])
+                         [["dark"], ["wolf"]])
         self.assertEqual([x["clips"] for x in cue("3号狼人自爆。请3号进行遗言，说完请点结束发言。")["lines"]],
                          [["s3", "boomElection"], ["s3", "last"]])
 
@@ -102,11 +113,12 @@ class VoiceTests(unittest.TestCase):
         for template in _NUMBERED.values():
             required.update(template.replace("#", "").split())
         required.update(f"s{i}" for i in range(1, 13))
-        self.assertEqual(required, set(clips) | set(_SLICES))
-        for short, original in (("wolfStart", "wolf"), ("boomElection", "boom")):
-            start, length = _SLICES[short]
-            self.assertGreaterEqual(start, clips[original][0])
-            self.assertLessEqual(start + length, sum(clips[original]) + .001)
+        required.update(_LEAD.values())
+        required.update({"request", "closing", "rest", "breakDone", "resuming", "resumeDay",
+                         "fxGuard", "fxWolf", "fxWitch", "fxSeer", "fxHunter", "bell", "gun", "blast"})
+        self.assertEqual(required, set(clips))
+        for clip in ("closing", "resuming"):
+            self.assertLess(clips[clip][1], 5)
         previous_end = 0
         for offset, duration in sorted(clips.values()):
             self.assertGreater(offset, previous_end)

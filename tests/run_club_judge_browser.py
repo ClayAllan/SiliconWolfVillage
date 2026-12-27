@@ -32,6 +32,8 @@ def play(page: Page, *actions):
         else:
             selector = f'[data-do="{step}"]'
         page.locator(selector).first.click()
+        if step == "next":
+            page.locator("#eyes").wait_for(state="hidden")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), step
 
 
@@ -122,6 +124,168 @@ def standalone(page: Page):
     assert page.locator('[data-do="json"]').is_visible()
     play(page, "clear", "confirmClear")
     assert page.evaluate("localStorage.length") == 0
+
+
+def pause_and_privacy(page: Page):
+    page.add_init_script("""
+        window.cues = [];
+        window.addEventListener("club-cue", event => { window.cues.push(event.detail); });
+    """)
+    page.goto((ROOT / "ui/club_judge/index.html").as_uri())
+    play(page, "start")
+    assert page.locator("body.dim").count()
+    play(page, "dim")
+    assert not page.locator("body.dim").count()
+    play(page, 1, "identify", 2, "break")
+    assert page.locator("#judge-app").is_hidden() and page.locator("#break").is_visible()
+    assert "守卫" not in page.locator("body").inner_text()
+    assert page.locator('[data-do="breakTime"]').count() == 4
+    play(page, ("breakTime", 1), ("breakTime", 3))
+    assert page.locator("#break-clock").inner_text().startswith(("03:", "04:"))
+    # No wall-clock wait and no automatic resume after an overdue reminder.
+    page.evaluate("() => {const now=Date.now(); Date.now=()=>now+246000}")
+    page.locator("#break-clock").get_by_text("时间到").wait_for()
+    assert page.locator("#judge-app").is_hidden()
+    assert page.evaluate("window.cues.at(-1).breakPhase") == "overdue"
+    play(page, "manualBreak", "resumeBreak")
+    assert "闭眼" in page.locator("#break-tip").inner_text()
+    assert page.locator("#resume-break").is_disabled()
+    page.evaluate("() => {const now=Date.now(); Date.now=()=>now+6000}")
+    play(page, "resumeBreak")
+    assert page.locator('[data-do="seat"][data-value="2"]').get_attribute("aria-pressed") == "true"
+    play(page, "next", 3, 4, 5, 6, "identify")
+    assert page.locator(".stage .pack").count() == 4
+    assert page.locator(".stage .seat.pack .ct-avatar").count() == 4
+    play(page, 2, "next", 7, "identify", "next", 8, "identify", 3, "next", 9, "identify")
+    assert page.locator(".stage .pack").count() == 0
+    assert draft(page)["state"]["inspections"] == [{"day": 1, "seat": 3}]
+    play(page, "next")
+    assert page.locator("#break").is_hidden()
+    assert not page.locator("body.dim").count()
+    cues = page.evaluate("window.cues")
+    assert all(set(cue) == {"phase", "paused", "breakPhase"} for cue in cues)
+    assert [cue["phase"] for cue in cues if cue["phase"] != "idle" and not cue["paused"]] == [
+        "guard", "guard", "wolf", "witch", "seer", "hunter", "dawn"]
+    play(page, "toggleTimer", "break", ("breakTime", 5))
+    left = draft(page)["pause"]["left"]
+    assert 0 < left <= 90_000
+    page.reload()
+    assert page.locator("#break").is_visible()
+    play(page, "resumeBreak", "unlock")
+    assert "警长竞选" in page.locator("#page").inner_text()
+    assert page.locator("#clock").inner_text() != "时间到"
+
+
+def exile_runoff(page: Page):
+    page.goto((ROOT / "ui/club_judge/index.html").as_uri())
+    first_night(page, 2, 2, [])
+    play(page, 1, "elect", "next", "toggleTimer", "break", ("breakTime", 1))
+    page.evaluate("() => {const now=Date.now();Date.now=()=>now+66000}")
+    page.locator("#break-clock").get_by_text("时间到").wait_for()
+    play(page, "resumeBreak")
+    assert page.locator("#clock").inner_text() != "时间到"
+    assert "暂停计时" in page.locator("#page").inner_text()
+    play(page, "ballots", ("target", 3), ("voter", 2), ("target", 4), ("voter", 6), "tally")
+    assert "放逐 PK 发言" in page.locator("#page").inner_text()
+    assert page.locator(".pk-seat").inner_text().startswith("3")
+    play(page, "explode", 5, "applyDay")
+    assert draft(page)["state"]["day"] == 2
+    play(page, "undo", "undo", "next")
+    assert page.locator(".pk-seat").inner_text().startswith("4")
+    page.reload()
+    play(page, "unlock", "next")
+    assert "放逐 PK 复投" in page.locator("#page").inner_text()
+    assert not page.locator('[data-do="explode"],[data-do="raceBoom"]').count()
+    assert page.locator('[data-do="voter"]:enabled').count() == 10
+    assert page.locator('[data-do="voter"][data-value="3"]').is_disabled()
+    assert page.locator('[data-do="voter"][data-value="4"]').is_disabled()
+    assert page.locator('[data-do="target"]').count() == 3
+    play(page, ("target", 3), ("voter", 2), ("target", 4), ("voter", 6))
+    original = draft(page)
+    for patch in ({"votes": {"3": 4}}, {"ballots": [3, *original["state"]["ballots"][1:]]}):
+        bad = {**original, "state": {**original["state"], **patch}}
+        page.evaluate("v=>localStorage.setItem(localStorage.key(0),JSON.stringify(v))", bad)
+        page.reload()
+        assert "无法读取草稿" in page.locator("#notice").inner_text()
+    page.evaluate("v=>localStorage.setItem(localStorage.key(0),JSON.stringify(v))", original)
+    page.reload()
+    play(page, "unlock", "tally")
+    assert draft(page)["state"]["dead"] == []
+    assert any("再次平票" in text for text in draft(page)["state"]["timeline"])
+    play(page, "undo", ("voter", 1))
+    assert "4号 2.5票" in page.locator("#page").inner_text()
+    play(page, "tally")
+    assert draft(page)["state"]["dead"] == [4]
+
+
+def all_tied(page: Page):
+    page.goto((ROOT / "ui/club_judge/index.html").as_uri())
+    page.locator('[data-config="size"]').select_option("8")
+    play(page, "start", 1, 2, "identify", "next", 5, "identify", "next",
+         6, "identify", 1, "next", 7, "identify", "next", "next", "ballots")
+    for voter in range(1, 9):
+        play(page, ("target", voter % 8 + 1), ("voter", voter))
+    play(page, "tally")
+    assert draft(page)["state"]["ballots"] == []
+    page.reload()
+    play(page, "unlock", "explode", 1, "applyDay")
+    assert draft(page)["state"]["day"] == 2
+    play(page, "undo", "undo")
+    for seat in range(1, 9):
+        assert page.locator(".pk-seat").inner_text().startswith(str(seat))
+        play(page, "next")
+    state = draft(page)["state"]
+    assert state["day"] == 2 and state["dead"] == []
+    assert any("无人可复投" in line for line in state["timeline"])
+
+
+def offline_voice(page: Page, directory: Path):
+    from ui.club_voice import _bank
+
+    _, clips = _bank()
+    offline = directory / "voice.html"
+    offline.write_text(judge_html(), encoding="utf-8")
+    page.add_init_script("""
+        window.played = [];
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function(...args) {
+            start.apply(this, args);
+            window.played.push(args[1]);
+        };
+    """)
+    page.goto(offline.as_uri())
+
+    def heard(*names):
+        offsets = [clips[name][0] for name in names]
+        page.wait_for_function("n => played.includes(n)", arg=offsets[-1])
+        played = page.evaluate("played.splice(0)")
+        assert [n for n in played if n in offsets] == offsets, names
+
+    page.locator("#judge-audio summary").click()
+    page.get_by_role("button", name="开启语音").click()
+    play(page, "start")
+    heard("dark", "guard")
+    play(page, 1, "identify", 2, "break", ("breakTime", 1))
+    heard("closing")
+    page.evaluate("() => {const now=Date.now(); Date.now=()=>now+6000}")
+    heard("rest")
+    page.evaluate("() => {const now=Date.now(); Date.now=()=>now+62000}")
+    heard("breakDone")
+    play(page, "resumeBreak")
+    heard("resuming")
+    page.evaluate("() => {const now=Date.now(); Date.now=()=>now+6000}")
+    play(page, "resumeBreak")
+    heard("guard")
+    play(page, "next")
+    heard("guardOff", "wolf")
+    play(page, 3, 4, 5, 6, "identify", 2, "next")
+    heard("wolfOff", "witch")
+    play(page, 7, "identify", "next")
+    heard("witchOff", "seer")
+    play(page, 8, "identify", 3, "next")
+    heard("seerOff", "hunter")
+    play(page, 9, "identify", "next")
+    heard("hunterOff", "dawn")
 
 
 def event_copy(page: Page, directory: Path):
@@ -315,6 +479,7 @@ def digital_frame(host: Page):
     assert "无法读取草稿" in page.locator("#notice").inner_text()
     page = load(seed)
     assert "电子牌已发出" in page.locator("#page").inner_text()
+    assert not page.locator("#pause").is_visible()
     assert not page.locator('[data-do="swap"]').count()
     assert page.locator('[data-player="1"]').is_editable() is False
     play(page, "start")
@@ -322,6 +487,21 @@ def digital_frame(host: Page):
     assert not page.locator('[data-do="identify"]').count()
     play(page, 2, "next")
     assert "3号、4号、5号、6号" in page.locator("#page").inner_text()
+    page.locator(".stage .pack").first.wait_for()
+    page.evaluate("window.postMessage({type:'club-pause', paused:true}, '*')")
+    assert page.locator("#break").is_hidden()
+    host.evaluate("document.querySelector('iframe').contentWindow.postMessage({type:'club-pause',paused:true},'*')")
+    page.locator("#break").wait_for()
+    assert page.locator("#judge-app").is_hidden() and "狼人" not in page.locator("body").inner_text()
+    play(page, "foldBreak")
+    assert page.locator("#break-tip").is_hidden() and page.locator("#judge-app").is_hidden()
+    host.evaluate("document.querySelector('iframe').contentWindow.postMessage({type:'club-pause',paused:true,resuming:true},'*')")
+    page.locator("#break-clock").get_by_text("请闭眼", exact=False).wait_for()
+    for _ in range(2):
+        host.evaluate("document.querySelector('iframe').contentWindow.postMessage({type:'club-pause',paused:false},'*')")
+    assert page.locator("#judge-app").is_hidden()
+    assert "狼人" not in page.locator("body").inner_text()
+    page.locator(".stage .pack").first.wait_for()
     original = host.evaluate("sent.at(-1)")
     assert original["round_id"] == seed["round_id"] and original["seq"] == 3
     assert page.evaluate("storageAccess") == 0
@@ -343,7 +523,7 @@ def digital_frame(host: Page):
     play(page, "unlock")
     assert "狼人请睁眼" in page.locator("#page").inner_text()
     play(page, 2, "next", ("drug", "save"), "next", 3)
-    assert "狼人" in page.locator("#page .panel").last.inner_text()
+    assert "狼人" in page.locator("#page .judge-lamp strong").inner_text()
     play(page, "next", "next", "skip")
     assert "2号出局" in page.locator("#page").inner_text()
     play(page, "next", "manual", 9, "applyDay", 3, "next")
@@ -378,14 +558,14 @@ def main():
         requests = []
         try:
             for width, exercise in ((320, stage_layout), (390, stage_layout), (1024, stage_layout), (320, standalone), (320, ballot_recovery), (390, event_copy),
-                                    (320, smaller_boards), (320, digital_frame)):
+                                    (320, smaller_boards), (320, digital_frame), (320, pause_and_privacy), (320, exile_runoff), (320, all_tied), (320, offline_voice)):
                 page = browser.new_page(
                     viewport={"width": width, "height": 816}, is_mobile=True, has_touch=True, offline=True
                 )
                 page.set_default_timeout(8_000)
                 page.on("pageerror", errors.append)
                 page.on("request", lambda req: requests.append(req.url.split(":")[0]))
-                if exercise == event_copy:
+                if exercise in (event_copy, offline_voice):
                     exercise(page, Path(folder))
                 else:
                     exercise(page)

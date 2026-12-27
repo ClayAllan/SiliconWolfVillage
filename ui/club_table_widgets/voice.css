@@ -8,3 +8,6 @@
 }
 .voice-panel summary:focus-visible {outline:2px solid var(--accent)}
 .voice-panel .broadcast {padding:4px 0 8px}
+.table-widget .broadcast .level {flex:1 0 100%;justify-content:center;color:var(--hint)}
+.table-widget .broadcast .level input {width:min(50%,190px);margin:0 6px;cursor:pointer}
+.table-widget .broadcast output {min-width:38px;font-variant-numeric:tabular-nums}

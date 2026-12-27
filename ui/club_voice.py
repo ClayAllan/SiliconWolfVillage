@@ -20,7 +20,8 @@ _FIXED = {
     "天黑请闭眼。": "dark",
     "守卫请睁眼，选择守护对象。": "guard",
     "守卫请闭眼。狼人请睁眼，相互确认并决定刀口。": "wolf",
-    "狼人请睁眼，相互确认并决定刀口。": "wolfStart",
+    "狼人请睁眼，相互确认并决定刀口。": "wolf",
+    "警长竞选顺延至明天。": "postpone",
     "狼人请闭眼。女巫请睁眼，确认是否使用药剂。": "witch",
     "女巫请闭眼。预言家请睁眼，选择查验对象并查看结果。": "seer",
     "预言家请闭眼。猎人请睁眼，查看开枪状态。": "hunter",
@@ -63,16 +64,18 @@ _NUMBERED = {
     "#狼人自爆，白天结束。": "# boom",
     "#狼人自爆。": "# boomElection",
 }
-# Reuse the original voice at its sentence breaks. The shorter takes
-# omit an absent guard and avoid calling night before the last words.
-_SLICES = {"wolfStart": (16.45, 5.073), "boomElection": (148.02675, 1.77)}
+# Separate eye-closing from the next role's instructions. A resumed night
+# calls only the current role and a small board never calls an absent guard.
+_LEAD = {"wolf": "guardOff", "witch": "wolfOff", "seer": "witchOff",
+         "hunter": "seerOff", "dawn": "hunterOff"}
 _SEATS = re.compile(r"[0-9]+号(?:、[0-9]+号)*")
 
 
 def _clips(text):
     """Resolve a single line or leave it for local speech synthesis."""
     if text in _FIXED:
-        return [_FIXED[text]]
+        clip = _FIXED[text]
+        return [_LEAD[clip], clip] if "请闭眼。" in text and clip in _LEAD else [clip]
     template = _NUMBERED.get(_SEATS.sub("#", text))
     if not template:
         return []
@@ -89,10 +92,11 @@ def _clips(text):
 def public_cue(view):
     stage = view["stage"]
     game = view.get("game") or {}
-    prompt = _LOBBY[stage] if not game else game["prompt"]
+    prompt = _LOBBY.get(stage, "") if not game else game["prompt"]
+    rest = view.get("break_state") or {}
     lines = []
     while prompt:
-        # The two sentences for closing and opening eyes form a single take.
+        # Match the combined instruction before splitting ordinary sentences.
         line = next((s for s in _FIXED if prompt.startswith(s)), None)
         if not line:
             line = prompt[:prompt.index("。") + 1] if "。" in prompt else prompt
@@ -106,6 +110,8 @@ def public_cue(view):
         "turn": game["turn"] if stage == "playing" else stage,
         "lines": lines,
         "paused": view["paused"],
+        "breakPhase": "overdue" if rest.get("overdue") else rest.get("phase", "live"),
+        "requested": bool(rest.get("requested")),
         "night": bool(game.get("night")),
         "warning": bool(game.get("speaker") and 0 < (game.get("remaining") or 0) <= 10),
     }
@@ -136,4 +142,4 @@ def sound_bank():
         )
     except (AttributeError, OSError, RuntimeError, ValueError):
         reminder = ""
-    return {"url": url, "clips": {**clips, **_SLICES}, "reminderUrl": reminder}
+    return {"url": url, "clips": clips, "reminderUrl": reminder}

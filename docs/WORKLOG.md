@@ -237,6 +237,11 @@
 - Verified main `2676b086b9b3a2c2ae8b91d84fe85769156837e5` after [#119](https://github.com/ClayAllan/SiliconWolfVillage/pull/119), reviewed HEAD `910aec9c945206ac0d9a5b9ad69a7eb3648b1598`. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52164332088) and [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52164662854) ran 502 tests each on Python 3.11/3.12/3.14. [Deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52164916060) and [hosted observations](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8129513736) cover different surfaces.
 - DEC-019 extends all in-person modes and examples to 8–12 seats. The example follows pending players without acting. A local Chrome walkthrough using a synthetic clock reached the report and stats after 90 actions, including sheriff PK, shooting, last words and badge transfer. The judge browser suite covered both explosion thresholds. See [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) for release evidence and group testing still open.
 
+### 2026-12-27 UTC — In-person breaks, private cues and practice
+
+- [#120](https://github.com/ClayAllan/SiliconWolfVillage/pull/120) merged as `de99c3833e567f228fe00c5dac931d09f17137c5`. Reviewed HEAD `2f3023547fca0a152cf0545cf7cf05f6235593b2`, [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52170400251) and [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52170709263) passed 516 tests per Python 3.11/3.12/3.14 job. [Smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52170980739) and [hosted evidence](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8130454011) cover the previous release.
+- DEC-020 adds timed breaks, role practice, night cues and exile PK interruption. Synthetic verification covers individual confirmations, concealed hands during breaks, 8–12 player practice and multi-session Chrome. See [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) for exact release evidence and open group acceptance.
+
 ## Append new entries
 
 For each meaningful milestone, record:
