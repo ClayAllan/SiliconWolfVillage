@@ -74,6 +74,27 @@
 .table-widget .village button.ct-seat:enabled:not(.mine) .ct-avatar {border-color:#a3e3d7}
 .table-widget .village button.ct-seat[aria-pressed=true] {background:#103e3cba;color:#dcfff6;border-color:#80ead0}
 .ct-seat[aria-pressed=true]::after {content:"✓";top:1px;right:0;background:#93f5d6;font-size:16px}
+.ct-avatar i.mark.good {background:#125748;color:#c6ffea}
+.table-widget .village .ct-seat.pack .ct-avatar,
+.table-widget .village button.ct-seat.pack:enabled .ct-avatar {
+    border-color:#ff938a;outline:2px solid #9e2f46;outline-offset:1px;
+    box-shadow:0 0 0 4px #811733,0 0 15px 5px #fa3a5766
+}
+.ct-seat.pack b {color:#ffb7b0;font-weight:700}
+.pack .ct-avatar i.mark {
+    bottom:-2px;right:-7px;min-width:19px;height:19px;font-size:0;border-radius:50%;
+    display:grid;place-items:center;background:#982840;border:1px solid #ffc0ae
+}
+.claw {
+    width:12px;height:13px;background:#ffe0c8;
+    clip-path:polygon(0 80%,10% 37%,35% 9%,19% 58%,45% 17%,71% 0,41% 68%,74% 27%,100% 12%,49% 100%,40% 71%,19% 94%,15% 65%)
+}
+.village[data-phase=wolf] .ct-seat:is([aria-pressed=true],.locked-target)::after {
+    content:"";position:absolute;top:2px;right:0;width:21px;height:21px;border-radius:50%;
+    background:linear-gradient(#ffeac1 0 0) center/100% 2px no-repeat,
+        linear-gradient(#ffeac1 0 0) center/2px 100% no-repeat,radial-gradient(circle,#39242a 37%,#ffeac1 39% 49%,#39242a 51%);
+    box-shadow:0 0 0 1px #ffd280
+}
 .village .center {
     grid-area:1/2/7/3;align-self:center;justify-self:center;max-width:390px;max-height:100%;
     width:100%;overflow:auto;scrollbar-width:thin;text-align:center;overscroll-behavior:contain;
@@ -110,9 +131,11 @@
 .village .options>* {flex:1;min-width:0}
 .village .action.target>.options {flex:1}
 .village .action.target>button:not(.wide) {flex:2.1}
-.village .action.target:has(.wide:not(.danger))>.options {flex:1}
-.village .action.target:has(.wide:not(.danger))>button.primary {flex-basis:100%}
-.village .action.target>button.wide:not(.danger) {flex:2}
+.table-widget .village button.explode {
+    background:linear-gradient(#88313b,#571e32);border-color:#ee8d80;color:#ffe0cf;font-weight:700;
+    box-shadow:inset 0 1px #ffcbab35,0 0 10px #fb394534
+}
+.village .explode::before {content:"✴";margin-right:6px;color:#ffcb94;font-size:18px;vertical-align:middle}
 .village .directions>* {flex-basis:100%}
 .village :is(.options,.modes) button[aria-pressed=true] {color:#bdf8e5;border-color:#76dbc3;background:#215452}
 .table-widget .village :is(.conceal,.link) {background:none;border:0;color:#b2cdd3;font-size:13px;padding:3px;min-height:33px}
@@ -122,6 +145,25 @@
     clip-path:polygon(30% 0,70% 0,70% 35%,100% 60%,93% 90%,77% 100%,23% 100%,7% 90%,0 60%,30% 35%);
 }
 .village .modes .poison::before {filter:hue-rotate(110deg)}
+.village .center:has(.outcome) :is(.emblem,.ct-phase p,.badge) {display:none}
+.village .outcome {
+    --ink:#96f1cf;--tint:#2dc5a01c;
+    margin:10px 0;padding:10px 4px;display:grid;justify-items:center;gap:4px;
+    border-block:1px solid #adc4ca45;background:linear-gradient(90deg,transparent,var(--tint),transparent)
+}
+.outcome.negative {--ink:#ff999a;--tint:#dc26432b}
+.outcome b {font-size:15px;line-height:1.35;color:#fff1ce}
+.outcome strong {font:bold clamp(20px,5.5vw,28px)/1.35 var(--serif,serif);color:var(--ink)}
+.village .done::before,.village .guide.submitted::before {content:"✓";display:inline-block;color:#8ceac6;margin-right:6px}
+.village .rifle {position:relative;display:block;width:66px;height:50px}
+.village .rifle::before {
+    content:"";position:absolute;inset:11px 2px;background:var(--ink);transform:rotate(-24deg);
+    clip-path:polygon(0 31%,33% 27%,37% 18%,85% 18%,86% 8%,90% 8%,91% 18%,100% 18%,100% 31%,81% 31%,80% 42%,48% 42%,45% 64%,33% 64%,29% 46%,4% 82%,0 82%)
+}
+.village .negative .rifle::after {
+    content:"";position:absolute;inset:0 8px;border:3px solid var(--ink);border-radius:50%;
+    background:linear-gradient(45deg,transparent 46%,#521524 47%,var(--ink) 49% 53%,transparent 54%)
+}
 .village .vision::before {
     content:"";display:block;width:52px;height:52px;border-radius:50%;margin:8px auto;
     background:radial-gradient(circle at 35% 25%,white,transparent 20%),radial-gradient(circle,#cec5ff,#765abe 50%,#221132 70%,#a39fff);
@@ -160,6 +202,10 @@
 }
 @media(hover:hover) {.table-widget .village button.ct-seat:enabled:hover {background:#224451ba}}
 @media(prefers-reduced-motion:no-preference) {
+    .village .pack .ct-avatar,.table-widget .village button.explode:enabled {animation:ember 1.6s ease-in-out infinite alternate}
+    .village .done::before,.village .guide.submitted::before {animation:check-in .32s ease-out}
+    @keyframes ember {to {filter:drop-shadow(0 0 5px #ff5469c9)}}
+    @keyframes check-in {from {transform:scale(.3) rotate(-30deg);opacity:0}70% {transform:scale(1.25)}}
     .village .sky::before {animation:rise .8s ease-out}
     .village .mist {animation:drift 26s ease-in-out alternate infinite}
     .village .stars {animation:shimmer 11s ease-in-out alternate infinite}

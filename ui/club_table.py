@@ -121,6 +121,7 @@ def _hand(view, key, submit, public, can_sit, demo):
             "playing": bool(game), "controller": controller, "public": public,
             "private": game.get("private", []), "actions": actions,
             "notes": game.get("notes", []), "marks": game.get("marks", {}),
+            "result": game.get("result"),
             "seats": [] if view.get("archived") else _seat_rows(view),
             "submitted": bool(game.get("submitted")), "canSit": sitting, "ready": ready,
             "automatic": view["mode"] == "auto",
@@ -210,6 +211,8 @@ def render_table(club, who, eid, event, demo, public=False):
             return
         try:
             table_action(club, who, eid, round_id, view["token"], action, value)
+            if action.startswith("game:"):
+                st.toast("已提交", icon="✅", duration="short")
         except (ValueError, PermissionError) as exc:
             status.warning("战报未保存，请稍后重试。" if action == "archive" else str(exc))
         except ClubStoreError:

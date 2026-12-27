@@ -19,7 +19,7 @@ class VoiceTests(unittest.TestCase):
         now = 0
         for action, value, expected in [
             ("guard", 2, ["dark", "guard"]), ("wolf", 5, ["wolf"]),
-            ("skip", None, ["witch"]), ("seer", 3, ["seer"]), (None, None, ["hunter"]),
+            ("skip", None, ["witch"]), ("seer", 3, ["seer"]), ("ack_hunter", None, ["hunter"]),
         ]:
             def projected(seat):
                 return public_cue(dict(stage="playing", paused=False, game=game.view(seat, now)))
@@ -32,6 +32,9 @@ class VoiceTests(unittest.TestCase):
                 self.assertEqual(projected(seat), before)
                 if action and any(item["action"] == action for item in game.view(seat, now)["actions"]):
                     game.act(seat, action, value, now)
+                    if action == "seer":
+                        self.assertEqual(projected(seat), before)
+                        game.act(seat, "ack_seer", None, now)
                 self.assertEqual(projected(seat), before)
             now += 30
             self.assertTrue(game.tick(now))

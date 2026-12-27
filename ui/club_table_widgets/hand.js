@@ -49,15 +49,15 @@ export default function ({parentElement, data, setTriggerValue}) {
   const sheetClose = button("关闭", "", closeSheet);
   const peek = button("本席操作", "", () => state.manual ? hide() : open(true));
   const shield = button("收起", "conceal", hide);
-  const special = new Set(["guard","wolf","intent","seer","poison","antidote",
+  const special = new Set(["guard","wolf","seer","poison","antidote",
                             "shoot","transfer","vote","recommend"]);
   let pending = false, privacyDelay, releaseDelay, coverDelay, showDelay;
   let dismissal;
   const number = n => String(n).padStart(2, "0");
-  const watch = data.phase === "hunter" || (data.phase === "witch" && !data.submitted) || data.phase === "seer";
-  const canAct = data.actions.some(s => s.action !== "explode");
-  const result = data.notes?.length && watch;
-  const autoOpen = data.playing && !manualOnly && (canAct || result);
+  const result = data.result;
+  const canAct = data.actions.length > 0;
+  const hasPrompt = canAct || result || (data.phase === "witch" && !data.submitted && data.notes?.length);
+  const autoOpen = data.playing && !manualOnly && hasPrompt;
   const hold = button("", "hold", null);
   hold.setAttribute("aria-label", "按住看牌");
   const imprint = node("div");
@@ -121,9 +121,21 @@ export default function ({parentElement, data, setTriggerValue}) {
       const portrait = node("div", "ct-avatar");
       portrait.dataset.n = n;
       portrait.append(node("small", "", n));
-      const mark = state.open && (state.manual || data.phase === "wolf") && data.marks?.[n];
+      // Never expose an earlier inspection when this night's result opens.
+      const currentCheck = result?.kind === "seer" && result.target === n;
+      const mark = state.open && (state.manual || data.phase === "wolf" || currentCheck) && data.marks?.[n];
       if (status.includes("警长")) portrait.append(node("i", "sheriff", "警"));
-      if (mark) portrait.append(node("i", "mark", mark));
+      if (mark) {
+        const team = mark === "狼队";
+        tile.classList.toggle("pack", team);
+        const badge = node("i", "mark" + (mark === "好人" ? " good" : ""), mark);
+        if (team) {
+          badge.prepend(node("span", "claw"));
+          if (tile.hasAttribute("aria-label")) tile.setAttribute("aria-label", tile.getAttribute("aria-label") + " · 狼队友");
+        }
+        portrait.append(badge);
+      }
+      if (state.open && result?.kind === "wolf" && result.target === n) tile.classList.add("locked-target");
       if (["已就绪","已阅"].includes(status)) portrait.append(node("i", "ready", "✓"));
       if (style.includes("speaking")) portrait.append(node("i", "wave", "▮▍▮"));
       tile.append(portrait, node("b", "", name));
@@ -156,7 +168,7 @@ export default function ({parentElement, data, setTriggerValue}) {
         try { sessionStorage.setItem(privacyKey, manualOnly ? "1" : "0"); }
         catch { note.textContent = "浏览器不支持保存偏好，重载后请重新检查设置。"; }
         if (manualOnly) hide();
-        else if (canAct || result) open(false);
+        else if (hasPrompt) open(false);
         closeSheet();
       };
       label.append(box, node("strong", "", "隐私保护模式"));
@@ -175,11 +187,12 @@ export default function ({parentElement, data, setTriggerValue}) {
     state.mode = null;
     panel.replaceChildren();
     history.replaceChildren();
+    instruction.classList.remove("submitted");
     shield.hidden = true;
     peek.textContent = "本席操作";
     peek.setAttribute("aria-expanded", "false");
     instruction.textContent = !data.playing ? "" : data.night ? "听到自己的角色后点本席操作" :
-      canAct ? "轮到你了 · 点本席操作" : "请听主持口令";
+      data.actions.some(a => a.action !== "explode") ? "轮到你了 · 点本席操作" : "请听主持口令";
     paintSeats();
   }
   function privacyTimer(reset=true) {
@@ -204,11 +217,10 @@ export default function ({parentElement, data, setTriggerValue}) {
       note.textContent = "请先核对进度，再决定是否重试。";
     }, 6000);
   }
-  function actionPanel(spec, intent) {
+  function actionPanel(spec) {
     const section = node("div", "action");
     const onBoard = special.has(spec.action);
     const selectedValue = () => state.choices.get(spec.action) ?? null;
-    const suggest = intent && button(intent.label, "wide", () => send(intent.action, selectedValue()));
     const commit = button(spec.label, "primary", () => {
       const value = selectedValue();
       const check = {
@@ -220,6 +232,7 @@ export default function ({parentElement, data, setTriggerValue}) {
       // Keep cancel in place. A double tap cannot approve the second prompt.
       for (const target of wrap.querySelectorAll("button.ct-seat, .commands button, .modes button")) target.disabled = true;
       commit.disabled = false;
+      commit.removeAttribute("aria-label");
       commit.textContent = "取消";
       commit.className = "";
       commit.onclick = () => open(state.manual);
@@ -235,9 +248,9 @@ export default function ({parentElement, data, setTriggerValue}) {
         const label = onBoard && selected?.value ? selected.value + " 号 · " +
           data.seats.find(s => s.n === selected.value).name : selected?.label;
         instruction.textContent = selected ? "已选 " + label : onBoard ?
-          ({poison:"点头像选毒药目标", antidote:"点亮起的头像救人", wolf:"点头像选刀口 · 意向不计票"}[spec.action] || "点头像选择对象") : "请选择";
+          ({poison:"点头像选毒药目标", antidote:"点亮起的头像救人", wolf:"商定后由一人点头像落刀"}[spec.action] || "点头像选择对象") : "请选择";
         commit.disabled = !selected;
-        if (suggest) suggest.disabled = !selected;
+        if (spec.action === "wolf") commit.textContent = selected?.value === 0 ? "确认空刀" : spec.label;
         for (const pick of [...board.querySelectorAll("button"), ...grid.children]) {
           const value = Number(pick.dataset.value ?? pick.dataset.seat);
           pick.setAttribute("aria-pressed", String(value === selectedValue()));
@@ -257,15 +270,32 @@ export default function ({parentElement, data, setTriggerValue}) {
       }
       if (grid.children.length) section.append(grid);
       if (onBoard) section.classList.add("target");
-      if (suggest) section.append(suggest);
       update();
     } else if (spec.action === "explode") {
-      commit.className = "danger";
+      commit.className = "danger explode";
+      commit.setAttribute("aria-label", spec.label);
     } else if (spec.action === "skip") {
       commit.className = "";
     }
     section.append(commit);
     return section;
+  }
+  function resultCard(outcome) {
+    const card = node("div", "outcome " + outcome.kind);
+    card.setAttribute("role", "status");
+    const target = outcome.target;
+    const name = target ? number(target) + " 号 · " + data.seats[target - 1].name : "空刀";
+    if (outcome.kind === "seer") {
+      card.classList.add("vision");
+      card.classList.toggle("negative", outcome.camp === "狼人");
+      card.append(node("b", "", name), node("strong", "", outcome.camp + "阵营"));
+    } else if (outcome.kind === "hunter") {
+      card.classList.toggle("negative", !outcome.canShoot);
+      card.append(node("span", "rifle"), node("strong", "", outcome.canShoot ? "可开枪" : "不可开枪"));
+    } else {
+      card.append(node("b", "done", "狼队已行动"), node("strong", "", name));
+    }
+    return card;
   }
   function open(manual, restore=false) {
     if (document.hidden || pending) return;
@@ -278,27 +308,22 @@ export default function ({parentElement, data, setTriggerValue}) {
     panel.replaceChildren();
     history.replaceChildren();
     paintSeats();
-    instruction.textContent = data.submitted ? "本轮已提交" :
+    instruction.classList.toggle("submitted", !!data.submitted && !result);
+    instruction.textContent = result ? "" : data.submitted ? "本轮已提交" :
       data.actions.length || data.notes?.length ? "" : "当前无需操作";
-    // Previous messages and optional role-revealing skills (self-destruct)
-    // are always opt-in, even on an automatically presented public ballot.
-    const visible = data.actions.filter(s => manual || s.action !== "explode");
+    // Only the server can offer self-destruct. In privacy mode this panel
+    // and all role markers still require an explicit tap.
+    const visible = data.actions;
     const messages = manual ? data.private : data.notes || [];
-    if (messages.length) {
-      const latest = node("div", "message", messages.at(-1));
-      if (data.phase === "seer" && data.submitted && data.notes?.length) latest.classList.add("vision");
-      history.append(latest);
-      if (messages.length > 1) {
-        const records = button(manual ? "全部私密记录" : "查看队友意向", "link", () => {
-          showSheet("仅自己可见", ...messages.slice().reverse().map(text => node("p", "", text)));
-        });
-        history.append(records);
-      }
+    if (result) history.append(resultCard(result));
+    else if (messages.length) history.append(node("div", "message", messages.at(-1)));
+    if (result ? manual && messages.length : messages.length > 1) {
+      const records = button(manual ? "全部私密记录" : "本轮消息", "link", () => {
+        showSheet("仅自己可见", ...messages.slice().reverse().map(text => node("p", "", text)));
+      });
+      history.append(records);
     }
-    const intent = visible.find(s => s.action === "intent");
-    const wolf = visible.find(s => s.action === "wolf");
-    const shared = intent && wolf && JSON.stringify(intent.choices) === JSON.stringify(wolf.choices);
-    const modes = visible.filter(s => special.has(s.action) && !(shared && s === intent));
+    const modes = visible.filter(s => special.has(s.action));
     const current = modes.find(s => s.action === state.mode) || modes[0];
     if (modes.length > 1) {
       const tabs = node("div", "row modes");
@@ -315,7 +340,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     }
     for (const spec of visible) {
       if (special.has(spec.action) && spec !== current) continue;
-      panel.append(actionPanel(spec, shared && spec === wolf && intent));
+      panel.append(actionPanel(spec));
     }
     privacyTimer(!restore);
   }
