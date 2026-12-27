@@ -202,6 +202,11 @@
 - [#112](https://github.com/ClayAllan/SiliconWolfVillage/pull/112) merged reviewed `f4446a4ff29d22f641c47c44595b58fea445b9fc` ([PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52085941049), 465 tests per Python version) as `58915a9b93ee251750ed0f9a1f82383cca7f41bb` ([main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52086263367), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52086470845)). The [hosted demo](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8116696331) confirmed publishing and management after an approved restart.
 - [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up reproduced a stale selector label on a demo identity change in Chrome. Refresh the selector when displayed options change, retain the chosen event by ID, and document all four entry points and creator controls in the README. No change to permissions or data. See the linked PR and Issue for final checks and hosted results.
 
+### 2026-12-27 · In-person electronic tables ([#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104))
+
+- [#113](https://github.com/ClayAllan/SiliconWolfVillage/pull/113) merged reviewed `11f825c5062efe853ce00e69894a6f7e092b0ae0` ([PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52094221816), 466 tests per version, [preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52094221782)) as `3ec9856bb5231f09214fc9a9855076ec0c629aac` ([main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52094671994), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52094871577)). [Hosted demo](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8118078178) verified ownership labels in both directions.
+- DEC-016 retains paper play and adds two electronic modes on this base. Synthetic coverage includes simultaneous seat selection, private views, full rounds, exile PK, reconnect, missing process state, judge-only drafts and terminal write retry. See the linked issue for exact release checks. Hosted demo and real group-device acceptance are distinct.
+
 ## Append new entries
 
 For each meaningful milestone, record:

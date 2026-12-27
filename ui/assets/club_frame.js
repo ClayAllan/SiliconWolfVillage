@@ -1,11 +1,16 @@
-export default function({data, parentElement, setStateValue}) {
-  const source = new TextDecoder().decode(data);
+export default function({data, parentElement, setStateValue, setTriggerValue}) {
+  // Keep the live frame stable while the server echoes newer draft versions.
+  const {source, draft} = JSON.parse(new TextDecoder().decode(data));
   const frame = parentElement.querySelector('iframe');
   let watcher, prompts;
   const bind = () => {
     const page = frame.contentDocument;
     if (!page?.body) return;
     frame.contentWindow.clubFinish = report => setStateValue("report", report === null ? null : JSON.stringify(report));
+    if (draft !== undefined) {
+      frame.contentWindow.clubDraft = value => setTriggerValue("draft", JSON.stringify(value));
+      frame.contentWindow.clubRestore?.(draft);
+    }
     const fit = () => {
       const height = Math.ceil(page.body.getBoundingClientRect().bottom) + 12;
       if (height > 40 && height < 32000 && Math.abs(frame.offsetHeight-height)>1) {

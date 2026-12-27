@@ -29,7 +29,7 @@ def validate_report(report: dict) -> dict:
     """
     if type(report) is not dict or report.keys() != _FIELDS:
         raise ValueError("战报字段不完整或包含额外内容。")
-    if type(report["schema"]) is not int or report["schema"] != 1:
+    if type(report["schema"]) is not int or report["schema"] not in (1, 2):
         raise ValueError("不支持此战报版本。")
     event_id = report["event_id"]
     if type(event_id) is not str or not re.fullmatch(r"[0-9a-f]{16}", event_id):
@@ -41,7 +41,10 @@ def validate_report(report: dict) -> dict:
     seated = report["players"]
     if type(seated) is not list or len(seated) != 12:
         raise ValueError("战报需要按座位顺序记录 12 名玩家。")
-    names = {validate_name(report["judge"])}
+    auto = report["schema"] == 2
+    if auto and report["judge"] is not None:
+        raise ValueError("自动法官战报不能指定真人法官。")
+    names = set() if auto else {validate_name(report["judge"])}
     players = []
     for player in seated:
         if type(player) is not dict or player.keys() != {"name", "role"}:
@@ -58,8 +61,9 @@ def validate_report(report: dict) -> dict:
         raise ValueError("请核对身份，四名狼人、四名平民、预言家、女巫、猎人和守卫各一名。")
 
     timeline = report["timeline"]
-    if type(timeline) is not list or len(timeline) > 160:
-        raise ValueError("战报时间线最多记录 160 条。")
+    limit = 1000 if auto else 160
+    if type(timeline) is not list or len(timeline) > limit:
+        raise ValueError(f"战报时间线最多记录 {limit} 条。")
     for entry in timeline:
         if (type(entry) is not str or not 1 <= len(entry) <= 120 or not entry.strip()
                 or not entry.replace("　", " ").isprintable() or "<" in entry or ">" in entry):
@@ -90,7 +94,7 @@ def parse_report(data: bytes) -> dict:
 def battle_text(report: dict) -> str:
     """Post-game plaintext for copying, including all revealed seats in order."""
     game = validate_report(report)
-    lines = [f"硅基狼村 · {game['board']} · {game['winner']}获胜", f"法官　{game['judge']}", "", "终局身份"]
+    lines = [f"硅基狼村 · {game['board']} · {game['winner']}获胜", f"法官　{game['judge'] or '自动法官'}", "", "终局身份"]
     for seat, player in enumerate(game["players"], 1):
         lines.append(f"{seat:02} 号　{player['name']} · {player['role']}")
     if game["timeline"]:
@@ -137,7 +141,8 @@ def statistics(reports: list[dict]) -> dict:
         seen.add(game["event_id"])
         winner = game["winner"]
         wins[winner] += 1
-        players[game["judge"]]["judged"] += 1
+        if game["judge"] is not None:
+            players[game["judge"]]["judged"] += 1
         for player in game["players"]:
             member = players[player["name"]]
             role = player["role"]

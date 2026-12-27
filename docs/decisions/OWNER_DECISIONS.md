@@ -145,6 +145,16 @@
 - **Scope:** The Owner and designated organizers retain management of all events and exclusive reopening authority under DEC-013. No additional judge, archive, delegation or account privileges. Supersedes the restriction of publishing and open-event adjustments to organizers under DEC-010 only for members' own events.
 - **Evidence:** Direct Owner request and explicit selection of the pre-lock scope in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up.
 
+### DEC-016 — In-person electronic play for the standard twelve-seat board
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Keep paper with a human judge. Add electronic dealing with a human judge and a twelve-player automatic mode. The assigned human judge may see the full deal. During automatic play nobody has a full-deal view. The event creator, club Owner and designated organizers may organize the automatic game. Allow replacements before the deal. Afterwards allow pause/resume or explicit void and redeal only.
+- **Retention:** Keep active electronic deals and actions in cloud process memory only. An authenticated reconnect to the same process can resume. A lost process requires voiding and restarting. Only completed reports are added to the private repository, alongside existing signup and event metadata.
+- **Exile tie:** In automatic in-person games only, tied leaders speak in turn. Other surviving players vote once more, with the sheriff still weighted at 1.5. A second tie exiles nobody.
+- **Scope:** Extends DEC-009, DEC-013 and DEC-015 for the new in-person modes. Paper judging, online game rules, room access and saves remain unchanged.
+- **Evidence:** Direct Owner request and three explicit decisions in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) electronic dealing follow-up.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:
