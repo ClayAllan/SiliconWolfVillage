@@ -1,4 +1,4 @@
-"""Run the paper-card judge from disk, with Chrome's network disabled.
+"""Exercise offline paper and an in-memory electronic judge with the real frame bridge.
 
     python tests/run_club_judge_browser.py
     # Set SWV_BROWSER_CHANNEL=chrome to use the locally installed browser.
@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -16,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from service.club_reports import parse_report
-from ui.club_component import judge_html
+from ui.club_component import _judge_source, judge_html
 
 
 def play(page: Page, *actions):
@@ -159,6 +160,104 @@ def event_copy(page: Page, directory: Path):
     assert page.locator("dialog img").first.evaluate("(el)=>el.complete && el.naturalWidth>0")
 
 
+def digital_frame(host: Page):
+    seed = dict(event_id="fedcba9876543210", round_id="1234567890abcdef", judge="测试员",
+                players=[f"成员{i}" for i in range(1, 13)],
+                roles="守卫 平民 狼人 狼人 狼人 狼人 女巫 预言家 猎人 平民 平民 平民".split())
+    try:
+        judge_html(seed)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("An offline file must never contain a live electronic deal")
+    bridge = (ROOT / "ui/assets/club_frame.js").read_text(encoding="utf-8").removeprefix("export default ")
+
+    def load(payload, snapshot=None):
+        host.set_content('<style>body{margin:0}</style><iframe style="display:block;width:100%;border:0"></iframe>')
+        host.evaluate("""data => {
+            window.sent = [];
+            window.result = null;
+            const render = (""" + bridge + """);
+            render({
+                data: new TextEncoder().encode(JSON.stringify(data)), parentElement: document.body,
+                setTriggerValue: (key, value) => { if (key === 'draft') sent.push(JSON.parse(value)); },
+                setStateValue: (key, value) => { if (key === 'report') window.result = value; }
+            });
+        }""", {"source": _judge_source(payload), "draft": snapshot})
+        frame = host.main_frame.child_frames[0]
+        frame.locator("#judge-app").wait_for(state="attached")
+        frame.evaluate("""() => {
+            window.storageAccess = 0;
+            Object.defineProperty(window, 'localStorage', {get() {
+                window.storageAccess++;
+                throw Error('Unexpected local storage access');
+            }});
+        }""")
+        return frame
+
+    for changes in ({"roles": None}, {"board": "其他板子"}, {"roles": seed["roles"][:-1] + ["女巫"]},
+                    {"round_id": ""}, {"judge": seed["players"][0]}):
+        page = load({**seed, **changes})
+        assert "电子牌信息不完整" in page.locator("#judge-app").inner_text()
+        assert not page.locator('[data-do="start"]').count()
+
+    page = load(seed)
+    assert "电子牌已发出" in page.locator("#page").inner_text()
+    assert not page.locator('[data-do="swap"]').count()
+    assert page.locator('[data-player="1"]').is_editable() is False
+    play(page, "start")
+    assert "守卫请睁眼" in page.locator("#page").inner_text()
+    assert not page.locator('[data-do="identify"]').count()
+    play(page, 2, "next")
+    assert "3号、4号、5号、6号" in page.locator("#page").inner_text()
+    original = host.evaluate("sent.at(-1)")
+    assert original["round_id"] == seed["round_id"] and original["seq"] == 3
+    assert page.evaluate("storageAccess") == 0
+    # Even a copied draft, including undo history, cannot replace a new deal.
+    saved = original["state"]
+    changed_roles = {**saved["state"]["role"], "1": "平民", "2": "守卫"}
+    for changes in ({"round_id": "0" * 16}, {"names": seed["players"][::-1]},
+                    {"phase": "register"}, {"role": changed_roles}):
+        broken = {**saved, "history": [{**saved["history"][0], **changes}]}
+        page = load(seed, {**original, "state": broken})
+        assert "无法读取草稿" in page.locator("#notice").inner_text()
+        assert page.locator('[data-do="start"]').is_visible()
+    page = load({**seed, "roles": seed["roles"][::-1]}, original)
+    assert "无法读取草稿" in page.locator("#notice").inner_text()
+    page = load({**seed, "round_id": "f" * 16}, original)
+    assert page.locator('[data-do="start"]').is_visible()
+    page = load(seed, original)
+    assert page.locator("#curtain").is_visible()
+    play(page, "unlock")
+    assert "狼人请睁眼" in page.locator("#page").inner_text()
+    play(page, 2, "next", ("drug", "save"), "next", 3)
+    assert "狼人" in page.locator("#page .panel").last.inner_text()
+    play(page, "next", "next", "skip")
+    assert "2号出局" in page.locator("#page").inner_text()
+    play(page, "next", "manual", 9, "applyDay", 3, "next")
+    assert "守卫请睁眼" in page.locator("#page").inner_text()
+    assert page.locator('[data-do="seat"][data-value="2"]').is_disabled()
+    play(page, "end", ("winner", "好人"), "finish")
+    with host.expect_download() as pending:
+        play(page, "json")
+    result = parse_report(pending.value.path().read_bytes())
+    assert result == json.loads(host.evaluate("window.result"))
+    assert result["players"] == [dict(name=n, role=r) for n, r in zip(seed["players"], seed["roles"])]
+    assert result["event_id"] == seed["event_id"] and result["judge"] == seed["judge"]
+    assert any("猎人" in entry and "3 号" in entry for entry in result["timeline"])
+    play(page, "clear", "confirmClear")
+    assert page.evaluate("storageAccess") == 0
+    sent = host.evaluate("sent")
+    assert [s["seq"] for s in sent] == list(range(original["seq"] + 1, sent[-1]["seq"] + 1))
+    cleared = sent[-1]
+    assert cleared["state"] is None and host.evaluate("window.result") is None
+    page = load(seed, cleared)
+    assert page.locator('[data-do="start"]').is_visible()
+    play(page, "start")
+    assert host.evaluate("sent.at(-1).seq") == cleared["seq"] + 1
+    assert "守卫请睁眼" in page.locator("#page").inner_text()
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
         channel = os.getenv("SWV_BROWSER_CHANNEL", "chromium")
@@ -166,7 +265,8 @@ def main():
         errors = []
         requests = []
         try:
-            for width, exercise in ((320, standalone), (320, ballot_recovery), (390, event_copy)):
+            for width, exercise in ((320, standalone), (320, ballot_recovery), (390, event_copy),
+                                    (320, digital_frame)):
                 page = browser.new_page(
                     viewport={"width": width, "height": 816}, is_mobile=True, has_touch=True, offline=True
                 )
@@ -174,14 +274,14 @@ def main():
                 page.on("pageerror", errors.append)
                 page.on("request", lambda req: requests.append(req.url.split(":")[0]))
                 if exercise == event_copy:
-                    event_copy(page, Path(folder))
+                    exercise(page, Path(folder))
                 else:
                     exercise(page)
                 print(f"PASS {exercise.__name__} at {width} px")
                 page.close()
             assert not errors, errors
             assert not ({"http", "https"} & set(requests)), requests
-            print("PASS offline paper judge, draft recovery, skills, voting, validated export and images")
+            print("PASS offline paper and in-memory digital judge, draft recovery, skills, voting and export")
         finally:
             browser.close()
 

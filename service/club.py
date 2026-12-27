@@ -10,10 +10,12 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from service.club_reports import validate_name, validate_report
+from service import club_table
 
 BOARD = "预女猎守"
 SIGNUPS = ("确定参加", "暂定", "担任法官", "取消报名")
 CLOSED = ("已归档", "已取消")
+MODES = {"paper": "实体牌 · 真人法官", "digital": "电子牌 · 真人法官", "auto": "电子牌 · 自动法官"}
 
 
 @dataclass(frozen=True, repr=False)
@@ -157,18 +159,27 @@ def validate(data):
     for eid, event in events.items():
         _require(isinstance(eid, str) and re.fullmatch("[a-f0-9]{16}", eid) and isinstance(event, dict))
         fields = {"when", "place", "queue", "maybe", "judge", "roster", "status"}
+        mode = event.get("mode", "paper")
+        _require(isinstance(mode, str) and mode in MODES)
+        if mode != "paper":
+            fields.add("mode")
+            if event.get("status") == "进行中":
+                fields.add("round_id")
+                rid = event.get("round_id")
+                _require(isinstance(rid, str) and re.fullmatch("[a-f0-9]{16}", rid))
         _require(set(event) in (fields, fields | {"creator"}))
         if "creator" in event:
             _require(validate_name(event["creator"]) in members and event["status"] not in CLOSED)
         _details(event["when"], event["place"])
         queue, maybe, roster = (_names(event[x]) for x in ("queue", "maybe", "roster"))
         judge = event["judge"]
+        _require(mode != "auto" or judge is None)
         all_names = queue + maybe + ([] if judge is None else [validate_name(judge)])
         _require(len(set(all_names)) == len(all_names) and set(all_names) <= members.keys())
         status = event["status"]
         _require(status in ("报名中", "进行中", *CLOSED) and (eid in reports) == (status == "已归档"))
         if status in ("进行中", "已归档"):
-            _require(judge and len(roster) == len(set(roster)) == 12 and set(roster) <= set(queue + maybe))
+            _require((mode == "auto" or judge) and len(roster) == len(set(roster)) == 12 and set(roster) <= set(queue + maybe))
         else:
             _require(not roster)
         if eid in reports:
@@ -208,6 +219,7 @@ class Club:
             "请分别配置随机注册邀请码和群主管理密钥。",
         )
         self.store, self.group, self.admin = store, group, admin
+        self.tables = club_table.runtime(store)
 
     def _owner(self, key):
         if not _matches(key, self.admin):
@@ -267,7 +279,13 @@ class Club:
             validate(data)
             return result
 
-        return self.store.update(transaction)
+        # All writes in this process serialize with live commands. Never retain
+        # cached membership after a successful or indeterminate remote write.
+        with self.tables.lock:
+            try:
+                return self.store.update(transaction)
+            finally:
+                self.tables.invalidate()
 
     def register(self, group, name, password):
         if not _matches(group, self.group):
@@ -349,7 +367,8 @@ class Club:
             "此时此地已安排活动。",
         )
 
-    def create(self, who, when, place):
+    def create(self, who, when, place, *, mode="paper"):
+        _require(isinstance(mode, str) and mode in MODES, "请选择主持模式。")
         _details(when, place)
         eid = secrets.token_hex(8)
 
@@ -359,6 +378,8 @@ class Club:
             data["events"][eid] = dict(
                 when=when, place=place, status="报名中", queue=[], maybe=[], judge=None, roster=[]
             )
+            if mode != "paper":
+                data["events"][eid]["mode"] = mode
             if who.name:
                 data["events"][eid]["creator"] = who.name
 
@@ -381,6 +402,7 @@ class Club:
             if previous is not None:
                 _require(signup_status(event, name) == previous, "报名状态已变化，请刷新后重新确认。")
             if intent == "担任法官":
+                _require(event.get("mode") != "auto", "这场由系统主持，无需真人法官。")
                 _require(event["judge"] in (None, name), "已有法官，请刷新名单。")
             if intent == "确定参加" and name in event["queue"]:
                 return signup_status(event, name)
@@ -411,11 +433,26 @@ class Club:
 
         self._event(who, eid, apply)
 
+    def change_mode(self, who, eid, mode, *, previous):
+        _require(isinstance(mode, str) and mode in MODES, "请选择主持模式。")
+
+        def apply(data, e):
+            self._organizer(data, who, e)
+            _require(e["status"] == "报名中" and _event_view(e) == previous, "活动已变化，请刷新核对。")
+            e.pop("mode", None)
+            if mode != "paper":
+                e["mode"] = mode
+            if mode == "auto":
+                e["judge"] = None
+
+        self._event(who, eid, apply)
+
     def manage(self, who, eid, action, *, previous=None):
         def apply(data, e):
             self._organizer(data, who, e if action in ("取消活动", "解除法官") else None)
             _require(previous is None or previous == _event_view(e), "名单已变化，请刷新后重新核对。")
             if action == "重新开放" and e["status"] == "进行中":
+                _require("mode" not in e, "电子牌请从本场的换人或作废入口操作。")
                 e.update(roster=[], status="报名中")
             elif action == "取消活动" and e["status"] == "报名中":
                 e["status"] = "已取消"
@@ -427,23 +464,59 @@ class Club:
 
         self._event(who, eid, apply)
 
-    def start(self, who, eid, roster):
+    def start(self, who, eid, roster, *, previous=None):
+        rid = secrets.token_hex(8)
+
         def apply(data, e):
-            _require(e["judge"] == who.name and e["status"] == "报名中", "只有本局法官可确认到场。")
+            _require(e["status"] == "报名中", "名单已经锁定。")
+            _require(previous is None or previous == _event_view(e), "活动已变化，请刷新后核对到场名单。")
+            if e.get("mode") == "auto":
+                self._organizer(data, who, e)
+            else:
+                _require(e["judge"] == who.name, "只有本局法官可确认到场。")
             _require(
                 len(_names(roster)) == len(set(roster)) == 12
                 and set(roster) <= set(e["queue"] + e["maybe"]),
                 "请选择 12 位已报名的实际到场玩家。",
             )
             e.update(roster=list(roster), status="进行中")
+            if "mode" in e:
+                e["round_id"] = rid
+                return dict(e)
 
-        self._event(who, eid, apply)
+        # Publish the live table only after the durable roster wins its SHA race.
+        with self.tables.lock:
+            locked = self._event(who, eid, apply)
+            if locked:
+                self.tables.open(eid, locked)
+                return rid
 
-    def finish(self, who, eid, report):
+    def reopen_table(self, who, eid, *, previous, void=False):
+        def apply(data, e):
+            _require(e["status"] == "进行中" and "round_id" in e and previous == _event_view(e),
+                     "场次已变化，请刷新。")
+            if not club_table.controller(data, who, e):
+                raise PermissionError("没有本场管理权限。")
+            live = self.tables.get(eid, e)
+            if live is None or live.roles:
+                _require(void is True, "发牌后或会话丢失只能确认作废后重开。")
+            _require(not (live and live.game and live.game.winner), "本局已结束，请先重试保存战报。")
+            e.pop("round_id")
+            e.update(roster=[], status="报名中")
+
+        with self.tables.lock:
+            self._event(who, eid, apply)
+            self.tables.drop(eid)
+
+    def finish(self, who, eid, report, *, round_id=None):
         clean = validate_report(report)
 
         def apply(data, e):
+            _require(e.get("mode") != "auto", "自动场只能由系统按实际结果保存。")
             _require(e["judge"] == who.name or not who.name, "仅本局法官或群主可归档。")
+            if e.get("mode") == "digital":
+                _require(e["judge"] == who.name, "电子牌仅由本局法官确认战报。")
+                club_table.check_judge_report(self, eid, e, round_id, clean)
             _match(clean, eid, e)
             if data["reports"].get(eid) == clean:
                 return
@@ -451,5 +524,8 @@ class Club:
             data["reports"][eid] = clean
             e["status"] = "已归档"
             e.pop("creator", None)
+            e.pop("round_id", None)
 
-        self._event(who, eid, apply)
+        with self.tables.lock:
+            self._event(who, eid, apply)
+            self.tables.drop(eid)

@@ -65,7 +65,7 @@ summary{padding:11px 0;cursor:pointer;color:var(--gold);min-height:45px}
 .eyebrow{color:var(--gold);letter-spacing:.12em;font-size:12px;margin-bottom:5px}
 .slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
 .slot{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0d1f2e}
-.slot button{flex:0 0 44px;font:600 17px Georgia,serif;color:var(--gold);background:none;border:0;padding:0}
+.slot button,.slot b{flex:0 0 44px;font:600 17px Georgia,serif;color:var(--gold);background:none;border:0;padding:0;text-align:center}
 .slot input{border:0;border-radius:0;background:transparent;padding:7px}
 .slot.chosen{border-color:var(--gold)}
 .seats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
@@ -153,7 +153,22 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   const fixedJudge = validName(seed.judge) ? seed.judge : "";
   const lockedRoster = eventId && Array.isArray(seed.players) && seed.players.length === 12 &&
     seed.players.every(validName) && new Set(seed.players).size === 12;
-  const storageKey = "swv-judge-v1:" + (eventId || "local") + ":" + fixedJudge +
+  const digital = "roles" in seed || "round_id" in seed;
+  if (digital) {
+    // A partial or malformed deal must not silently become an editable paper game.
+    const counts = {狼人: 4, 平民: 4, 守卫: 1, 女巫: 1, 预言家: 1, 猎人: 1};
+    if (!lockedRoster || !fixedJudge || seed.players.includes(fixedJudge) || !validEvent(seed.round_id) ||
+        (seed.board !== undefined && seed.board !== "预女猎守") ||
+        !Array.isArray(seed.roles) || seed.roles.length !== seats.length ||
+        Object.entries(counts).some(([name, count]) => seed.roles.filter(r => r === name).length !== count)) {
+      $("judge-app").textContent = "电子牌信息不完整，请法官从本场活动重新打开助手。";
+      return;
+    }
+    document.title = "电子牌法官手记 · 硅基狼村";
+    $("erase").querySelector("p").textContent =
+      "清除本场暂存的行动和撤销记录，不会重新发牌。";
+  }
+  const storageKey = digital ? null : "swv-judge-v1:" + (eventId || "local") + ":" + fixedJudge +
     (lockedRoster ? ":" + [...seed.players].sort().join("|") : "");
   const clone = value => JSON.parse(JSON.stringify(value));
   const button = (action, text, style = "", value = "", disabled = false) =>
@@ -170,6 +185,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   const VOID = -1;
   let state;
   let history = [];
+  let seq = 0;
   let persist = true;
   let swap = 0;
   let remaining = 90;
@@ -181,14 +197,38 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     return {
       event_id: eventId || id, judge: fixedJudge || "法官",
       names: seats.map(i => validName(seed.players?.[i-1]) ? seed.players[i-1] : pad(i) + "号"),
-      phase: "setup", day: 1, role: {}, dead: [], timeline: [], sheriff: 0, pending: [],
+      ...(digital ? {round_id: seed.round_id} : {}),
+      role: digital ? Object.fromEntries(seats.map(i => [i, seed.roles[i-1]])) : {},
+      phase: "setup", day: 1, dead: [], timeline: [], sheriff: 0, pending: [],
       save: true, poison: true, lastGuard: 0, night: {}, selected: [], votes: {}, target: 0,
       skill: "", candidates: [], withdrawn: [], ballots: [], pk: false, reviewVoter: 0, winner: ""
     };
   }
 
-  // Keep drafts on this device. The public page sees a report only at explicit settlement.
+  function sameDeal(s) {
+    return digital ? s.round_id === seed.round_id && s.phase !== "register" &&
+      s.role && !Array.isArray(s.role) && Object.keys(s.role).length === seats.length &&
+      seats.every(i => s.names[i-1] === seed.players[i-1] && s.role[i] === seed.roles[i-1]) :
+      s.round_id === undefined;
+  }
+
+  // Digital drafts never touch device storage. A clear is a versioned tombstone
+  // so a delayed message cannot resurrect an old hand.
+  function syncDraft(value) {
+    try {
+      window.clubDraft({round_id: seed.round_id, seq: ++seq, state: value});
+      $("saving").textContent = value ? "同步至本场 · 服务重启后失效" : "已提交清除请求，电子牌不变";
+      $("saving").className = "";
+      return true;
+    } catch {
+      $("saving").textContent = "同步失败，请保持页面打开并检查网络";
+      $("saving").className = "red";
+      return false;
+    }
+  }
+
   function save() {
+    if (digital) return syncDraft({version: 1, state, history});
     try {
       localStorage.setItem(storageKey, JSON.stringify({version: 1, state, history}));
       persist = true;
@@ -199,16 +239,26 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     $("saving").className = persist ? "" : "red";
   }
 
-  function restore() {
+  function restore(snapshot) {
     try {
-      const raw = localStorage.getItem(storageKey);
-      if (!raw) return;
-      const draft = JSON.parse(raw);
+      let draft;
+      if (digital) {
+        if (!snapshot) return;
+        if (snapshot.round_id !== seed.round_id || !Number.isSafeInteger(snapshot.seq) || snapshot.seq < 1)
+          throw Error("wrong round");
+        seq = snapshot.seq;
+        if (snapshot.state === null) return;
+        draft = snapshot.state;
+      } else {
+        const raw = localStorage.getItem(storageKey);
+        if (!raw) return;
+        draft = JSON.parse(raw);
+      }
       const seatArray = a => Array.isArray(a) && a.length <= 12 && a.every(i => seats.includes(i));
       const seatOrEmpty = i => i === 0 || seats.includes(i);
       const valid = s => s && (!eventId || s.event_id === eventId) && (!fixedJudge || s.judge === fixedJudge) &&
         Array.isArray(s.names) && s.names.length === 12 && s.names.every(n => typeof n === "string") &&
-        (!lockedRoster || seed.players.every(n => s.names.includes(n))) &&
+        (!lockedRoster || seed.players.every(n => s.names.includes(n))) && sameDeal(s) &&
         [s.sheriff,s.target].every(seatOrEmpty) &&
         Number.isSafeInteger(s.day) && s.day >= 1 && typeof s.event_id === "string" &&
         typeof s.judge === "string" && (s.phase === "setup" || (validName(s.judge) &&
@@ -232,9 +282,9 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
           !draft.history.every(valid)) throw Error("invalid draft");
       state = draft.state;
       history = draft.history;
-      mask("已找到本机草稿，恢复后请核对进度。", "继续本局");
+      mask(digital ? "已恢复本场手记，请核对进度。" : "已找到本机草稿，恢复后请核对进度。", "继续本局");
     } catch {
-      notice("无法读取草稿，开始前请核对浏览器存储设置。");
+      notice(digital ? "无法读取草稿，请核对本场发牌信息。" : "无法读取草稿，开始前请核对浏览器存储设置。");
     }
   }
 
@@ -290,24 +340,29 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   }
 
   function setup() {
-    return '<div class="banner"><div class="eyebrow">十二人 · 预女猎守</div><h1>今晚，谁在场？</h1>' +
-      "<p>核对座次，发好纸牌。首夜睁眼时再登记身份。</p></div>" +
+    const intro = digital ? "<h1>电子牌已发出</h1><p>核对座次，确认大家都看过牌后开始。身份已同步，无需再次登记。</p>" :
+      "<h1>今晚，谁在场？</h1><p>核对座次，发好纸牌。首夜睁眼时再登记身份。</p>";
+    const guidance = digital ? "座次和身份已锁定。按提示念出口令，记录玩家的现场选择。" :
+      lockedRoster ? "名单已锁定，可交换座位。换人请先在「约局」重新开放报名，再由法官锁定新名单。" :
+      "可直接改名补位。使用 1–16 个汉字、字母、数字、下划线或短横线，法官与玩家昵称均需唯一。";
+    return '<div class="banner"><div class="eyebrow">十二人 · 预女猎守</div>' + intro + "</div>" +
       '<label>本局法官<input value="' + escape(state.judge) + '" data-field="judge" maxlength="16"' +
       (fixedJudge ? " readonly" : "") + "></label>" +
       '<div class="row between band"><h2>按座次入座</h2><span class="gold" id="swap-label">' +
-      (swap ? "再点一个座号交换" : "点两个座号交换") + "</span></div>" +
+      (digital ? "座次已锁定" : swap ? "再点一个座号交换" : "点两个座号交换") + "</span></div>" +
       '<div class="slots">' + seats.map(i =>
         '<div class="slot' + (swap === i ? " chosen" : "") + '">' +
-        button("swap", pad(i), "", i) + '<input ' + (lockedRoster ? "readonly " : "") + 'aria-label="' + i + '号昵称" data-player="' + i +
+        (digital ? "<b>" + pad(i) + "</b>" : button("swap", pad(i), "", i)) +
+        '<input ' + (lockedRoster ? "readonly " : "") + 'aria-label="' + i + '号昵称" data-player="' + i +
         '" value="' + escape(state.names[i-1]) + '" maxlength="16" autocomplete="off"></div>'
       ).join("") + "</div>" +
-      caption(lockedRoster ? "名单已锁定，可交换座位。换人请先在「约局」重新开放报名，再由法官锁定新名单。" :
-        "可直接改名补位。使用 1–16 个汉字、字母、数字、下划线或短横线，法官与玩家昵称均需唯一。") +
+      caption(guidance) +
       '<details><summary>活动编号与规则</summary><label>活动编号<input data-field="event_id" maxlength="16" value="' +
       escape(state.event_id) + '"' + (eventId ? " readonly" : "") + "></label>" +
       caption("四狼四民，预言家、女巫、猎人、守卫各一位。狼人屠边，解药仅首夜可自救，同守同救出局，猎人中毒禁枪。") +
       "</details>" + row(button("start", "天黑请闭眼 · 开始首夜", "primary")) +
-      caption("本机草稿含身份。共用手机时请在结算、导出后清除本局。");
+      caption(digital ? "电子牌仅供本局法官查看，请勿投屏。手记暂存在本场，服务重启后失效。" :
+        "本机草稿含身份。共用手机时请在结算、导出后清除本局。");
   }
 
   const living = () => seats.filter(i => !state.dead.includes(i));
@@ -348,7 +403,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       go(state.day === 1 && !hint() ? "election" : "morning");
       return;
     }
-    go(state.day === 1 ? "register" : "action");
+    go(!digital && state.day === 1 ? "register" : "action");
   }
 
   function register() {
@@ -367,7 +422,9 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     const actor = byRole(role);
     const selected = state.selected[0];
     const eligible = living().includes(actor) || (role === "狼人" && numberOf("狼人"));
-    const title = heading(role + "请睁眼", "完成本轮行动后，请" + role + "闭眼。");
+    const actors = digital && eligible ? living().filter(i => state.role[i] === role) : [];
+    const title = heading(role + "请睁眼", "完成本轮行动后，请" + role + "闭眼。") +
+      (actors.length ? caption("仅法官核对 · " + seatList(actors)) : "");
     if (!eligible) return title + panel("保持原有口令与停顿，避免暴露身份。") + next("继续");
     let pool = living();
     let tip = "", controls = "", labelText = "确认行动";
@@ -869,7 +926,9 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 
   function clearDraft() {
     try {
-      localStorage.removeItem(storageKey);
+      if (digital) {
+        if (!syncDraft(null)) return;
+      } else localStorage.removeItem(storageKey);
     } catch {
       notice("草稿未成功移除，请在浏览器中清除该页的本地数据。");
       $("lock-note").textContent = "草稿未成功移除，请在浏览器中清除该页的本地数据。";
@@ -884,7 +943,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     $("judge-app").hidden = false;
     // Invalidate any unconfirmed result in the embedded parent as well.
     window.clubFinish?.(null);
-    $("saving").textContent = "新局未登记";
+    if (!digital) $("saving").textContent = "新局未登记";
     draw();
     window.scrollTo(0,0);
   }
@@ -919,6 +978,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       case "confirmClear": clearDraft(); return;
       case "cancelClear": return;
       case "swap":
+        if (digital) return;
         if (!swap) swap = i;
         else {
           act(() => {
@@ -932,6 +992,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       case "start": start(); return;
       case "seat": choose(i); break;
       case "identify":
+        if (digital) return;
         act(() => {
           for (const seat of state.selected) state.role[seat] = stageRole();
           go("action");
@@ -1037,7 +1098,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 
   document.addEventListener("input", event => {
     const input = event.target;
-    if (state.phase !== "setup" || input.readOnly) return;
+    if (digital || state.phase !== "setup" || input.readOnly) return;
     if (input.dataset.player) state.names[num(input.dataset.player)-1] = input.value.trim();
     else if (["judge","event_id"].includes(input.dataset.field)) state[input.dataset.field] = input.value.trim();
     else return;
@@ -1052,8 +1113,20 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   });
   setInterval(tick, 250);
   state = fresh();
-  restore();
-  draw();
+  if (digital) {
+    // The bridge supplies the authorized server snapshot only on first mount.
+    // Later acknowledgements must not reset unsent input or the running timer.
+    $("judge-app").hidden = true;
+    window.clubRestore = snapshot => {
+      delete window.clubRestore;
+      $("judge-app").hidden = false;
+      restore(snapshot);
+      draw();
+    };
+  } else {
+    restore();
+    draw();
+  }
 })();
 </script>
 </body>
