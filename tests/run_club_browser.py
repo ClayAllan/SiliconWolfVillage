@@ -8,7 +8,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from run_local_browser import ROOT, wait_for_server
 
@@ -41,8 +41,25 @@ def exercise(page, url, folder):
     click("发布活动")
     check("我发起的")
     check("模拟新场")
+    picker = page.locator('[data-testid="stSelectbox"]').filter(has_text="选择场次")
+    adjust = page.get_by_text("调整本次活动", exact=True)
+    expect(picker).to_contain_text("我发起的")
+    # No extra click or refresh should be needed in either direction.
+    click("法官")
+    expect(adjust).to_have_count(0)
+    expect(picker).to_contain_text("模拟新场")
+    expect(picker).not_to_contain_text("我发起的")
+    click("玩家")
+    expect(adjust).to_be_visible()
+    expect(picker).to_contain_text("我发起的")
+    expect(picker).to_contain_text("模拟新场")
     click("调整本次活动")
     check("保存时间和地点")
+    page.get_by_label("新集合地点", exact=True).fill("模拟新场二号厅")
+    click("保存时间和地点")
+    check("已更新，原名单和报名顺序保留")
+    expect(picker).to_contain_text("模拟新场二号厅")
+    expect(picker).to_contain_text("我发起的")
     shot("club-created")
     page.locator('[data-testid="stSelectbox"]').filter(has_text="其他操作").get_by_role("combobox").click()
     page.get_by_role("option", name="取消活动", exact=True).click()

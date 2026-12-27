@@ -231,16 +231,21 @@ def _choose(data, statuses, key):
         mine = "我发起的 · " if eid in data["created_events"] else ""
         return f'{mine}{e["when"]} · {e["place"]} · {e["status"]}'
 
-    # A widget is removed when navigating away. Remember the event, not its list index.
+    # Streamlit can keep the previous display string when a keyed selectbox's
+    # options change. Rebuild only for a new list of labels, keeping the event ID.
     ss = st.session_state
-    saved, widget = "club_last_" + key, "club_pick_" + key
-    if len(ids) == 1:
-        ss[saved] = ids[0]
-    else:
-        if ss.get(widget) not in ids:
-            ss[widget] = ss.get(saved) if ss.get(saved) in ids else ids[0]
-        ss[saved] = st.selectbox("选择场次", ids, format_func=label, key=widget)
-    return ss[saved]
+    saved = "club_last_" + key
+    selected = ss.get(saved)
+    if selected not in ids:
+        selected = ids[0]
+    if len(ids) > 1:
+        labels = {eid: label(eid) for eid in ids}
+        widget = f"club_pick_{key}_" + _snapshot(list(labels.items()))
+        selected = st.selectbox(
+            "选择场次", ids, index=ids.index(selected), format_func=labels.__getitem__, key=widget
+        )
+    ss[saved] = selected
+    return selected
 
 
 def _delegation(club, who, data):
@@ -284,7 +289,7 @@ def _publish(club, who, *, expanded=False):
             st.caption("时间和地点全群可见，请勿填写私人住址或联系方式。")
             if st.form_submit_button("发布活动", type="primary", width="stretch"):
                 eid = club.create(who, f"{day} {hour:%H:%M}", place.strip())
-                st.session_state.club_focus = eid
+                st.session_state.club_last_meet = eid
                 _notice("活动已发布，群友可从固定入口报名。")
 
 
@@ -403,8 +408,6 @@ def _share(event, demo):
 def _meet(club, who, data, demo):
     ss = st.session_state
     owner = not who.name
-    if focus := ss.pop("club_focus", None):
-        ss.club_pick_meet = focus
     eid = _choose(data, ["报名中", "进行中"], "meet")
     if not eid:
         ss.pop("club_hosting", None)
