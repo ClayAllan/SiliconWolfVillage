@@ -4,9 +4,10 @@ from hashlib import sha256
 from unittest import TestCase
 from unittest.mock import patch
 
+from engine.club_boards import board_name, roles_for
 from service.club import BOARD, Club, Identity, empty_club
 from service.club_reports import statistics
-from service.club_table import judge_draft, judge_seed, table_action, table_view
+from service.club_table import demo_focus, judge_draft, judge_seed, table_action, table_view
 from storage.club_store import ClubStoreError, MemoryStore
 
 ROLES = "守卫 狼人 狼人 狼人 狼人 女巫 预言家 猎人 平民 平民 平民 平民".split()
@@ -62,6 +63,113 @@ class TableTest(TestCase):
         for p in self.p:
             self.assertEqual(self.view(p)["role"], ROLES[self.p.index(p)])
             self.act(p, "read")
+
+    def small_deal(self, mode, size, *, fast=False):
+        self.prepare(mode)
+        host = self.host if mode == "auto" else self.judge
+        self.rid = self.club.start(host, self.eid, self.names[:size], previous=self.event(),
+                                   size=size, election=False)
+        self.assertEqual(len(self.view(self.host)["seats"]), size)
+        with self.assertRaises(ValueError):
+            self.act(self.host, "seat", size + 1)
+        with patch("service.club_table._deal", return_value=roles_for(size)) as deal:
+            for number, player in enumerate(self.p[:size], 1):
+                self.act(player, "seat", number)
+                self.act(player, "ready")
+            deal.assert_called_once_with(size)
+        self.assertEqual(self.view(self.host)["stage"], "cards")
+        if mode == "auto":
+            self.assertEqual(demo_focus(self.club, self.eid, self.rid, fast=fast), 1)
+            with self.assertRaises(PermissionError):
+                self.view(self.p[size])
+        for person in self.p[:size]:
+            self.act(person, "read")
+
+    def test_small_digital_deal_and_matching_report(self):
+        self.small_deal("digital", 9)
+        self.assertIsNone(demo_focus(self.club, self.eid, self.rid, fast=True))
+        seed = judge_seed(self.club, self.judge, self.eid, self.rid)
+        self.assertFalse(seed["election"])
+        self.assertEqual(seed["roles"], roles_for(9))
+        self.assertEqual(seed["board"], "预女猎")
+        report = dict(schema=1, board=seed["board"], judge=seed["judge"], event_id=self.eid, winner="好人",
+                      timeline=[], players=[dict(name=n, role=r) for n, r in zip(seed["players"], seed["roles"])])
+        with self.assertRaises(ValueError):
+            self.club.finish(self.judge, self.eid, report, round_id=self.rid)
+        self.club.finish(self.judge, self.eid, dict(report, election=False), round_id=self.rid)
+        self.assertEqual(self.event()["status"], "已归档")
+
+    def test_demo_focus_preserves_choices_and_requires_memory_only(self):
+        self.small_deal("auto", 8, fast=True)
+        self.assertTrue(self.club.tables.tables[self.eid].game.fast_demo)
+        self.assertEqual(demo_focus(self.club, self.eid, self.rid, fast=False), 1)
+        with self.assertRaises(PermissionError), patch.object(self.club, "store", object()):
+            demo_focus(self.club, self.eid, self.rid, fast=True)
+        self.assertIsNone(demo_focus(self.club, self.eid, "f" * 16, fast=True))
+        self.assertFalse(self.club.tables.tables[self.eid].game.fast_demo)
+        self.act(self.host, "pause")
+        self.assertIsNone(demo_focus(self.club, self.eid, self.rid, fast=True))
+        self.assertFalse(self.club.tables.tables[self.eid].game.fast_demo)
+        self.act(self.host, "resume")
+
+        def focus():
+            return demo_focus(self.club, self.eid, self.rid, fast=True)
+
+        self.assertEqual(focus(), 1)
+        self.now += 120
+        self.assertEqual(focus(), 1)
+        self.act(self.host, "game:wolf", 0)
+        self.assertIsNone(focus())
+        self.now += 3
+        roles = roles_for(8)
+        witch, seer, hunter = [roles.index(role) + 1 for role in ("女巫", "预言家", "猎人")]
+        self.assertEqual(focus(), witch)
+        self.act(self.p[witch - 1], "game:skip")
+        self.assertEqual(focus(), seer)
+        self.act(self.p[seer - 1], "game:seer", 2)
+        self.assertEqual(focus(), seer)
+        self.act(self.p[seer - 1], "game:ack_seer")
+        self.assertEqual(focus(), hunter)
+        self.act(self.p[hunter - 1], "game:ack_hunter")
+        self.assertEqual(self.view(self.host)["game"]["phase"], "speech")
+        speaker = self.view(self.host)["game"]["speaker"]
+        self.assertEqual(focus(), speaker)
+        self.assertFalse(self.view(self.p[speaker - 1])["game"]["submitted"])
+
+    def test_small_auto_ends_and_archives_without_sheriff(self):
+        self.small_deal("auto", 8)
+        for _ in range(250):
+            self.now += 60
+            i = demo_focus(self.club, self.eid, self.rid)
+            if not i:
+                if self.view(self.host)["archived"]:
+                    break
+                continue
+            player = self.p[i-1]
+            v = self.view(player)
+            game = v["game"]
+            self.assertNotIn(game["phase"], ("guard", "join", "recommend"))
+            spec = next(a for a in game["actions"] if a["action"] not in ("explode", "poison", "antidote"))
+            targets = [c["value"] for c in spec["choices"]]
+            value = 0 if 0 in targets else (targets or [None])[0]
+            if spec["action"] == "vote" and v["role"] != "狼人":
+                value = min(j for j in game["alive"] if roles_for(8)[j-1] == "狼人")
+            self.act(player, "game:" + spec["action"], value, v["token"])
+        else:
+            self.fail("示例牌桌未能归档")
+        report = self.store.read()["reports"][self.eid]
+        self.assertEqual(report["board"], board_name(8))
+        self.assertFalse(report["election"])
+        self.assertEqual(report["winner"], "好人")
+        self.assertEqual(len(report["players"]), 8)
+        self.assertEqual(len(self.view(self.host)["seats"]), 8)
+        end = self.view(self.host, public=True)["game"]
+        self.assertEqual(end["round"], 2)
+        self.assertEqual(end["winner"], "好人")
+        self.assertFalse(end["private"] or end["public"] or end["actions"])
+        self.assertEqual(self.club.tables.read(self.club)["reports"][self.eid],
+                         {"schema": 2, "winner": "好人", "round": 2})
+        self.assertIsNone(demo_focus(self.club, self.eid, self.rid, fast=True))
 
     def test_legacy_and_mode_switch_check_status_creator_and_judge(self):
         self.prepare("paper")

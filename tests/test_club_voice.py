@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from engine.club_referee import Referee
 from ui.club_table import _voice
-from ui.club_voice import _bank, _FIXED, _NUMBERED, public_cue
+from ui.club_voice import _bank, _FIXED, _NUMBERED, _SLICES, public_cue
 
 
 def cue(prompt, **extra):
@@ -86,6 +86,14 @@ class VoiceTests(unittest.TestCase):
             self.assertEqual(first["turn"], "ended")
             self.assertEqual(first["lines"][0]["clips"], ["good"])
 
+    def test_shorter_public_cues_for_small_tables_and_election(self):
+        from engine.club_boards import roles_for
+        game = Referee(roles_for(8), 0)
+        self.assertEqual([x["clips"] for x in cue(game.view(None, 0)["prompt"])["lines"]],
+                         [["dark"], ["wolfStart"]])
+        self.assertEqual([x["clips"] for x in cue("3号狼人自爆。请3号进行遗言，说完请点结束发言。")["lines"]],
+                         [["s3", "boomElection"], ["s3", "last"]])
+
     def test_packaged_sound_cues(self):
         audio, clips = _bank()
         self.assertTrue(audio.startswith((b"ID3", b"\xff")))
@@ -94,7 +102,11 @@ class VoiceTests(unittest.TestCase):
         for template in _NUMBERED.values():
             required.update(template.replace("#", "").split())
         required.update(f"s{i}" for i in range(1, 13))
-        self.assertEqual(required, set(clips))
+        self.assertEqual(required, set(clips) | set(_SLICES))
+        for short, original in (("wolfStart", "wolf"), ("boomElection", "boom")):
+            start, length = _SLICES[short]
+            self.assertGreaterEqual(start, clips[original][0])
+            self.assertLessEqual(start + length, sum(clips[original]) + .001)
         previous_end = 0
         for offset, duration in sorted(clips.values()):
             self.assertGreater(offset, previous_end)

@@ -1,14 +1,13 @@
-"""Validation and post-game summaries for the club's physical 12-seat board."""
+"""Validation and post-game summaries for the club's in-person boards."""
 
 import json
 import re
 from collections import Counter, defaultdict
 
-from engine.config import GAME_BOARDS
+from engine.club_boards import board_name, roles_for, valid_size
 
 
-BOARD = "预女猎守"
-_ROLES = Counter(GAME_BOARDS["12人标准预女猎守"])
+BOARD = board_name(12)
 _FIELDS = {"schema", "event_id", "board", "judge", "players", "winner", "timeline"}
 _NAME = re.compile(r"[一-鿿㐀-䶿a-zA-Z0-9_-]{1,16}")
 MAX_REPORT_BYTES = 256 * 1024
@@ -27,20 +26,24 @@ def validate_report(report: dict) -> dict:
     The judge confirms the outcome. Free-form notes cannot establish who won,
     which players attended, or who may archive a report for this event.
     """
-    if type(report) is not dict or report.keys() != _FIELDS:
+    if type(report) is not dict or report.keys() not in (_FIELDS, _FIELDS | {"election"}):
         raise ValueError("战报字段不完整或包含额外内容。")
     if type(report["schema"]) is not int or report["schema"] not in (1, 2):
         raise ValueError("不支持此战报版本。")
     event_id = report["event_id"]
     if type(event_id) is not str or not re.fullmatch(r"[0-9a-f]{16}", event_id):
         raise ValueError("活动编号应为 16 位小写十六进制字符。")
-    if (type(report["board"]) is not str or report["board"] != BOARD
-            or type(report["winner"]) is not str or report["winner"] not in ("好人", "狼人")):
-        raise ValueError("请选择预女猎守板子，并由法官确认好人或狼人获胜。")
-
     seated = report["players"]
-    if type(seated) is not list or len(seated) != 12:
-        raise ValueError("战报需要按座位顺序记录 12 名玩家。")
+    if type(seated) is not list or not valid_size(len(seated)):
+        raise ValueError("战报需要按座位顺序记录 8 至 12 名玩家。")
+    size = len(seated)
+    if type(report.get("election", True)) is not bool:
+        raise ValueError("请核对警长竞选设置。")
+    if type(report["board"]) is not str or report["board"] != board_name(size):
+        raise ValueError("战报板子与本局人数不符。")
+    if type(report["winner"]) is not str or report["winner"] not in ("好人", "狼人"):
+        raise ValueError("请确认好人或狼人获胜。")
+    roles = Counter(roles_for(size))
     auto = report["schema"] == 2
     if auto and report["judge"] is not None:
         raise ValueError("自动法官战报不能指定真人法官。")
@@ -54,11 +57,11 @@ def validate_report(report: dict) -> dict:
             raise ValueError("玩家与法官的昵称不能重复。")
         names.add(name)
         role = player["role"]
-        if type(role) is not str or role not in _ROLES:
-            raise ValueError("玩家身份不属于预女猎守板子。")
+        if type(role) is not str or role not in roles:
+            raise ValueError("玩家身份不属于所选板子。")
         players.append({"name": name, "role": role})
-    if Counter(player["role"] for player in players) != _ROLES:
-        raise ValueError("请核对身份，四名狼人、四名平民、预言家、女巫、猎人和守卫各一名。")
+    if Counter(player["role"] for player in players) != roles:
+        raise ValueError(f"请核对 {size} 人板子的身份数量。")
 
     timeline = report["timeline"]
     limit = 1000 if auto else 160
@@ -94,7 +97,9 @@ def parse_report(data: bytes) -> dict:
 def battle_text(report: dict) -> str:
     """Post-game plaintext for copying, including all revealed seats in order."""
     game = validate_report(report)
-    lines = [f"硅基狼村 · {game['board']} · {game['winner']}获胜", f"法官　{game['judge'] or '自动法官'}", "", "终局身份"]
+    sheriff = "有警长竞选" if game.get("election", True) else "无警长竞选"
+    lines = [f"硅基狼村 · {len(game['players'])}人{game['board']} · {game['winner']}获胜",
+             f"法官　{game['judge'] or '自动法官'} · {sheriff}", "", "终局身份"]
     for seat, player in enumerate(game["players"], 1):
         lines.append(f"{seat:02} 号　{player['name']} · {player['role']}")
     if game["timeline"]:

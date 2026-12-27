@@ -13,9 +13,9 @@ from threading import Lock, RLock
 from time import monotonic
 from weakref import WeakKeyDictionary
 
-from engine.config import GAME_BOARDS
-from service.club_reports import BOARD, validate_report
-from storage.club_store import ClubStoreError, GitHubStore
+from engine.club_boards import board_name, roles_for
+from service.club_reports import validate_report
+from storage.club_store import ClubStoreError, GitHubStore, MemoryStore
 
 _routers = {}
 _demos = WeakKeyDictionary()
@@ -48,6 +48,18 @@ def controller(data, who, e):
     return who.name == e["judge"]
 
 
+def _summary(report):
+    """Cache only public end-state fields, including the day for a reconnect."""
+    summary = {"schema": report["schema"], "winner": report["winner"]}
+    if report["schema"] == 2:
+        for line in reversed(report["timeline"]):
+            day = re.match(r"第([1-9][0-9]*)天 · ", line)
+            if day:
+                summary["round"] = int(day[1])
+                break
+    return summary
+
+
 class _Runtime:
     def __init__(self):
         self.lock = RLock()
@@ -66,8 +78,7 @@ class _Runtime:
             # All local credential/role/roster writes invalidate this immediately.
             doc = validate(club.store.read())
             self._auth = {k: doc[k] for k in ("events", "members", "organizers") if k in doc}
-            self._auth["reports"] = {eid: {"schema": r["schema"], "winner": r["winner"]}
-                                     for eid, r in doc["reports"].items()}
+            self._auth["reports"] = {eid: _summary(r) for eid, r in doc["reports"].items()}
             self._until = now + 30
             for eid, table in list(self.tables.items()):
                 if not table.matches(doc["events"].get(eid, {})):
@@ -85,8 +96,8 @@ class _Runtime:
         return table if table and table.matches(e) else None
 
 
-def _deal():
-    roles = list(GAME_BOARDS["12人标准预女猎守"])
+def _deal(size):
+    roles = roles_for(size)
     secrets.SystemRandom().shuffle(roles)
     return roles
 
@@ -97,11 +108,13 @@ class _Table:
         self.mode = e["mode"]
         self.judge = e["judge"]
         self.roster = tuple(e["roster"])
-        self.seats = [None] * 12
+        self.election = e.get("election", True)
+        self.seats = [None] * len(self.roster)
         self.ready = set()
         self.read = set()
         self.roles = []
         self.game = None
+        self.fast_demo = False
         self.pause_at = None
         self.offset = 0
         self.epoch = 0
@@ -111,7 +124,8 @@ class _Table:
 
     def matches(self, e):
         return (e.get("round_id") == self.round_id and e.get("status") == "进行中"
-                and e["mode"] == self.mode and tuple(e["roster"]) == self.roster and e["judge"] == self.judge)
+                and e.get("election", True) == self.election and e["mode"] == self.mode
+                and tuple(e["roster"]) == self.roster and e["judge"] == self.judge)
 
     @property
     def stage(self):
@@ -119,7 +133,7 @@ class _Table:
             return "ended" if self.game.winner else "playing"
         if not self.roles:
             return "seating"
-        return "judge" if len(self.read) == 12 else "cards"
+        return "judge" if len(self.read) == len(self.seats) else "cards"
 
     def seat(self, name):
         return self.seats.index(name) + 1 if name in self.seats else None
@@ -156,7 +170,8 @@ class _Table:
         _require(self.pause_at is None, "对局已暂停。")
         seat = self.seat(name)
         if action == "seat" and self.stage == "seating":
-            _require(type(value) is int and 1 <= value <= 12, "请选择 1 至 12 号座位。")
+            _require(type(value) is int and 1 <= value <= len(self.seats),
+                     f"请选择 1 至 {len(self.seats)} 号座位。")
             _require(seat not in self.ready, "请先取消就绪。")
             _require(self.seats[value - 1] is None, "这个座位已有人，请重新选择。")
             if seat:
@@ -167,16 +182,17 @@ class _Table:
             _require((seat in self.ready) == (action == "unready"))
             if action == "ready":
                 self.ready.add(seat)
-                if len(self.ready) == 12:
-                    self.roles = _deal()
+                if len(self.ready) == len(self.seats):
+                    self.roles = _deal(len(self.seats))
             else:
                 self.ready.remove(seat)
         elif action == "read" and self.stage == "cards":
             _require(seat and seat not in self.read)
             self.read.add(seat)
-            if self.mode == "auto" and len(self.read) == 12:
+            if self.mode == "auto" and len(self.read) == len(self.seats):
                 from engine.club_referee import Referee
-                self.game = Referee(self.roles.copy(), self.time())
+                self.game = Referee(self.roles.copy(), self.time(), election=self.election)
+                self.game.fast_demo = self.fast_demo
         elif action.startswith("game:") and self.stage == "playing":
             self.game.act(seat, action[5:], value, self.time())
         else:
@@ -214,7 +230,8 @@ def _archive(club, who, eid, table):
         _require(table.matches(event) and table.mode == "auto" and table.stage == "ended")
         if who.name not in table.roster and not controller(data, who, event):
             raise PermissionError("已无本场访问权限。")
-        report = validate_report(dict(schema=2, event_id=eid, judge=None, board=BOARD,
+        report = validate_report(dict(schema=2, event_id=eid, judge=None, board=board_name(len(table.seats)),
+                                      election=table.election,
                                       players=table.players(), winner=table.game.winner,
                                       timeline=_report_lines(table.game.timeline)))
         _match(report, eid, event)
@@ -232,18 +249,53 @@ def _archive(club, who, eid, table):
     return True
 
 
+def demo_focus(club, eid, rid, *, fast=False):
+    """Find the next simulated seat under the table lock, without submitting any choice."""
+    if type(club.store) is not MemoryStore:
+        raise PermissionError("仅限示例。")
+    _require(type(fast) is bool)
+    with club.tables.lock:
+        event = club.tables.read(club)["events"].get(eid, {})
+        if not rid or event.get("round_id") != rid or event.get("mode") != "auto":
+            return None
+        table = club.tables.get(eid, event)
+        if table is None or table.pause_at is not None:
+            return None
+        if table.stage == "cards":
+            # The last reader's submission may immediately enter a live night.
+            table.fast_demo = fast
+            return next((s for s in range(1, len(table.seats) + 1) if s not in table.read), None)
+        if table.stage != "playing":
+            return None
+        game = table.game
+        game.fast_demo = fast
+        table.tick()
+        if table.stage != "playing":
+            return None
+        now = table.time()
+        for seat in range(1, len(table.seats) + 1):
+            game_view = game.view(seat, now)
+            if any(a["action"] != "explode" for a in game_view["actions"]):
+                return seat
+            if not fast and game_view["phase"] == "witch" and game_view["notes"] and not game_view["submitted"]:
+                return seat
+        return None
+
+
 def table_view(club, who, eid, rid, public=False):
     with club.tables.lock:
         table, admin, stage = _access(club, who, eid, rid)
-        result = dict(stage=stage, mode="", seats=[None] * 12, ready=[], read=[], seat=None, role=None,
+        result = dict(stage=stage, mode="", seats=[], ready=[], read=[], seat=None, role=None,
                       controller=False, paused=False, token="", game=None, archived=False, error="")
         if not table:
             data = club.tables.read(club)
+            result["seats"] = [None] * data["events"].get(eid, {}).get("size", 12)
             report = data.get("reports", {}).get(eid)
             if stage == "closed" and report and report["schema"] == 2:
                 winner = report["winner"]
                 result.update(stage="ended", mode="auto", archived=True, game={
-                    "winner": winner, "turn": -1, "prompt": f"游戏结束，{winner}阵营获胜。",
+                    "winner": winner, "round": report.get("round"), "turn": -1,
+                    "prompt": f"游戏结束，{winner}阵营获胜。",
                     "public": [], "private": [], "alive": [], "actions": [],
                 })
             return result
@@ -288,8 +340,8 @@ def judge_seed(club, who, eid, rid):
         table, _, stage = _access(club, who, eid, rid)
         if stage != "judge" or not table or table.mode != "digital" or table.judge != who.name:
             raise PermissionError("需要本场真人法官身份和全员看牌确认。")
-        return dict(event_id=eid, judge=who.name, board=BOARD, round_id=rid,
-                    players=table.seats.copy(), roles=table.roles.copy())
+        return dict(event_id=eid, judge=who.name, board=board_name(len(table.seats)),
+                    election=table.election, round_id=rid, players=table.seats.copy(), roles=table.roles.copy())
 
 
 def judge_draft(club, who, eid, rid, draft=None):

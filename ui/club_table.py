@@ -9,7 +9,8 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v2 as components
 
-from service.club_table import table_action, table_view
+from engine.club_boards import board_name
+from service.club_table import demo_focus, table_action, table_view
 from storage.club_store import ClubStoreError, MemoryStore
 from ui.club_portraits import portrait_css
 from ui.club_voice import public_cue, sound_bank
@@ -26,13 +27,19 @@ def _scope(*values):
 
 @lru_cache(maxsize=2)
 def _widget(name):
-    return components.component(
+    component = components.component(
         "club_" + name,
         html='<div class="table-widget"></div>',
         css=(ASSETS / "widgets.css").read_text(encoding="utf-8")
         + (stylesheet() + _seats_css() if name == "hand" else (ASSETS / "voice.css").read_text(encoding="utf-8")),
         js=(ASSETS / (name + ".js")).read_text(encoding="utf-8"),
     )
+    # Both payloads are plain JSON. Bypass Streamlit's per-field dataframe
+    # detection on every timer update, as in the offline judge bridge.
+    def render(*, data, **kwargs):
+        return component(data=json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode(), **kwargs)
+
+    return render
 
 
 @lru_cache(maxsize=1)
@@ -76,11 +83,12 @@ def _stage(view, public):
     auto = view["mode"] == "auto"
     stage = "paused" if view.get("paused") else view["stage"]
     badge = "公共主持屏" if public else "自动法官" if auto else "真人法官"
+    size = len(view["seats"])
     if stage == "seating":
-        title = f'{len(view["ready"])} / 12 人就绪'
+        title = f'{len(view["ready"])} / {size} 人就绪'
         prompt = "全员就绪后自动发牌"
     elif stage == "cards":
-        title = f'{len(view["read"])} / 12 人已看牌'
+        title = f'{len(view["read"])} / {size} 人已看牌'
         prompt = "全员确认后自动入夜" if auto else "确认后请听法官口令"
     elif stage == "judge":
         title, prompt = "已发牌", "请听现场法官口令"
@@ -90,6 +98,7 @@ def _stage(view, public):
         title, prompt = "已暂停", "等待组织者继续对局"
     else:
         title = game["winner"] + "获胜" if game.get("winner") else "本局结束"
+        badge = f"{size} 人 · {board_name(size)}" + (f" · 第 {game['round']} 天" if game.get("round") else "")
         prompt = "战报已保存" if view.get("archived") else "等待保存战报"
     return dict(
         stage=stage, title=title, prompt=prompt, badge=badge,
@@ -98,6 +107,9 @@ def _stage(view, public):
         remaining=game.get("remaining") if stage == "playing" else None,
         records=game.get("public", []) if stage in ("playing", "ended") else [],
         speaker=game.get("speaker") if stage == "playing" else None,
+        nextSpeaker=game.get("next_speaker") if stage == "playing" else None,
+        progress=game.get("progress") if stage == "playing" else None,
+        tally=game.get("tally") if stage in ("playing", "ended") else None,
     )
 
 
@@ -135,7 +147,7 @@ def _hand(view, key, submit, public, can_sit, demo):
     # projection here and recheck permissions and the table token under lock.
     if isinstance(move, Mapping) and set(move) == {"action", "value"}:
         action, value = move["action"], move["value"]
-        if sitting and not ready and action == "seat" and type(value) is int and 1 <= value <= 12:
+        if sitting and not ready and action == "seat" and type(value) is int and 1 <= value <= len(view["seats"]):
             if not view["seats"][value - 1]:
                 submit("seat", value)
                 return
@@ -181,12 +193,54 @@ def _voice(view, eid, round_id, public, sample):
     )
 
 
+def _pin_seat():
+    ss = st.session_state
+    if ss.get("club_pick_seat"):
+        ss.club_trial_seat = ss.club_pick_seat
+        ss.club_follow = False
+
+
+def _demo_actor(club, eid, rid, players):
+    """Only the disposable example may move the viewer to another hand."""
+    ss = st.session_state
+    labels = [f"{i:02} 号 · {p.name}" for i, p in enumerate(players, 1)]
+    ss.setdefault("club_follow", True)
+    with st.container(horizontal=True, vertical_alignment="center", key="club_follow_bar"):
+        follow = st.toggle("自动跟随", key="club_follow")
+        fast = st.toggle("快速体验", key="club_fast")
+        actor = demo_focus(club, eid, rid, fast=fast)
+        last = ss.get("club_demo_actor")
+        current = players.index(last) if last in players else 0
+        if follow:
+            # A changing placeholder never sends a synthetic selection to
+            # Streamlit. Only a real choice in this menu should pin the seat.
+            selected = labels[actor - 1 if actor else current]
+            st.selectbox("切换模拟视角", labels, index=None, key="club_pick_seat",
+                         placeholder=selected, on_change=_pin_seat, label_visibility="collapsed")
+        else:
+            ss.setdefault("club_trial_seat", labels[current])
+            selected = st.selectbox("切换模拟视角", labels, key="club_trial_seat",
+                                    label_visibility="collapsed")
+    if not follow:
+        def jump():
+            if actor:
+                ss.club_trial_seat = labels[actor - 1]
+        st.button("切到待操作座位", width="stretch", disabled=actor is None, on_click=jump)
+    ss.club_demo_actor = players[labels.index(selected)]
+    return ss.club_demo_actor
+
+
 @st.fragment(run_every=1.5)
 def render_table(club, who, eid, event, demo, public=False):
     """Poll the table in memory; the outer event page owns navigation and enrollment."""
     round_id = event["round_id"]
-    room = "club_table_" + _scope(eid, round_id, who.name, public)
+    sample = demo and type(club.store) is MemoryStore
+    auto = event["mode"] == "auto"
     try:
+        if sample and auto and not public:
+            example = st.session_state.get("club_examples", {}).get("auto")
+            if example and example[0] is club and example[2] == eid:
+                who = _demo_actor(club, eid, round_id, example[1]["席位"])
         view = table_view(club, who, eid, round_id, public=public)
     except PermissionError:
         st.warning("当前账号无法查看本场，请返回约局并刷新。")
@@ -202,8 +256,8 @@ def render_table(club, who, eid, event, demo, public=False):
             st.info("本场已关闭或名单已变化，请返回约局刷新。")
         return
 
+    room = "club_table_" + _scope(eid, round_id, who.name, public)
     key = room + "_" + _scope(stage, view.get("token"), (game or {}).get("turn"))
-    auto = event["mode"] == "auto"
     status = st.empty()
 
     def submit(action, value=None):
@@ -211,15 +265,17 @@ def render_table(club, who, eid, event, demo, public=False):
             return
         try:
             table_action(club, who, eid, round_id, view["token"], action, value)
-            if action.startswith("game:"):
+            if not sample and action.startswith("game:"):
                 st.toast("已提交", icon="✅", duration="short")
+            # This callback runs on a component interaction. Immediately
+            # project the new phase instead of waiting for the next poll.
+            st.rerun(scope="fragment")
         except (ValueError, PermissionError) as exc:
             status.warning("战报未保存，请稍后重试。" if action == "archive" else str(exc))
         except ClubStoreError:
             status.warning("操作未确认，请先核对最新进度。")
 
     st.html(table_style())
-    sample = demo and isinstance(club.store, MemoryStore)
     if stage == "judge" and not public and who.name == event["judge"]:
         st.info("全部玩家已确认身份。点击顶部的「刷新」进入法官台。")
         return

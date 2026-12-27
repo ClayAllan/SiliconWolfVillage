@@ -1,5 +1,6 @@
 // This component receives the public script only, even on the organizer's phone.
 export default function ({parentElement, data, setTriggerValue}) {
+  if (ArrayBuffer.isView(data) || data instanceof ArrayBuffer) data = JSON.parse(new TextDecoder().decode(data));
   const root = parentElement.querySelector(".table-widget");
   const host = root._host ??= mount(root);
   host.update(data, setTriggerValue);

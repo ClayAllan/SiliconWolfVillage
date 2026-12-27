@@ -232,6 +232,11 @@
 - Verified main `36547f834e3bfac4d48fa70884b5c018eece5845` after [#118](https://github.com/ClayAllan/SiliconWolfVillage/pull/118), reviewed HEAD `b60831d88cc7fec0a8aff176ace198433c11c6c6`. [PR](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52157981237) and [main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52158684509) ran 497 tests per interpreter. [Smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52158953261) passed before the [authorized reboot and hosted check](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8128566895).
 - DEC-018 makes one eligible wolf's first valid choice final and keeps the seer and hunter waiting for personal acknowledgment. The shared example uses the same actions. Synthetic tests cover concurrent decisions, late confirmation, reconnection, pause and privacy. See #104 for release and hosted evidence. Group phone checks remain open.
 
+### 2026-12-27 UTC — In-person board sizes, election settlement and example controls
+
+- Verified main `2676b086b9b3a2c2ae8b91d84fe85769156837e5` after [#119](https://github.com/ClayAllan/SiliconWolfVillage/pull/119), reviewed HEAD `910aec9c945206ac0d9a5b9ad69a7eb3648b1598`. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52164332088) and [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52164662854) ran 502 tests each on Python 3.11/3.12/3.14. [Deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52164916060) and [hosted observations](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8129513736) cover different surfaces.
+- DEC-019 extends all in-person modes and examples to 8–12 seats. The example follows pending players without acting. A local Chrome walkthrough using a synthetic clock reached the report and stats after 90 actions, including sheriff PK, shooting, last words and badge transfer. The judge browser suite covered both explosion thresholds. See [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) for release evidence and group testing still open.
+
 ## Append new entries
 
 For each meaningful milestone, record:

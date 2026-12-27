@@ -173,6 +173,16 @@
 - **Visibility:** Show self-destruction immediately to eligible wolves during the existing legal phases, with a second confirmation. Respect manual privacy mode, screen concealment and opt-in history. No new disclosures on public screens or over audio. No change to human judging, online rules or retention.
 - **Evidence:** Owner explicitly selected option B and approved the accompanying changes for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
 
+### DEC-019 — In-person board sizes and interrupted elections
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27 UTC
+- **Owner decision:** Support 8–12 players across the in-person tables with 2/3/3/3/4 wolves respectively. Always include the seer, witch and hunter. Include the guard at 11–12. Fill remaining seats with villagers. Election is selectable, defaulting on at 10+. With no sheriff skip the recommendation. All or none running loses the badge, one candidate wins directly.
+- **Interrupted election:** Let the exploding wolf finish last words. Immediately announce the previous night, allow the hunter's normal legal action, and give first-night victims last words before nightfall. Preserve terminal victory checks. Two or three starting wolves burn the badge with one explosion. Four require a second explosion in the next day's renewed election.
+- **Compatibility:** The Owner approved extending the event and report fields. Legacy records mean 12 seats with election enabled. No bulk migration. An older release may reject new records after write.
+- **Limits:** Follow pending seats and shorten waits only in the synthetic example. No change to real player visibility, retention, online play or saves.
+- **Evidence:** Owner confirmed both the death sequence and board/compatibility choices for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104). Extends DEC-018 without removing personal confirmations.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

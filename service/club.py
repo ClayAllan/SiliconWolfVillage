@@ -9,10 +9,10 @@ from time import monotonic
 from dataclasses import dataclass
 from datetime import datetime
 
-from service.club_reports import validate_name, validate_report
+from engine.club_boards import valid_size
+from service.club_reports import BOARD, validate_name, validate_report
 from service import club_table
 
-BOARD = "预女猎守"
 SIGNUPS = ("确定参加", "暂定", "担任法官", "取消报名")
 CLOSED = ("已归档", "已取消")
 MODES = {"paper": "实体牌 · 真人法官", "digital": "电子牌 · 真人法官", "auto": "电子牌 · 自动法官"}
@@ -126,12 +126,21 @@ def _details(when, place):
     )
 
 
+def _set_board(event, size, election):
+    _require(valid_size(size) and type(election) is bool, "请选择 8 至 12 人，并确认是否竞选警长。")
+    # Legacy events and default boards keep their old v1 representation.
+    if (size, election) != (12, True) or "size" in event:
+        event.update(size=size, election=election)
+
+
 def _match(report, eid, event):
     _require(
         report["event_id"] == eid
         and report["judge"] == event["judge"]
+        and len(report["players"]) == event.get("size", 12)
+        and report.get("election", True) == event.get("election", True)
         and sorted(p["name"] for p in report["players"]) == sorted(event["roster"]),
-        "活动编号、法官或到场名单不符，请核对原始对局。",
+        "活动编号、警长设置、法官或到场名单不符，请核对原始对局。",
     )
 
 
@@ -167,6 +176,9 @@ def validate(data):
                 fields.add("round_id")
                 rid = event.get("round_id")
                 _require(isinstance(rid, str) and re.fullmatch("[a-f0-9]{16}", rid))
+        if "size" in event or "election" in event:
+            fields.update(("size", "election"))
+            _require(valid_size(event.get("size")) and type(event.get("election")) is bool)
         _require(set(event) in (fields, fields | {"creator"}))
         if "creator" in event:
             _require(validate_name(event["creator"]) in members and event["status"] not in CLOSED)
@@ -179,7 +191,8 @@ def validate(data):
         status = event["status"]
         _require(status in ("报名中", "进行中", *CLOSED) and (eid in reports) == (status == "已归档"))
         if status in ("进行中", "已归档"):
-            _require((mode == "auto" or judge) and len(roster) == len(set(roster)) == 12 and set(roster) <= set(queue + maybe))
+            _require((mode == "auto" or judge) and len(roster) == len(set(roster)) == event.get("size", 12)
+                     and set(roster) <= set(queue + maybe))
         else:
             _require(not roster)
         if eid in reports:
@@ -199,7 +212,8 @@ def signup_status(event, name):
         return "暂定"
     if name in event["queue"]:
         n = event["queue"].index(name)
-        return f"正选第 {n+1} 位" if n < 12 else f"候补第 {n-11} 位"
+        size = event.get("size", 12)
+        return f"正选第 {n+1} 位" if n < size else f"候补第 {n+1-size} 位"
     return "未报名"
 
 
@@ -367,7 +381,7 @@ class Club:
             "此时此地已安排活动。",
         )
 
-    def create(self, who, when, place, *, mode="paper"):
+    def create(self, who, when, place, *, mode="paper", size=12, election=True):
         _require(isinstance(mode, str) and mode in MODES, "请选择主持模式。")
         _details(when, place)
         eid = secrets.token_hex(8)
@@ -378,6 +392,7 @@ class Club:
             data["events"][eid] = dict(
                 when=when, place=place, status="报名中", queue=[], maybe=[], judge=None, roster=[]
             )
+            _set_board(data["events"][eid], size, election)
             if mode != "paper":
                 data["events"][eid]["mode"] = mode
             if who.name:
@@ -433,6 +448,14 @@ class Club:
 
         self._event(who, eid, apply)
 
+    def configure(self, who, eid, size, election, *, previous):
+        def apply(data, e):
+            self._organizer(data, who, e)
+            _require(e["status"] == "报名中" and _event_view(e) == previous, "活动已变化，请刷新核对。")
+            _set_board(e, size, election)
+
+        self._event(who, eid, apply)
+
     def change_mode(self, who, eid, mode, *, previous):
         _require(isinstance(mode, str) and mode in MODES, "请选择主持模式。")
 
@@ -464,7 +487,7 @@ class Club:
 
         self._event(who, eid, apply)
 
-    def start(self, who, eid, roster, *, previous=None):
+    def start(self, who, eid, roster, *, previous=None, size=None, election=None):
         rid = secrets.token_hex(8)
 
         def apply(data, e):
@@ -474,10 +497,15 @@ class Club:
                 self._organizer(data, who, e)
             else:
                 _require(e["judge"] == who.name, "只有本局法官可确认到场。")
+            if size is not None or election is not None:
+                _require(previous is not None, "调整配置前请刷新核对活动。")
+                _set_board(e, e.get("size", 12) if size is None else size,
+                           e.get("election", True) if election is None else election)
+            count = e.get("size", 12)
             _require(
-                len(_names(roster)) == len(set(roster)) == 12
+                len(_names(roster)) == len(set(roster)) == count
                 and set(roster) <= set(e["queue"] + e["maybe"]),
-                "请选择 12 位已报名的实际到场玩家。",
+                f"请选择 {count} 位已报名的实际到场玩家。",
             )
             e.update(roster=list(roster), status="进行中")
             if "mode" in e:

@@ -2,11 +2,12 @@
 // protects a nearby player's view and grants no additional authority.
 export default function ({parentElement, data, setTriggerValue}) {
   const root = parentElement.querySelector(".table-widget");
-  const {remaining, ...layout} = data;
+  if (ArrayBuffer.isView(data) || data instanceof ArrayBuffer) data = JSON.parse(new TextDecoder().decode(data));
+  const {remaining, progress, ...layout} = data;
   const signature = JSON.stringify(layout);
   // Keep the original DOM during timer-only refreshes. Replacing a pressed
   // card, a keyboard focus target or a confirmation on each tick loses input.
-  if (root._hand?.signature === signature) return root._hand.connect(remaining, setTriggerValue);
+  if (root._hand?.signature === signature) return root._hand.connect(remaining, setTriggerValue, progress);
   const previous = root._hand?.scope === data.scope ? root._hand : null;
   const state = root._hand = {
     signature, scope:data.scope, seen:previous?.seen || false, choices:previous?.choices || new Map(),
@@ -33,10 +34,15 @@ export default function ({parentElement, data, setTriggerValue}) {
   wrap.classList.toggle("demo", !!data.demo);
   wrap.classList.toggle("screen", !!data.public);
   wrap.dataset.phase = data.phase;
+  const rows = Math.ceil(data.seats.length / 2) || 6;
+  wrap.style.setProperty("--rows", rows);
   const board = node("div", "ct-seats");
   const center = node("section", "center");
   const phase = node("div", "ct-phase");
   const time = node("time");
+  const meter = node("div", "ballot-meter");
+  const meterLabel = node("span"), meterTrack = node("progress");
+  meter.append(meterLabel, meterTrack);
   const note = node("div", "hint");
   note.setAttribute("role", "status");
   const panel = node("div", "commands");
@@ -109,7 +115,11 @@ export default function ({parentElement, data, setTriggerValue}) {
       const tile = spec || sitting ? button("", "", () => sitting ? send("seat", n) : select(n)) : node("div");
       tile.className = "ct-seat " + style;
       tile.dataset.seat = n;
-      tile.style.gridArea = (n <= 6 ? n : 13 - n) + " / " + (n <= 6 ? 1 : 3);
+      const left = n <= rows;
+      const row = left ? n : data.seats.length + 1 - n;
+      const start = 2 * row - 1 + (!left && data.seats.length % 2 ? 1 : 0);
+      tile.style.gridArea = start + " / " + (left ? 1 : 3) + " / span 2";
+      if (n === data.nextSpeaker) tile.classList.add("up-next");
       tile.title = name + (status ? " · " + status : "");
       if (spec || sitting) {
         tile.disabled = !legal;
@@ -358,8 +368,25 @@ export default function ({parentElement, data, setTriggerValue}) {
   } else {
     emblem.append(node("div", "orb"));
   }
-  phase.append(node("small", "badge", data.badge), node("h2", "", data.title), time,
+  phase.append(node("small", "badge", data.badge), node("h2", "", data.title), time, meter,
                node("p", "", data.prompt));
+  if (data.nextSpeaker) phase.append(node("div", "up-label", "下一位 · " + number(data.nextSpeaker) + " 号"));
+  if (data.tally) {
+    const summary = node("div", "vote-summary");
+    const votes = Object.entries(data.tally.votes).sort((a,b) => b[1] - a[1]);
+    if (data.tally.abstain) votes.push(["弃票", data.tally.abstain]);
+    const max = Math.max(1, ...votes.map(row => row[1]));
+    summary.append(node("b", "", data.tally.title + " · 计票"));
+    for (const [seat, count] of votes) {
+      const line = node("div", "vote-line");
+      const bar = node("i");
+      bar.style.width = (count / max * 100) + "%";
+      line.append(bar, node("span", "", seat === "弃票" ? seat : number(seat) + " 号"), node("b", "", count + " 票"));
+      summary.append(line);
+    }
+    phase.append(summary);
+    setTimeout(() => summary.remove(), 5500);
+  }
   center.append(emblem, phase);
   if (data.stage === "seating" && data.canSit) {
     center.append(node("p", "guide", data.ready ? "已就绪 · " + data.seat + " 号" :
@@ -406,9 +433,17 @@ export default function ({parentElement, data, setTriggerValue}) {
   root.replaceChildren(wrap);
 
   const obscured = () => { if (document.hidden) hide(); };
-  state.connect = (seconds, trigger) => {
+  state.connect = (seconds, trigger, count) => {
     clearTimeout(dismissal);
     state.trigger = trigger;
+    meter.hidden = !count;
+    if (count) {
+      const label = ["join","withdraw"].includes(data.phase) ? "已选择" : "已投票";
+      meterLabel.textContent = label + " " + count.done + " / " + count.total;
+      meterTrack.setAttribute("aria-label", label);
+      meterTrack.max = count.total;
+      meterTrack.value = count.done;
+    }
     time.hidden = seconds == null;
     if (seconds != null) {
       time.textContent = seconds ? number(Math.floor(seconds / 60)) + ":" + number(seconds % 60) : "等待操作";
@@ -430,5 +465,5 @@ export default function ({parentElement, data, setTriggerValue}) {
       }, 0);
     };
   };
-  return state.connect(remaining, setTriggerValue);
+  return state.connect(remaining, setTriggerValue, progress);
 }

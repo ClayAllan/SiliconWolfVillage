@@ -3,6 +3,7 @@
 import json
 import unittest
 
+from engine.club_boards import board_name, roles_for
 from service.club_reports import (
     MAX_REPORT_BYTES,
     battle_text,
@@ -77,6 +78,28 @@ class ClubReportTests(unittest.TestCase):
             broken["players"][0].update(seat)
             with self.assertRaises(ValueError):
                 battle_text(broken)
+
+    def test_presets_with_and_without_election_have_exact_identity_counts(self):
+        reports = []
+        for n in range(8, 13):
+            for election in (False, True):
+                raw = game(f"{n * 2 + election:016x}")
+                raw.update(board=board_name(n), election=election, players=[
+                    dict(name=f"玩家{i}", role=role) for i, role in enumerate(roles_for(n), 1)
+                ])
+                self.assertEqual(parse_report(json.dumps(raw).encode()), raw)
+                self.assertEqual(validate_report(dict(raw, schema=2, judge=None))["players"], raw["players"])
+                self.assertIn(f"{n}人{raw['board']}", battle_text(raw))
+                self.assertIn("有警长竞选" if election else "无警长竞选", battle_text(raw))
+                reports.append(raw)
+                for invalid in (dict(raw, election=1), dict(raw, election=None), dict(raw, election="false"),
+                                dict(raw, board="预女猎" if n > 10 else "预女猎守"),
+                                dict(raw, players=[dict(p, role="狼人") for p in raw["players"]]),
+                                dict(raw, players=[*raw["players"], *raw["players"]])):
+                    with self.assertRaises(ValueError):
+                        validate_report(invalid)
+        self.assertEqual(statistics(reports)["games"], 10)
+        self.assertEqual(statistics(reports)["players"]["玩家12"]["games"], 2)
 
     def test_timeline_size_and_plaintext(self):
         maxed = {**game(), "timeline": ["满" * 120] * 160}

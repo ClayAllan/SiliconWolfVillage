@@ -107,14 +107,14 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 .stage{
   --orb:#ffda9b;--sky:#744b42;--horizon:#3c525e;
   position:relative;isolation:isolate;display:grid;grid-template-columns:clamp(62px,18%,108px) minmax(0,1fr) clamp(62px,18%,108px);
-  grid-template-rows:repeat(6,minmax(76px,auto));gap:5px;padding:8px 3px;border-radius:20px;
+  grid-template-rows:repeat(var(--tracks),minmax(37px,auto));gap:2px 5px;padding:8px 3px;border-radius:20px;
   background:radial-gradient(circle at 50% 8%,var(--orb) 0 18px,transparent 19px),
     radial-gradient(ellipse at 50% 0%,var(--sky),transparent 66%),linear-gradient(var(--horizon),#122836 52%,#091825);
 }
 .stage.night{--sky:#294870;--horizon:#081125;--orb:#fff1ce}
 .stage:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
   background:linear-gradient(#102636,#07131e);clip-path:polygon(0 35%,22% 53%,43% 40%,63% 54%,83% 34%,100% 45%,100% 100%,0 100%)}
-.stage-core{grid-area:1/2/7/3;align-self:center;text-align:center;min-width:0;overflow-wrap:anywhere;
+.stage-core{grid-area:1/2/-1/3;align-self:center;text-align:center;min-width:0;overflow-wrap:anywhere;
   padding:10px 5px;border-block:1px solid #eac98b55;background:#081623cf;border-radius:14px}
 .stage-core :is(.row,.actions){justify-content:center;gap:5px}
 .stage-core :is(section,.panel,.band,.actions){margin:7px 0}
@@ -187,8 +187,15 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 "use strict";
 (() => {
   const $ = id => document.getElementById(id);
-  const seats = Array.from({length: 12}, (_, i) => i + 1);
-  const roles = ["守卫", "狼人", "女巫", "预言家", "猎人"];
+  const sizes = [8,9,10,11,12];
+  const boardFor = size => size >= 11 ? "预女猎守" : "预女猎";
+  const wolfCount = size => size === 8 ? 2 : size === 12 ? 4 : 3;
+  let seats, roles;
+  function provision(size) {
+    seats = Array.from({length: size}, (_, i) => i + 1);
+    roles = ["狼人", "女巫", "预言家", "猎人"];
+    if (size >= 11) roles.unshift("守卫");
+  }
   const label = i => i ? i + " 号" : "无人";
   const pad = n => String(n).padStart(2, "0");
   const seatList = list => list.map(n => n + "号").join("、") || "无人";
@@ -200,14 +207,22 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   const seed = JSON.parse($("club-seed").textContent);
   const eventId = validEvent(seed.event_id) ? seed.event_id : "";
   const fixedJudge = validName(seed.judge) ? seed.judge : "";
-  const lockedRoster = eventId && Array.isArray(seed.players) && seed.players.length === 12 &&
-    seed.players.every(validName) && new Set(seed.players).size === 12;
+  const lockedRoster = eventId && Array.isArray(seed.players) && sizes.includes(seed.players.length) &&
+    seed.players.every(validName) && new Set(seed.players).size === seed.players.length;
+  const size = lockedRoster ? seed.players.length : 12;
+  const electionEnabled = seed.election === undefined ? true : seed.election;
+  provision(size);
   const digital = "roles" in seed || "round_id" in seed;
+  if (typeof electionEnabled !== "boolean" || (seed.board !== undefined && seed.board !== boardFor(size)) ||
+      (!digital && "players" in seed && !lockedRoster)) {
+    $("judge-app").textContent = digital ? "电子牌信息不完整，请核对本场配置。" : "请核对活动名单与板型，重新下载本场助手。";
+    return;
+  }
   if (digital) {
     // A partial or malformed deal must not silently become an editable paper game.
-    const counts = {狼人: 4, 平民: 4, 守卫: 1, 女巫: 1, 预言家: 1, 猎人: 1};
+    const counts = {狼人: wolfCount(size), 平民: size - wolfCount(size) - roles.length + 1,
+                    守卫: Number(size >= 11), 女巫: 1, 预言家: 1, 猎人: 1};
     if (!lockedRoster || !fixedJudge || seed.players.includes(fixedJudge) || !validEvent(seed.round_id) ||
-        (seed.board !== undefined && seed.board !== "预女猎守") ||
         !Array.isArray(seed.roles) || seed.roles.length !== seats.length ||
         Object.entries(counts).some(([name, count]) => seed.roles.filter(r => r === name).length !== count)) {
       $("judge-app").textContent = "电子牌信息不完整，请法官从本场活动重新打开助手。";
@@ -218,7 +233,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       "清除本场暂存的行动和撤销记录，不会重新发牌。";
   }
   const storageKey = digital ? null : "swv-judge-v1:" + (eventId || "local") + ":" + fixedJudge +
-    (lockedRoster ? ":" + [...seed.players].sort().join("|") : "");
+    (lockedRoster ? ":" + [...seed.players].sort().join("|") + (electionEnabled ? "" : ":no-election") : "");
   const clone = value => JSON.parse(JSON.stringify(value));
   const button = (action, text, style = "", value = "", disabled = false) =>
     '<button type="button" data-do="' + action + '" data-value="' + escape(value) +
@@ -247,7 +262,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     const bytes = crypto.getRandomValues(new Uint8Array(8));
     const id = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
     return {
-      event_id: eventId || id, judge: fixedJudge || "法官",
+      event_id: eventId || id, judge: fixedJudge || "法官", election: electionEnabled,
       names: seats.map(i => validName(seed.players?.[i-1]) ? seed.players[i-1] : pad(i) + "号"),
       ...(digital ? {round_id: seed.round_id} : {}),
       role: digital ? Object.fromEntries(seats.map(i => [i, seed.roles[i-1]])) : {},
@@ -306,36 +321,47 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
         if (!raw) return;
         draft = JSON.parse(raw);
       }
-      const seatArray = a => Array.isArray(a) && a.length <= 12 && a.every(i => seats.includes(i));
+      if (!lockedRoster && sizes.includes(draft?.state?.names?.length)) provision(draft.state.names.length);
+      const seatArray = a => Array.isArray(a) && a.length <= seats.length && a.every(i => seats.includes(i));
       const seatOrEmpty = i => i === 0 || seats.includes(i);
       const valid = s => s && (!eventId || s.event_id === eventId) && (!fixedJudge || s.judge === fixedJudge) &&
-        Array.isArray(s.names) && s.names.length === 12 && s.names.every(n => typeof n === "string") &&
+        Array.isArray(s.names) && s.names.length === seats.length && s.names.every(n => typeof n === "string") &&
+        (s.election === undefined || typeof s.election === "boolean") &&
+        (s.election ?? true) === (lockedRoster ? electionEnabled : draft.state.election ?? true) &&
+        (s.election !== false || (!s.sheriff && s.phase !== "election" &&
+         s.phase !== "badge" && !(s.phase === "ballot" && s.poll === "election"))) &&
         (!lockedRoster || seed.players.every(n => s.names.includes(n))) && sameDeal(s) &&
         [s.sheriff,s.target].every(seatOrEmpty) &&
         Number.isSafeInteger(s.day) && s.day >= 1 && typeof s.event_id === "string" &&
         typeof s.judge === "string" && (s.phase === "setup" || (validName(s.judge) &&
-          validEvent(s.event_id) && s.names.every(validName) && new Set([...s.names,s.judge]).size === 13)) &&
+          validEvent(s.event_id) && s.names.every(validName) && new Set([...s.names,s.judge]).size === seats.length+1)) &&
         (!["action","register"].includes(s.phase) || roles.includes(roles[s.step])) &&
         [s.dead,s.selected,s.candidates,s.withdrawn,s.ballots].every(seatArray) &&
         s.night && (s.night.victims === undefined || seatArray(s.night.victims)) &&
-        (s.phase !== "morning" || Array.isArray(s.night.victims)) &&
+        (!["morning","election"].includes(s.phase) || Array.isArray(s.night.victims)) &&
+        (s.phase !== "explode" || !s.raceBoom || Array.isArray(s.night.victims)) &&
         [s.night.kill,s.night.guard,s.night.save,s.night.poison].every(i => i === undefined || seatOrEmpty(i)) &&
-        s.role && Object.values(s.role).every(role => roles.includes(role) || role === "平民") &&
+        s.role && Object.entries(s.role).every(([seat,role]) => seats.includes(Number(seat)) &&
+          (roles.includes(role) || role === "平民")) &&
         s.votes && typeof s.votes === "object" && !Array.isArray(s.votes) &&
         Object.values(s.votes).every(i => i === VOID || seatOrEmpty(i)) &&
         (s.phase === "ballot" ? validBallot(s) : s.reviewVoter === undefined || s.reviewVoter === 0) &&
         Array.isArray(s.timeline) && s.timeline.every(item => typeof item === "string") &&
-        Array.isArray(s.pending) && s.pending.every(action => ["badge","shot"].includes(action)) &&
-        (!["shot","badge"].includes(s.phase) || ["night","discussion"].includes(s.after)) &&
+        Array.isArray(s.pending) && s.pending.every(action => ["badge","shot","firstWords"].includes(action)) &&
+        (!["shot","badge","firstWords"].includes(s.phase) || ["night","discussion"].includes(s.after)) &&
+        [s.exploded, s.lastWolf].every(i => i === undefined || (seats.includes(i) && s.role[i] === "狼人")) &&
+        (s.phase !== "wolfWords" || (s.exploded && Array.isArray(s.night.victims))) &&
+        (s.phase !== "firstWords" || (s.day === 1 && Array.isArray(s.night.victims))) &&
         (s.phase !== "report" || ["好人","狼人"].includes(s.winner)) &&
         ["setup", "register", "action", "election", "morning", "shot", "badge", "discussion",
-         "record", "ballot", "verdict", "explode", "end", "report"].includes(s.phase);
+         "record", "ballot", "verdict", "explode", "wolfWords", "firstWords", "end", "report"].includes(s.phase);
       if (draft.version !== 1 || !valid(draft.state) || !Array.isArray(draft.history) ||
           !draft.history.every(valid)) throw Error("invalid draft");
       state = draft.state;
       history = draft.history;
       mask(digital ? "已恢复本场手记，请核对进度。" : "已找到本机草稿，恢复后请核对进度。", "继续本局");
     } catch {
+      provision(size);
       notice(digital ? "无法读取草稿，请核对本场发牌信息。" : "无法读取草稿，开始前请核对浏览器存储设置。");
     }
   }
@@ -380,9 +406,13 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   }
 
   function choices(allowed, picked = state.selected, detail = () => "", action = "seat", beforeAnnouncement = false) {
-    return '<div class="stage' + (["register","action"].includes(state.phase) ? " night" : "") + '">' + seats.map(i => {
-      const position = "grid-column:" + (i <= 6 ? 1 : 3) + ";grid-row:" + (i <= 6 ? i : 13-i);
-      const dead = !beforeAnnouncement && state.dead.includes(i);
+    const left = Math.ceil(seats.length/2);
+    return '<div class="stage' + (["register","action"].includes(state.phase) ? " night" : "") +
+      '" style="--tracks:' + 2*left + '">' + seats.map(i => {
+      // Number seats up the right side, using half a row of inset on odd boards.
+      const row = i <= left ? i*2-1 : (seats.length-i)*2+1 + seats.length%2;
+      const position = "grid-column:" + (i <= left ? 1 : 3) + ";grid-row:" + row + " / span 2";
+      const dead = state.dead.includes(i) && !(beforeAnnouncement && state.night.victims.includes(i));
       const status = dead ? "出局" : detail(i);
       return '<button type="button" style="' + position + '" class="seat' + (dead ? " dead" : "") + '" data-do="' + action +
         '" data-value="' + i + '" aria-pressed="' + picked.includes(i) + '"' +
@@ -393,14 +423,29 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   }
 
   function setup() {
+    const count = seats.length;
+    const wolves = wolfCount(count);
+    const hasBadge = state.election !== false;
+    const board = count + " 人 · " + boardFor(count) + " · " + (hasBadge ? "竞选警长" : "无警长");
+    const controls = lockedRoster ? "" :
+      '<div class="row between band"><label>玩家人数<select data-config="size">' +
+      sizes.map(n => '<option value="' + n + '"' + (n === count ? " selected" : "") + '>' + n + ' 人</option>').join("") +
+      '</select></label><label>警长竞选<select data-config="election"><option value="auto"' +
+      (!state.fixedElection ? " selected" : "") + '>随人数</option><option value="yes"' +
+      (state.fixedElection && hasBadge ? " selected" : "") + '>开启</option><option value="no"' +
+      (state.fixedElection && !hasBadge ? " selected" : "") + '>关闭</option></select></label></div>';
     const rules = '<details><summary>活动编号与规则</summary><label>活动编号<input data-field="event_id" maxlength="16" value="' +
       escape(state.event_id) + '"' + (eventId ? " readonly" : "") + "></label>" +
-      caption("四狼四民，预言家、女巫、猎人、守卫各一位。狼人屠边，解药仅首夜可自救，同守同救出局，猎人中毒禁枪。") +
+      caption(wolves + " 狼、" + (count-wolves-roles.length+1) + " 民，预言家、女巫、猎人" +
+        (count >= 11 ? "、守卫" : "") + "各一位。狼人屠边，解药仅首夜可自救，" +
+        (count >= 11 ? "同守同救出局，" : "") + "猎人中毒禁枪。") +
+      (hasBadge ? caption("全员上警或无人上警流警，一人上警直接当选。" +
+        (wolves === 4 ? "双爆" : "单爆") + "吞警徽。") : "") +
       "</details>";
     const startNight = row(button("start", "天黑请闭眼 · 开始首夜", "primary"));
     if (lockedRoster && fixedJudge) {
       const order = digital ? choices([], []) : choices(seats, [swap], () => "", "swap");
-      return heading(digital ? "电子牌已发出" : "核对座次", "本局法官 · " + state.judge) +
+      return heading(digital ? "电子牌已发出" : "核对座次", board + "　法官 · " + state.judge) +
         order + caption(digital ? "座次和身份已锁定，按口令主持。" :
           swap ? "已选 " + swap + " 号，再点一个头像交换。" : "点两个头像换座，核对后发实体牌。") +
         startNight + caption(digital ? "只开一个法官页面，重启后草稿失效。" : "本机草稿含身份，导出后请清除。") +
@@ -413,7 +458,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     const guidance =
       lockedRoster ? "名单已锁定，可交换座位。换人请先在「约局」重新开放报名，再由法官锁定新名单。" :
       "可直接改名补位。使用 1–16 个汉字、字母、数字、下划线或短横线，法官与玩家昵称均需唯一。";
-    return '<div class="banner"><div class="eyebrow">十二人 · 预女猎守</div>' + intro + "</div>" +
+    return '<div class="banner"><div class="eyebrow">' + board + '</div>' + intro + "</div>" + controls +
       '<label>本局法官<input value="' + escape(state.judge) + '" data-field="judge" maxlength="16"' +
       (fixedJudge ? " readonly" : "") + "></label>" +
       '<div class="row between band"><h2>按座次入座</h2><span class="gold" id="swap-label">' +
@@ -442,8 +487,11 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 
   function frame() {
     const isNight = ["register","action"].includes(state.phase);
+    const beforeAnnouncement = state.phase === "election" || state.phase === "wolfWords" ||
+      (state.phase === "ballot" && state.poll === "election") || (state.phase === "explode" && state.raceBoom);
+    const count = beforeAnnouncement ? electorate(state).length : living().length;
     return '<div class="row between band"><strong class="gold">第 ' + state.day +
-      (isNight ? " 夜" : " 天") + '</strong><small>' + living().length + " 人在场　" +
+      (isNight ? " 夜" : " 天") + '</strong><small>' + count + " 人在场　" +
       (state.sheriff ? state.sheriff + " 号警长" : "无警长") + "</small></div>";
   }
 
@@ -460,10 +508,13 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       if (poison && !victims.includes(poison)) victims.push(poison);
       state.night.victims = victims;
       state.dead.push(...victims);
-      log(victims.length ? "天亮，" + seatList(victims) + "出局" : "天亮，平安夜");
       if (victims.includes(byRole("猎人")) && poison !== byRole("猎人")) state.pending.push("shot");
       if (victims.includes(state.sheriff)) state.pending.push("badge");
-      go(state.day === 1 && !hint() ? "election" : "morning");
+      if (state.election !== false && (state.day === 1 || state.reelect) && !hint()) {
+        state.candidates = [];
+        state.withdrawn = [];
+        go("election");
+      } else announce();
       return;
     }
     go(!digital && state.day === 1 ? "register" : "action");
@@ -471,7 +522,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 
   function register() {
     const role = stageRole();
-    const need = role === "狼人" ? 4 : 1;
+    const need = role === "狼人" ? wolfCount(seats.length) : 1;
     return heading(role + "请睁眼", "请举手示意身份，法官登记座位。") +
       '<div class="row between"><strong>登记' + role + "</strong><span class='gold'>" + state.selected.length +
       " / " + need + "</span></div>" +
@@ -484,8 +535,8 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     const {kill,poison,save} = state.night;
     const actor = byRole(role);
     const selected = state.selected[0];
-    const eligible = living().includes(actor) || (role === "狼人" && numberOf("狼人"));
-    const actors = digital && eligible ? living().filter(i => state.role[i] === role) : [];
+    const eligible = role === "狼人" ? pack().length > 0 : living().includes(actor);
+    const actors = digital && eligible ? (role === "狼人" ? pack() : [actor]) : [];
     const title = heading(role + "请睁眼", "完成本轮行动后，请" + role + "闭眼。") +
       (actors.length ? caption("仅法官核对 · " + seatList(actors)) : "");
     if (!eligible) return title + panel("保持原有口令与停顿，避免暴露身份。") + next("继续");
@@ -497,7 +548,8 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       labelText = selected ? "守护 " + label(selected) : "空守";
     }
     if (role === "狼人") {
-      tip = "请统一今晚的刀口。可选择自刀或空刀。";
+      tip = (state.lastWolf ? label(state.lastWolf) + "自爆后可参与本夜最后一次落刀。" : "") +
+        "请统一今晚的刀口。可选择自刀或空刀。";
       labelText = selected ? "落刀 " + label(selected) : "空刀";
     }
     if (role === "女巫") {
@@ -530,7 +582,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   function commitNight() {
     const role = stageRole();
     const target = state.selected[0] || 0;
-    const active = role === "狼人" ? numberOf("狼人") : living().includes(byRole(role));
+    const active = role === "狼人" ? pack().length > 0 : living().includes(byRole(role));
     const n = state.night;
     if (active) {
       if (role === "守卫") {
@@ -539,6 +591,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       }
       if (role === "狼人") {
         n.kill = target;
+        delete state.lastWolf;
         log(target ? "狼人落刀 " + label(target) : "狼人空刀");
       }
       if (role === "女巫") {
@@ -557,33 +610,60 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     nightStep(state.step + 1);
   }
 
-  function setSheriff(target) {
-    state.sheriff = target;
-    log(target ? label(target) + "当选警长" : "流警，无警长");
-    if (state.dead.includes(target)) state.pending.push("badge");
+  function pack() {
+    return seats.filter(i => camp(i) === "狼人" && (!state.dead.includes(i) || state.lastWolf === i));
+  }
+
+  // Do not leak the night result through seat styles or voting eligibility.
+  function electorate(s) {
+    return seats.filter(i => i !== s.exploded && (!s.dead.includes(i) || s.night.victims.includes(i)));
+  }
+
+  function firstSpeakers() {
+    // A wolf may have died last night and also exploded before the
+    // announcement. Report both events, but give that seat only one speech.
+    return state.night.victims.filter(i => i !== state.exploded);
+  }
+
+  function announce() {
+    const victims = state.night.victims;
+    log(victims.length ? "天亮，" + seatList(victims) + "出局" : "天亮，平安夜");
     go("morning");
   }
 
+  function setSheriff(target) {
+    state.sheriff = target;
+    state.reelect = false;
+    log(target ? label(target) + "当选警长" : "流警，无警长");
+    if (state.dead.includes(target)) state.pending.push("badge");
+    announce();
+  }
+
   function election() {
-    const voters = seats.filter(i => !state.candidates.includes(i));
+    const eligible = electorate(state);
+    const voters = eligible.filter(i => !state.candidates.includes(i));
     const left = state.candidates.filter(i => !state.withdrawn.includes(i));
     const withdrawing = state.skill === "withdraw";
     if (state.skill === "appoint") {
       return heading("登记当选警长", "先竞选，再公布昨夜死讯。") +
-        choices(seats,[state.selected[0]],() => "", "seat",true) +
+        choices(eligible,[state.selected[0]],() => "", "seat",true) +
         row(button("appoint", state.selected[0] ? label(state.selected[0]) + "当选" : "流警","primary"),
             button("race","返回竞选"));
     }
-    return heading("警长竞选","先竞选再报死讯，昨夜出局的人仍可参与。") +
+    const automatic = !voters.length || state.candidates.length === 1;
+    return heading(state.reelect ? "警长复选" : "警长竞选","先竞选再报死讯，昨夜出局的人仍可参与。") +
       (withdrawing ? caption("点击已退水的席位，退水者仍然没有投票权。") : caption("点选所有上警的玩家。")) +
-      choices(withdrawing ? state.candidates : seats, withdrawing ? state.withdrawn : state.candidates,
+      choices(withdrawing ? state.candidates : eligible, withdrawing ? state.withdrawn : state.candidates,
         i => !state.candidates.includes(i) ? "警下" : state.withdrawn.includes(i) ? "退水" : "上警",
         "seat",true) +
       (withdrawing ?
         row(button("race","修改上警"), button("elect",left.length > 1 && voters.length ? "进入警下投票" :
-          left.length === 1 ? label(left[0]) + "当选" : left.length ? "指定警长" : "确认流警","primary")) :
-        row(button("skip","无警长"),button("withdraw","登记退水","primary","",!state.candidates.length))) +
-      button("appointMode","直接登记警长","text full") + timer();
+          left.length === 1 && voters.length ? label(left[0]) + "当选" : "确认流警","primary")) :
+        row(button("skip","无警长"),button(automatic ? "elect" : "withdraw",
+          !voters.length ? "全员上警，确认流警" : automatic ? label(left[0]) + "直接当选" : "登记退水",
+          "primary","",!state.candidates.length))) +
+      (automatic ? "" : button("appointMode","直接登记警长","text full")) +
+      button("raceBoom","竞选自爆","warn full") + timer();
   }
 
   function morning() {
@@ -593,7 +673,8 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       '<div class="banner"><div class="eyebrow">公开播报</div><h2>' +
       (victims.length ? seatList(victims) + "出局" : "昨夜是平安夜") + "</h2></div>" +
       (gun ? caption("法官提示：猎人被毒，无法开枪。") : "") +
-      (state.day === 1 && !hint() ? caption("已处理警长竞选，再向全桌宣读结果。") : "") +
+      (state.exploded ? caption("处理出局技能" + (state.day === 1 && firstSpeakers().length ? "和首夜遗言" : "") + "后入夜。") :
+        state.day === 1 && state.election !== false && !hint() ? caption("已处理警长竞选，再向全桌宣读结果。") : "") +
       row(next("已公布死讯，继续"));
   }
 
@@ -605,6 +686,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       go(state.pending.shift());
     } else if (nextPhase === "night") {
       state.day++;
+      delete state.exploded;
       state.night = {};
       nightStep(0);
     } else go(nextPhase);
@@ -648,7 +730,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     const sh = state.sheriff ? label(state.sheriff) + "警长投 1.5 票" : "每名玩家 1 票";
     return heading("白天讨论",sh + "。平票或全员弃票时无人出局。") +
       timer() + row(button("ballots","记录放逐票型","primary"),button("manual","直接记录结果")) +
-      row(button("explode","狼人自爆"),button("electNow","调整警徽")) +
+      row(button("explode","狼人自爆"),state.election !== false ? button("electNow","调整警徽") : "") +
       '<details><summary>添加复盘笔记</summary><input id="memo" maxlength="90" placeholder="例如 7 号跳预言家，报 4 号查杀">' +
       button("memo","记下这一条","full") + "</details>";
   }
@@ -665,9 +747,11 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     }
     if (explode) {
       title = "哪位狼人自爆？";
-      chosen = "自爆入夜 · ";
+      chosen = state.raceBoom ? "确认自爆 · " : "自爆入夜 · ";
     }
-    return heading(title) + choices(explode ? living().filter(i => camp(i) === "狼人") : living()) +
+    const eligible = state.raceBoom ? electorate(state) : living();
+    return heading(title) + choices(explode ? eligible.filter(i => camp(i) === "狼人") : living(),
+      state.selected, () => "", "seat", Boolean(state.raceBoom)) +
       row(button("undo","返回"),button("applyDay",target ? chosen + label(target) : empty,"primary","",explode && !target));
   }
 
@@ -676,9 +760,10 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     const election = s.poll === "election";
     if ((!election && s.poll !== "vote") || typeof s.pk !== "boolean" || (!election && s.pk)) return false;
     const live = seats.filter(i => !s.dead.includes(i));
-    if (election && (s.day !== 1 || new Set(s.candidates).size !== s.candidates.length ||
+    if (election && ((!s.reelect && s.day !== 1) || !Array.isArray(s.night.victims) ||
+        new Set(s.candidates).size !== s.candidates.length || s.candidates.some(i => !electorate(s).includes(i)) ||
         s.withdrawn.some(i => !s.candidates.includes(i)))) return false;
-    const voters = election ? seats.filter(i => !s.candidates.includes(i)) : live;
+    const voters = election ? electorate(s).filter(i => !s.candidates.includes(i)) : live;
     const allowed = election ? s.candidates.filter(i => !s.withdrawn.includes(i)) : live;
     if (!voters.length || !Array.isArray(s.targets) || s.targets.length < (election ? 2 : 1) ||
         (!s.pk && s.targets.length !== allowed.length) ||
@@ -757,7 +842,8 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
         state.ballots.includes(i) ? (i in state.votes ? voteName(state.votes[i]) : "待记") : "警上",
         "voter", election) +
       panel('<strong class="gold">' + result + "</strong>" + detail.map(caption).join("")) +
-      row(button("undo","返回"),button("tally",submit,"primary"));
+      row(button("undo","返回"),button("tally",submit,"primary")) +
+      (election && state.pk && !total ? button("raceBoom","PK 发言时自爆","warn full") : "");
   }
 
   function commitVote() {
@@ -776,14 +862,40 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     }
   }
 
+  function raceExplosion(wolf) {
+    state.exploded = state.lastWolf = wolf;
+    state.raceBoom = false;
+    // A wolf who was also the night's victim leaves only once.
+    if (!state.dead.includes(wolf)) state.dead.push(wolf);
+    state.reelect = wolfCount(seats.length) === 4 && !state.reelect;
+    log(label(wolf) + "竞选自爆，" + (state.reelect ? "次日重新竞选" :
+      (wolfCount(seats.length) === 4 ? "双爆吞警徽" : "单爆吞警徽")));
+    go("wolfWords");
+  }
+
+  function words() {
+    const boom = state.phase === "wolfWords";
+    const speakers = boom ? [state.exploded] : firstSpeakers();
+    return heading(boom ? "自爆狼人遗言" : "首夜出局者遗言",
+      seatList(speakers) + "请发言。" + (boom ? "遗言结束后立即宣读昨夜死讯。" : "遗言结束后入夜。")) +
+      timer() + next(boom ? "遗言结束，公布昨夜死讯" : "遗言结束，入夜");
+  }
+
   function recordDay() {
     const target = state.selected[0] || 0;
+    if (state.phase === "explode" && state.raceBoom) {
+      raceExplosion(target);
+      return;
+    }
     if (state.skill === "sheriff") {
       state.sheriff = target;
       log(target ? "警长改为 " + label(target) : "警徽销毁");
       go("discussion");
     } else {
-      if (target) killPlayer(target, state.phase === "explode" ? "自爆" : "被放逐");
+      if (target) {
+        if (state.phase === "explode") state.lastWolf = target;
+        killPlayer(target, state.phase === "explode" ? "自爆" : "被放逐");
+      }
       else log("无人放逐");
       resolve("night");
     }
@@ -805,7 +917,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     return '<details><summary>法官底牌与夜间记录 · 仅自己可见</summary>' +
       caption("解药" + (state.save ? "剩 1 瓶" : "已用") + "　毒药" + (state.poison ? "剩 1 瓶" : "已用")) +
       roster() + ledger() + "</details>" +
-      (Object.keys(state.role).length === 12 && state.phase !== "end" ? button("end","法官提前裁定","text full") : "");
+      (Object.keys(state.role).length === seats.length && state.phase !== "end" ? button("end","法官提前裁定","text full") : "");
   }
 
   function ending() {
@@ -827,7 +939,8 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       entries.splice(0,count,"前 " + count + " 条已合并省略，请查看本机完整记录。");
     }
     return {
-      schema:1, event_id:state.event_id, judge:state.judge, board:"预女猎守",
+      schema:1, event_id:state.event_id, judge:state.judge, board:boardFor(seats.length),
+      ...(state.election === false ? {election:false} : {}),
       players:seats.map(i => ({name:state.names[i-1],role:state.role[i]})),
       winner:state.winner, timeline:entries
     };
@@ -835,12 +948,14 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 
   function summary(game) {
     const playerLines = game.players.map((player,index) => pad(index+1) + "　" + player.name + " · " + player.role);
-    return ["硅基狼村 · " + game.board + "　" + game.winner + "胜", "法官　" + game.judge, "",
+    return ["硅基狼村 · " + game.players.length + " 人" + game.board + "　" + game.winner + "胜",
+      "法官　" + game.judge + (game.election === false ? " · 无警长" : " · 启用警长竞选"), "",
       ...playerLines, "", ...game.timeline].join("\n");
   }
 
   function finalPage() {
-    return '<div class="banner"><div class="eyebrow">预女猎守 · 终局复盘</div><h1>' +
+    return '<div class="banner"><div class="eyebrow">' + seats.length + " 人 · " + boardFor(seats.length) +
+      (state.election === false ? " · 无警长" : "") + ' · 终局复盘</div><h1>' +
       escape(state.winner) + "阵营获胜</h1><p>法官 · " + escape(state.judge) + "</p></div>" +
       roster() + caption("战报包含身份与夜间行动，请在终局后分享。") +
       (state.timeline.length > 160 ? caption("超过 160 条，归档保留最后 159 条；下方本机手记含全局。") : "") +
@@ -854,7 +969,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 
   function draw() {
     const pages = {
-      setup, register, action, election, morning, shot: deathAction, badge: deathAction,
+      setup, register, action, election, morning, wolfWords: words, firstWords: words, shot: deathAction, badge: deathAction,
       discussion, record: selectionPage, explode: selectionPage, ballot, end: ending, report: finalPage
     };
     const playing = !["setup","report"].includes(state.phase);
@@ -883,7 +998,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     const names = [...state.names, state.judge];
     if (!names.every(validName)) {
       notice("请核对所有人的昵称，仅可包含 1–16 个汉字、字母、数字、下划线或短横线。");
-    } else if (new Set(names).size !== 13) {
+    } else if (new Set(names).size !== seats.length + 1) {
       notice("每个座位与法官都需要独立的昵称，请核对重名。");
     } else if (!validEvent(state.event_id)) {
       notice("请展开活动编号，填写 16 位小写十六进制字符。");
@@ -895,7 +1010,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     }
   }
 
-  function toggle(array, i, max = 12) {
+  function toggle(array, i, max = seats.length) {
     if (array.includes(i)) array.splice(array.indexOf(i),1);
     else if (array.length < max) array.push(i);
     else if (max === 1) array[0] = i;
@@ -907,15 +1022,22 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       toggle(state.skill === "withdraw" ? state.withdrawn : state.candidates, i);
     } else {
       const isPack = state.phase === "register" && stageRole() === "狼人";
-      toggle(state.selected, i, isPack ? 4 : 1);
+      toggle(state.selected, i, isPack ? wolfCount(seats.length) : 1);
     }
   }
 
   function forward() {
     if (state.phase === "action") {
       commitNight();
+    } else if (state.phase === "wolfWords") {
+      log(label(state.exploded) + "自爆遗言结束");
+      announce();
     } else if (state.phase === "morning") {
-      resolve("discussion");
+      if (state.exploded && state.day === 1 && firstSpeakers().length) state.pending.push("firstWords");
+      resolve(state.exploded ? "night" : "discussion");
+    } else if (state.phase === "firstWords") {
+      log(seatList(firstSpeakers()) + "首夜遗言结束");
+      resolve("night");
     } else if (state.phase === "shot" || state.phase === "badge") {
       const target = state.selected[0] || 0;
       if (state.phase === "shot") {
@@ -931,13 +1053,11 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 
   function elect() {
     const left = state.candidates.filter(i => !state.withdrawn.includes(i));
-    const voters = seats.filter(i => !state.candidates.includes(i));
+    const voters = electorate(state).filter(i => !state.candidates.includes(i));
     log("上警 " + seatList(state.candidates) + "，退水 " + seatList(state.withdrawn));
-    if (left.length <= 1) setSheriff(left[0] || 0);
-    else if (!voters.length) {
-      state.skill = "appoint";
-      state.selected = [];
-    } else startVote("election",left,voters);
+    if (!voters.length || !left.length) setSheriff(0);
+    else if (left.length === 1) setSheriff(left[0]);
+    else startVote("election",left,voters);
   }
 
   function submitReport() {
@@ -1012,6 +1132,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       return;
     }
     history = [];
+    provision(size);
     state = fresh();
     swap = 0;
     remaining = 90;
@@ -1115,7 +1236,15 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
         act(() => log("笔记 " + note));
         return;
       }
-      case "explode": act(() => go("explode")); return;
+      case "raceBoom":
+      case "explode":
+        if (key === "raceBoom" && state.phase !== "election" &&
+            !(state.phase === "ballot" && state.poll === "election" && state.pk && !Object.keys(state.votes).length)) return;
+        act(() => {
+          state.raceBoom = key === "raceBoom";
+          go("explode");
+        });
+        return;
       case "manual": act(() => go("record")); return;
       case "electNow":
         act(() => {
@@ -1173,6 +1302,29 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     draw();
   }
 
+  document.addEventListener("change", event => {
+    const field = event.target.dataset.config;
+    if (lockedRoster || digital || state.phase !== "setup" || !field) return;
+    if (field === "size") {
+      const n = num(event.target.value);
+      if (!sizes.includes(n)) return;
+      provision(n);
+      if (!state.fixedElection) state.election = n >= 10;
+      state.names = seats.map(i => state.names[i-1] ?? (pad(i) + "号"));
+      // Board changes happen before the first deal. Prior swaps belong to a different roster.
+      history = [];
+      swap = 0;
+    } else if (field === "election") {
+      state.fixedElection = event.target.value !== "auto";
+      state.election = state.fixedElection ? event.target.value === "yes" : seats.length >= 10;
+      for (const previous of history) {
+        previous.fixedElection = state.fixedElection;
+        previous.election = state.election;
+      }
+    } else return;
+    save();
+    draw();
+  });
   document.addEventListener("input", event => {
     const input = event.target;
     if (digital || state.phase !== "setup" || input.readOnly) return;

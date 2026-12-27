@@ -20,6 +20,7 @@ _FIXED = {
     "天黑请闭眼。": "dark",
     "守卫请睁眼，选择守护对象。": "guard",
     "守卫请闭眼。狼人请睁眼，相互确认并决定刀口。": "wolf",
+    "狼人请睁眼，相互确认并决定刀口。": "wolfStart",
     "狼人请闭眼。女巫请睁眼，确认是否使用药剂。": "witch",
     "女巫请闭眼。预言家请睁眼，选择查验对象并查看结果。": "seer",
     "预言家请闭眼。猎人请睁眼，查看开枪状态。": "hunter",
@@ -60,7 +61,11 @@ _NUMBERED = {
     "警徽移交给#。": "move #",
     "请警长#决定发言顺序。": "# order",
     "#狼人自爆，白天结束。": "# boom",
+    "#狼人自爆。": "# boomElection",
 }
+# Reuse the original voice at its sentence breaks. The shorter takes
+# omit an absent guard and avoid calling night before the last words.
+_SLICES = {"wolfStart": (16.45, 5.073), "boomElection": (148.02675, 1.77)}
 _SEATS = re.compile(r"[0-9]+号(?:、[0-9]+号)*")
 
 
@@ -112,6 +117,11 @@ def _bank():
             json.loads((_ASSETS / "host.json").read_text(encoding="utf-8")))
 
 
+@lru_cache(maxsize=1)
+def _reminder():
+    return (_ASSETS / "reminder.mp3").read_bytes()
+
+
 def sound_bank():
     # The same content-addressed media URL is served as for st.audio. Don't
     # resend a base64 soundtrack every time the table polls.
@@ -122,8 +132,8 @@ def sound_bank():
         return {"url": "", "clips": {}}
     try:
         reminder = runtime.get_instance().media_file_mgr.add(
-            (_ASSETS / "reminder.mp3").read_bytes(), "audio/mpeg", "club-reminder"
+            _reminder(), "audio/mpeg", "club-reminder"
         )
     except (AttributeError, OSError, RuntimeError, ValueError):
         reminder = ""
-    return {"url": url, "clips": clips, "reminderUrl": reminder}
+    return {"url": url, "clips": {**clips, **_SLICES}, "reminderUrl": reminder}

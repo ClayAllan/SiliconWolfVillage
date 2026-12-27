@@ -1,4 +1,4 @@
-"""Face-to-face, twelve-human referee for the standard board.
+"""Face-to-face referee for the club's in-person boards.
 
 The club owns authentication, seating, clocks, locking and the deal. Callers
 must verify the current table generation and turn under that lock before act().
@@ -8,13 +8,11 @@ Only view() is meant to leave the server. The full timeline is for settlement.
 from collections import Counter
 from math import ceil
 
-from engine.config import GAME_BOARDS
+from engine.club_boards import roles_for
 from engine.game_engine import GameEngine
 from engine.roles import create_role
 
 
-SEATS = range(1, 13)
-_BOARD = Counter(GAME_BOARDS["12人标准预女猎守"])
 # A minimum interval even if the role is out or has no usable ability. A player
 # can take longer, but the clock never decides a missing human action.
 _NIGHT = {
@@ -27,6 +25,7 @@ _NIGHT = {
 _ELECTION = {"join", "election_speech", "withdraw", "election_pk"}
 _DISCUSSION = {"order", "speech", "recommend"}
 _BALLOTS = {"election_vote", "election_runoff", "vote", "exile_runoff"}
+_PROGRESS = _BALLOTS | {"join", "withdraw"}
 _SPEECHES = {
     "election_speech": "警上发言", "election_pk": "警长竞选 PK 发言",
     "speech": "白天发言", "exile_pk": "放逐 PK 发言", "last_words": "遗言",
@@ -48,9 +47,11 @@ def _targets(seats, zero=None):
     return [(s, f"{s}号") for s in seats] + ([(0, zero)] if zero else [])
 
 
-def _seat(seat):
-    if type(seat) is not int or seat not in SEATS:
-        raise ValueError("请使用本场已确认的座位。")
+class _ClubGame(GameEngine):
+    """Use the dealt seats for settlement and win checks on smaller tables."""
+
+    def alive_seats(self):
+        return [s for s, player in self.players.items() if player["alive"]]
 
 
 class Referee:
@@ -60,27 +61,34 @@ class Referee:
     counts and terminal checks. No prompts, model calls or online game saves.
     """
 
-    def __init__(self, roles, now):
+    def __init__(self, roles, now, *, election=True):
         if (not isinstance(roles, (list, tuple)) or not all(type(r) is str for r in roles)
-                or Counter(roles) != _BOARD):
-            raise ValueError("自动法官仅支持 12 人标准预女猎守。")
-        g = self._game = GameEngine(None, memory_only=True)
+                or Counter(roles) != Counter(roles_for(len(roles))) or type(election) is not bool):
+            raise ValueError("请核对自动法官的身份配置与警长设置。")
+        g = self._game = _ClubGame(None, memory_only=True)
+        self._seats = range(1, len(roles) + 1)
         # The table has already dealt in seat order. setup() would reshuffle.
         g.players = {s: {"role": r, "alive": True} for s, r in enumerate(roles, 1)}
-        g.roles = {s: create_role(roles[s-1], s) for s in SEATS}
+        g.roles = {s: create_role(roles[s-1], s) for s in self._seats}
         g.role_seats = {r: s for s, r in enumerate(roles, 1) if r not in ("狼人", "平民")}
-        g.wolves = [s for s in SEATS if g.roles[s].camp == "狼人"]
-        g.published_alive = dict.fromkeys(SEATS, True)
+        g.wolves = [s for s in self._seats if g.roles[s].camp == "狼人"]
+        g.published_alive = dict.fromkeys(self._seats, True)
         self.timeline = []
         self._public = []
-        self._private = {s: [] for s in SEATS}
+        self._private = {s: [] for s in self._seats}
         self._inspections = {}
         self._news = []
         self._last_wolf = None
         self._deaths = {}
-        self._election = "first"
+        self._election = "first" if election else None
+        self._tally = None
+        self.fast_demo = False
         self.turn = 0
         self._night(now)
+
+    def _seat(self, seat):
+        if type(seat) is not int or seat not in self._seats:
+            raise ValueError("请使用本场已确认的座位。")
 
     @property
     def winner(self):
@@ -123,14 +131,16 @@ class Referee:
         g.day += 1
         g.night = {}
         self._deaths = {}
-        self._night_step("guard", now)
+        self._night_step("guard" if "守卫" in g.role_seats else "wolf", now)
 
     def _night_step(self, phase, now):
         g = self._game
         role, seconds, prompt = _NIGHT[phase]
-        self._note_start = {s: len(self._private[s]) for s in SEATS}
+        self._note_start = {s: len(self._private[s]) for s in self._seats}
         alive = self._alive()
         if phase == "wolf":
+            if "守卫" not in g.role_seats:
+                prompt = "天黑请闭眼。狼人请睁眼，相互确认并决定刀口。"
             required = [s for s in g.wolves if s in alive or s == self._last_wolf]
             for s in required:
                 if s == self._last_wolf:
@@ -221,7 +231,7 @@ class Referee:
 
     def view(self, seat, now):
         if seat is not None:
-            _seat(seat)
+            self._seat(seat)
         g = self._game
         private = list(self._private[seat]) if seat is not None else []
         # Project only information already disclosed to this seat. The current
@@ -244,20 +254,29 @@ class Referee:
                     result = {"kind": "seer", "target": target, "camp": camp}
         if seat and self._game.role_seats["预言家"] == seat:
             marks = dict(getattr(self, "_inspections", {}))
+        progress = None
+        if self.phase in _PROGRESS:
+            progress = {"done": len(self._answers), "total": len(self._required)}
+        tally = None
+        if self._tally and self._tally["turn"] == self.turn:
+            tally = {**self._tally, "votes": dict(self._tally["votes"])}
+        deadline = self._deadline()
         return {
             "elapsed": max(0, int(now - getattr(self, "_started", now))),
             "notes": notes, "marks": marks, "result": result,
             "turn": self.turn, "phase": self.phase, "title": self.title, "prompt": self.prompt,
             "round": g.day, "night": self.phase in _NIGHT, "speaker": self.speaker,
-            "remaining": None if self._until is None else max(0, ceil(self._until - now)),
-            "alive": [s for s in SEATS if g.published_alive[s]], "sheriff": g.sheriff,
+            "next_speaker": self._queue[0] if self.phase in _SPEECHES and self._queue else None,
+            "progress": progress, "tally": tally,
+            "remaining": None if deadline is None else max(0, ceil(deadline - now)),
+            "alive": [s for s in self._seats if g.published_alive[s]], "sheriff": g.sheriff,
             "public": list(self._public), "private": private,
             "submitted": self._submitted(seat), "winner": self.winner,
             "actions": self._actions(seat) if seat else [],
         }
 
     def act(self, seat, action, value, now):
-        _seat(seat)
+        self._seat(seat)
         button = next((b for b in self._actions(seat) if b["action"] == action), None)
         if button is None or type(action) is not str:
             raise ValueError("不是你的行动，或本轮已提交。请刷新后核对。")
@@ -279,17 +298,29 @@ class Referee:
             if action == "wolf":
                 # Leave time for the other phones to poll the shared result,
                 # even if the decision came in after the wolf countdown.
+                self._wolf_time = now
                 self._until = max(self._until, now + 3)
         self._answers[seat] = value
         self.tick(now)
+
+    def _deadline(self):
+        # Keep the original deadline intact when switching demo speed mid-turn.
+        # An empty window spans a poll so the cue still reaches the example.
+        if not self.fast_demo or (self.phase not in _NIGHT and self.phase != "death"):
+            return self._until
+        if self.phase == "wolf" and self._answers:
+            return self._wolf_time + 2
+        return self._started + 2 if not self._required else None
 
     def tick(self, now):
         """Advance at most one timed window. Never auto-vote on behalf of a seat."""
         if self.winner or not all(self._submitted(seat) for seat in self._required):
             return False
         phase = self.phase
-        if (phase in _NIGHT or phase == "death") and now < self._until:
-            return False
+        if phase in _NIGHT or phase == "death":
+            deadline = self._deadline()
+            if deadline is not None and now < deadline:
+                return False
         if phase in _NIGHT:
             self._next_night_step(now)
         elif phase == "join":
@@ -369,19 +400,22 @@ class Referee:
 
     def _after_join(self, now):
         self._candidates = [s for s in self._required if self._answers[s]]
-        if not self._candidates:
+        if not self._candidates or len(self._candidates) == len(self._required):
             self._elect(None, now)
             return
         self._publish(f"上警名单为{_numbers(self._candidates)}。")
+        if len(self._candidates) == 1:
+            self._elect(self._candidates[0], now)
+            return
         rng = self._game.rng
         first, direction = rng.choice(self._candidates), rng.choice([1, -1])
         order = self._circle(first, direction, self._candidates, start_at_anchor=True)
         self._speeches("election_speech", order, now)
 
-    @staticmethod
-    def _circle(anchor, direction, seats, *, start_at_anchor=False):
+    def _circle(self, anchor, direction, seats, *, start_at_anchor=False):
         start = 0 if start_at_anchor else 1
-        ring = [1 + ((anchor - 1 + direction * k) % 12) for k in range(start, start + 12)]
+        count = len(self._seats)
+        ring = [1 + ((anchor - 1 + direction * k) % count) for k in range(start, start + count)]
         return [s for s in ring if s in seats]
 
     def _after_withdraw(self, now):
@@ -393,9 +427,6 @@ class Referee:
         voters = [s for s in self._alive() if s not in self._candidates]
         if len(left) <= 1:
             self._elect(left[0] if left else None, now)
-        elif not voters:
-            self._publish("没有警下玩家，系统从留在警上的玩家中随机选择。")
-            self._elect(self._game.rng.choice(left), now)
         else:
             self._ballot("election_vote", left, voters, now)
 
@@ -428,12 +459,19 @@ class Referee:
             voters = [s for s in self._alive() if s not in self._tied]
             self._ballot("exile_runoff", self._tied, voters, now)
         elif phase == "last_words":
-            if self._exiled:
+            if self._last_wolf == self.speaker:
+                # Election explosion: finish the wolf's speech before disclosing
+                # the outstanding night deaths and opening the normal skill window.
+                self._morning(now)
+            elif self._exiled:
                 self._death_window(now)
             else:
                 self._badge_or_continue(now)
         else:
-            seat = self._game.sheriff or self.speaker
+            seat = self._game.sheriff
+            if not seat:
+                self._ballot("vote", self._alive(), self._alive(), now)
+                return
             self._enter(now, "recommend", "归票", f"请{seat}号提出归票建议。",
                         [seat], speaker=seat)
 
@@ -452,6 +490,8 @@ class Referee:
 
     def _after_vote(self, now):
         winner, _, totals = self._game._weighted_tally(self._answers)
+        self._tally = {"turn": self.turn + 1, "title": self.title, "votes": dict(totals),
+                       "abstain": sum(target == 0 for target in self._answers.values())}
         totals_line = "、".join(f"{s}号{n:g}票" for s, n in sorted(totals.items()))
         self._publish(self.title + " · " + self._vote_text() + "。", say=False)
         if totals:
@@ -472,11 +512,10 @@ class Referee:
         else:
             self._exile(winner, now)
 
-    def _remove(self, seats, *, announce=True):
+    def _remove(self, seats):
         for s in seats:
             self._game.players[s]["alive"] = False
-            if announce:
-                self._game.published_alive[s] = False
+            self._game.published_alive[s] = False
 
     def _morning(self, now):
         self._remove(self._deaths)
@@ -487,7 +526,7 @@ class Referee:
         if self._deaths:
             self._death_window(now)
         else:
-            self._order(now)
+            self._badge_or_continue(now)
 
     def _exile(self, seat, now):
         if seat is None:
@@ -520,13 +559,22 @@ class Referee:
                 return
         elif self._required:
             self._record(f"{hunter}号猎人未开枪。")
-        if not self._exiled and self._game.day == 1:
-            self._speeches("last_words", sorted(self._deaths), now)
+        words = sorted(s for s in self._deaths if s != self._last_wolf)
+        if not self._exiled and self._game.day == 1 and words:
+            self._speeches("last_words", words, now)
         else:
             self._badge_or_continue(now)
 
     def _badge_or_continue(self, now):
         sheriff = self._game.sheriff
+        if self._last_wolf and self._election:
+            if len(self._game.wolves) == 4 and self._election == "first":
+                self._election = "resumed"
+                self._publish("警长竞选顺延至明天。")
+            else:
+                self._publish("双爆吞警徽。" if self._election == "resumed" else "单爆吞警徽。", say=False)
+                self._election = None
+                self._publish("本局不设警长。")
         if sheriff and sheriff not in self._alive():
             self._enter(now, "transfer", "警徽移交", f"请{sheriff}号处理警徽。", [sheriff])
         elif self._exiled or self._last_wolf:
@@ -550,7 +598,9 @@ class Referee:
     def _discussion(self, now, choice):
         g = self._game
         if choice is None:
-            order, _ = g._compute_speech_order(self._deaths)
+            direction = g.rng.choice([1, -1])
+            anchor = min(self._deaths) if self._deaths else g.rng.choice(self._alive())
+            order = self._circle(anchor, direction, self._alive())
         else:
             anchor = g.sheriff if choice in (1, 2) else min(self._deaths)
             order = self._circle(anchor, -1 if choice in (1, 3) else 1, self._alive())
@@ -559,23 +609,10 @@ class Referee:
     def _explode(self, seat, now):
         self._remove([seat])
         self._last_wolf = seat
-        self._publish(f"{seat}号狼人自爆，白天结束。")
         if self.phase in _ELECTION:
-            self._publish("昨夜结果不再公布，夜间出局者没有遗言和开枪机会。")
-            if self._election == "resumed":
-                self._election = None
-                self._publish("双爆吞警徽，本局不设警长。")
-            else:
-                self._election = "resumed"
-                self._publish("警长竞选顺延至明天。")
-            # Finalize night deaths silently, without revealing them or
-            # triggering last words or a shot. The exploding wolf gets one
-            # final pack action next night, unless the game is already over.
-            for s in self._deaths:
-                if s != seat:
-                    self._private[s].append(f"第{self._game.day}夜 · 你已出局。因竞选自爆，死讯未公开。")
-            self._remove(self._deaths, announce=False)
-            if not self._end_if_won(now):
-                self._night(now)
-        elif not self._end_if_won(now):
+            self._publish(f"{seat}号狼人自爆。")
+            self._speeches("last_words", [seat], now)
+            return
+        self._publish(f"{seat}号狼人自爆，白天结束。")
+        if not self._end_if_won(now):
             self._badge_or_continue(now)
