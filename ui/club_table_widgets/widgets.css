@@ -39,6 +39,17 @@
 .table-widget .more {margin-top:10px}
 .table-widget .hint {font-size:13px;color:var(--hint);margin:7px 1px 0;line-height:1.6}
 .table-widget .hint:empty {display:none}
+.table-widget .broadcast .mix {
+    display:flex;align-items:center;justify-content:space-between;
+    gap:8px;margin-top:5px;border-bottom:1px solid var(--line);
+}
+.table-widget .broadcast .mix button,.table-widget .broadcast label {
+    display:inline-flex;align-items:center;min-height:42px;gap:7px;
+    font-size:14px;cursor:pointer;color:#b6e7e1;
+}
+.table-widget .broadcast .mix button {background:transparent;border:0;padding:5px}
+.table-widget .broadcast input {accent-color:#a8dbc9;width:18px;height:18px;margin:0}
+.table-widget .broadcast button[aria-pressed=true] {color:#dffff6;background:#244f4d;border-color:#8bcdb9}
 .table-widget .action {margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
 .table-widget .options {display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px;margin-bottom:8px}
 .table-widget .options button {font-size:14px;padding:8px 4px}

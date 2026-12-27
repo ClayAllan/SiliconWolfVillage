@@ -93,6 +93,11 @@ def reveal(page, expected):
 def exercise(browser, url):
     errors = []
     received = {}
+    offsets = json.loads((ROOT / "ui/club_table_widgets/host.json").read_text(encoding="utf8"))
+
+    def plays(page, clip):
+        page.wait_for_function("offset => window.played.includes(offset)", arg=offsets[clip][0], timeout=13000)
+
     # Inspect private markers in the actual Streamlit traffic as well as the
     # rendered DOM. Do not retain complete messages or dump them on failure.
     markers = ("1 号 · 守卫", "2 号 · 狼人", "狼队行动席位", "第1夜 · 空守")
@@ -100,6 +105,17 @@ def exercise(browser, url):
     def visit(name):
         context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         page = context.new_page()
+        # Observe real decoded audio starts without replacing the browser mixer.
+        page.add_init_script("""
+            window.played = [];
+            const proto = AudioBufferSourceNode.prototype;
+            const start = proto.start;
+            proto.start = function(...args) {
+                const result = start.apply(this, args);
+                window.played.push(args[1]);
+                return result;
+            };
+        """)
         received[page] = set()
 
         def inspect(frame):
@@ -118,6 +134,13 @@ def exercise(browser, url):
     for page in (creator, member, public):
         phase(page, "9 / 12 人就绪")
     phase(public, "公共主持屏")
+    expect(button(member, "开启语音")).to_have_count(0)
+    expect(button(creator, "开启语音")).to_be_visible()
+    assert not creator.evaluate("window.played.length")
+    button(creator, "试听").click()
+    plays(creator, "preview")
+    plays(creator, "howl")
+    expect(button(creator, "开启语音")).to_be_visible()
     expect(button(public, "01 号")).to_have_count(0)
     # Both clients act on a snapshot showing seat 1 vacant. Either may win.
     choices = [button(page, "01 号").element_handle() for page in (creator, member)]
@@ -147,14 +170,24 @@ def exercise(browser, url):
     helper.get_by_text("模拟看牌完成", exact=True).wait_for()
     button(guard, "已记住身份").click()
     phase(public, "11 / 12 人已看牌")
+    creator.get_by_label("氛围音效").uncheck()
+    button(creator, "开启语音").click()
+    plays(creator, "cards")
     button(wolf, "已记住身份").click()
     for page in (guard, wolf, public):
         phase(page, "第1夜 · 守卫")
     expect(button(public, "开启语音")).to_be_visible()
+    plays(creator, "dark")
+    plays(creator, "guard")
+    assert offsets["night"][0] not in creator.evaluate("window.played")
+    creator.get_by_label("氛围音效").check()
+    plays(creator, "night")
+    assert not public.evaluate("window.played.length")
     expect(button(public, "本席操作")).to_have_count(0)
     for page in (member, public):
         expect(button(page, "暂停对局")).to_have_count(0)
     button(creator, "暂停对局").click()
+    expect(button(creator, "重播口令")).to_be_disabled()
     for page in (member, public):
         phase(page, "已暂停")
         expect(button(page, "本席操作")).to_have_count(0)
@@ -166,6 +199,21 @@ def exercise(browser, url):
     button(guard, "确认守护").click()
     phase(public, "第1夜 · 狼人", timeout=25000)
     phase(wolf, "第1夜 · 狼人")
+    plays(creator, "wolf")
+    assert creator.evaluate("window.played").count(offsets["guard"][0]) == 2
+    # Simulate a mobile browser waking up. The cached turn must not be read
+    # back before a server refresh, even if the turn happens to be unchanged.
+    creator.evaluate("""
+        () => {
+            Object.defineProperty(document, "hidden", {value:true, configurable:true});
+            document.dispatchEvent(new Event("visibilitychange"));
+            delete document.hidden;
+            document.dispatchEvent(new Event("visibilitychange"));
+        }
+    """)
+    creator.wait_for_function("offset => window.played.filter(n => n === offset).length === 2",
+                              arg=offsets["wolf"][0], timeout=12000)
+    button(creator, "关闭语音").click()
     button(wolf, "本席操作").click()
     wolf.get_by_text("狼队行动席位", exact=False).wait_for()
     expect(button(wolf, "确认最终刀票")).to_be_disabled()

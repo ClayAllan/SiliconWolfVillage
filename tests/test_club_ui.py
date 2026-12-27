@@ -25,6 +25,7 @@ class ClubUITest(TestCase):
         self.assertFalse(app.exception)
 
     # Streamlit AppTest does not host v2 components. The Chrome suite uses the real hand.
+    @patch("ui.club_table._voice", new=lambda *args: None)
     @patch("ui.club_table._hand", new=lambda *args: None)
     def test_examples_switch_while_retaining_isolated_tables(self):
         with patch("ui.club_ui._configured", return_value=None):
@@ -56,6 +57,7 @@ class ClubUITest(TestCase):
             self.assertNotIn("club_examples", app.session_state)
             self.assertIn("查看示例", [b.label for b in app.button])
 
+    @patch("ui.club_table._voice", new=lambda *args: None)
     @patch("ui.club_table._hand", new=lambda *args: None)
     def test_lobby_preview_stays_offline_and_returns_to_selected_chapter(self):
         from tempfile import TemporaryDirectory

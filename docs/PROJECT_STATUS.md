@@ -2,12 +2,13 @@
 
 > Snapshot date: 2026-12-27 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `c6c9f1ce25a245b2e054e00f7eb95f0c4865454a`
+> Main SHA at snapshot: `c1f94f543861bdadfa77ea41177e99cc668acc61`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
 
+- [#115](https://github.com/ClayAllan/SiliconWolfVillage/pull/115) unified club and lobby examples. [Hosted retest](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8119868035) covered both modes without a reboot.
 - [#114](https://github.com/ClayAllan/SiliconWolfVillage/pull/114) added electronic human and automatic hosting. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52100441856), [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52100653864) and [hosted demo after authorized reboot](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8119116641) passed. Check the actual club page separately from the lobby marker.
 
 - Confirmed production recovery: PR #46 fixed the stale recorder-module cache dependency.
@@ -108,7 +109,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 5. Next actions
 
-1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). The current follow-up unifies the three hosting examples and adds electronic demos to the lobby preview. Verify both paths after deployment. Group phones, WeChat and real speech synthesis remain open. Keep #103 separate.
+1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). Automatic referee audio uses one opted-in organizer phone or public display. Verify hosted playback separately from the lobby marker. Real phones, WeChat, screen wake and table audibility still need group feedback. Keep #103 separate.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.
