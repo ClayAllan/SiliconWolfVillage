@@ -160,6 +160,34 @@ class ClubUITest(TestCase):
             player.segmented_control[0].set_value("约局").run()
             self.assertIn("更改报名", [e.label for e in player.expander])
 
+    def test_selected_event_survives_reordering_and_falls_back_on_cancellation(self):
+        owner = Identity("", "XZ1_456-k9E")
+        club = Club(MemoryStore(empty_club()), "Ab3-Gh7_90M", owner.key)
+        actor = club.register(club.group, "月牙", "my-fixture")
+        first, second, third = [
+            club.create(owner, f"2027-01-{day} 18:30", "模拟厅") for day in (10, 17, 24)
+        ]
+
+        def picker():
+            return next(box for box in app.selectbox if box.label == "选择场次")
+
+        with patch("ui.club_ui._configured", return_value=club):
+            app = self.start()
+            app.text_input[0].set_value(actor.name)
+            app.text_input[1].set_value("my-fixture")
+            self.click(app, "成员登录")
+            picker().select(second).run()
+            self.assertEqual(picker().value, second)
+            club.reschedule(owner, second, "2027-01-31 20:00", "新厅", previous=("2027-01-17 18:30", "模拟厅"))
+            self.click(app, "刷新")
+            self.assertEqual(picker().value, second)
+            self.assertIn("新厅", picker().options[-1])
+            club.manage(owner, second, "取消活动")
+            self.click(app, "刷新")
+            self.assertEqual(picker().value, first)
+            picker().select(third).run()
+            self.assertEqual(picker().value, third)
+
     def test_judge_opens_selected_event_and_cannot_lock_another_after_cancellation(self):
         owner = Identity("", "XZ1_456-k9E")
         club = Club(MemoryStore(empty_club()), "Ab3-Gh7_90M", owner.key)
@@ -175,10 +203,10 @@ class ClubUITest(TestCase):
             app.text_input[0].set_value(host.name)
             app.text_input[1].set_value("test-host")
             self.click(app, "成员登录")
-            app.selectbox(key="club_pick_meet").select(second).run()
+            next(box for box in app.selectbox if box.label == "选择场次").select(second).run()
             app.segmented_control[0].set_value("我的").run()
             app.segmented_control[0].set_value("约局").run()
-            self.assertEqual(app.selectbox(key="club_pick_meet").value, second)
+            self.assertEqual(next(box for box in app.selectbox if box.label == "选择场次").value, second)
             self.click(app, "进入法官台")
             self.assertEqual(app.session_state["club_hosting"], second)
             club.manage(owner, second, "取消活动")

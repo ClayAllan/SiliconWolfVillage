@@ -4,18 +4,28 @@
   <a href="https://siliconwolfvillage.streamlit.app/"><img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E4%BD%93%E9%AA%8C-%E7%AB%8B%E5%8D%B3%E8%AF%95%E7%8E%A9-2DA44E" alt="在线体验：立即试玩"></a>
   <img src="https://img.shields.io/badge/%E8%BF%90%E8%A1%8C%E7%8E%AF%E5%A2%83-Python%203.11%20%2F%203.12-3776AB" alt="运行环境：Python 3.11 或 3.12">
   <img src="https://img.shields.io/badge/%E6%A8%A1%E5%9E%8B%E6%8E%A5%E5%8F%A3-OpenAI%20API-6F42C1.svg" alt="模型接口：OpenAI API 兼容服务">
-  <img src="https://img.shields.io/badge/%E5%9B%9E%E5%BD%92%E5%9F%BA%E7%BA%BF-159%20%E9%A1%B9%EF%BC%882026--10--26%EF%BC%89-6c757d.svg" alt="历史离线回归基线：159 项（2026-10-26），不代表当前分支已重新验证">
+  <a href="https://github.com/ClayAllan/SiliconWolfVillage/actions/workflows/tests.yml"><img src="https://github.com/ClayAllan/SiliconWolfVillage/actions/workflows/tests.yml/badge.svg?branch=main" alt="主分支自动化测试"></a>
 </p>
 
-> 本地启动说明（2026-10-27）：`启动硅基狼村.bat` 从脚本所在目录运行，默认使用 `127.0.0.1:8503`。直接运行下方命令也会显式指定 8503。`--check` 只检查项目路径和端口，不启动网页，也不会停止其他项目。Streamlit Community Cloud 使用平台管理的端口。
+**硅基狼村** 是一款支持真人和 AI 同桌的狼人杀游戏。线下玩实体牌时，也可以用它组织报名、记录票型和复盘。
 
-**观看十二个 AI 同桌推理，或亲自入座，与十一位 AI 一起玩狼人杀。**
-
-规则由 Python 引擎裁决，模型负责发言、推理和行动选择。访客填写自己的 API Key，好人和狼人可分别选择模型。
+| 想怎么玩 | 从哪里开始 | 需要准备什么 |
+| --- | --- | --- |
+| 和群友约一桌实体牌 | [线下约局](https://siliconwolfvillage.streamlit.app/?play=club) | 首次注册用群主分享的邀请码。点「查看示例」可免登录体验 |
+| 和朋友在线同桌 | [远程联机](https://siliconwolfvillage.streamlit.app/?play=remote) | 房主用开房密钥，朋友用各自的邀请 |
+| 看 12 位 AI 推理，或自己入座 | [游戏大厅](https://siliconwolfvillage.streamlit.app/) | 示例无需密钥，正式 AI 对局需自备模型 API Key |
+| 在同一台电脑上开多人桌 | [本机多人桌](docs/manuals/本机多人桌.md) | 安装 Python 和项目依赖，无需模型密钥 |
 
 ## [线下约局 · 实体狼人杀](https://siliconwolfvillage.streamlit.app/?play=club)
 
-群友用注册邀请码注册一次，之后凭游戏昵称和密码登录。固定入口支持报名、候补、法官轮值、到场确认与分年战绩。使用实体卡牌，法官可下载本场离线助手，断网记录，终局再导入战报。无须模型或 GitHub 账号。正式活动需群主配置独立私有仓库，体验场仅使用虚构数据。[启用和操作手册](docs/manuals/线下俱乐部.md)
+把[固定报名链接](https://siliconwolfvillage.streamlit.app/?play=club)置顶在群里，每次约局都用它。群友无需 GitHub 账号或模型密钥。首次注册时设置 8–16 位密码，以后只填游戏昵称和密码。
+
+- **参加活动**　进入「约局」核对场次，点「我要参加」。满员后可「加入候补」，有人退出时按顺序递补。「先待定」不占名额。点「刷新」看最新名单。
+- **发起活动**　任何已登录成员都能在「约局」展开「发布新活动」，填写北京时间和集合地点。发布后可用「分享本局到群里」复制文案。发起人不自动占座，想参加或当法官需另行报名。
+- **管理活动**　报名期间，选中标有「我发起的」的场次，展开「调整本次活动」即可改时间和地点、更换法官或取消活动。更换法官会先让出席位，接任者再点「我来当法官」。群主和代管员可管理所有场次，名单锁定后也只有他们能重新开放。
+- **主持与复盘**　本局法官点击「进入法官台」，核对并锁定 12 名到场玩家。可下载本场离线助手，记录夜间行动和白天票型，结束后导入 JSON 战报。归档后成员可在「复盘」查看终局身份，在「战绩」按年份查看参局和主持次数。
+
+想为自己的群部署？请按[线下约局手册](docs/manuals/线下俱乐部.md)配置独立的私有数据仓库。公开代码仓库不存放群友的报名记录。
 
 ## [远程联机 · 和朋友同桌](https://siliconwolfvillage.streamlit.app/?play=remote)
 
@@ -27,7 +37,9 @@
 
 ## 第一次开局
 
-想先熟悉界面，可以点「查看示例 · 零 API」。切换「白天讨论」「夜幕降临」「终局复盘」可体验圆桌、翻牌和投票时间线。示例是预先编写的片段，不创建真实对局。大厅下方的「身份图鉴」收录所有板子的角色插画。
+在[游戏大厅](https://siliconwolfvillage.streamlit.app/)点「查看示例 · 零 API」，可以切换「白天讨论」「夜幕降临」「终局复盘」，体验圆桌、翻牌和投票时间线。示例使用预先编写的片段。大厅下方的「身份图鉴」收录了各个板子的角色插画。
+
+正式 AI 对局由 Python 引擎裁决，模型负责发言、推理和行动选择。好人和狼人可分别选择模型。
 
 电脑端按圆桌排列十二席，手机端使用两排六席。点击席位可看最近一次公开发言，再点收起。真人玩家用「查看身份牌」翻开或收起自己的牌，行动表单和私密技能结果仍按规则出现。翻牌只控制展示，请勿把玩家页面共享给其他人。
 
@@ -40,12 +52,14 @@
 
 ## 运行与部署
 
-需要 Python 后端，不能直接通过 GitHub Pages 运行。建议 Python 3.11 或 3.12：
+自部署需要 Python 后端，建议使用 Python 3.11 或 3.12。GitHub Pages 无法直接运行这个应用。
 
 ```sh
 python -m pip install -r requirements.txt
 python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8503
 ```
+
+Windows 用户也可以双击 `启动硅基狼村.bat`。脚本从自身所在目录启动，默认使用 `127.0.0.1:8503`。运行 `启动硅基狼村.bat --check` 只检查路径和端口，不会启停任何服务。Streamlit Community Cloud 的端口由平台管理。
 
 可在侧栏的「模型与高级设置」中调整 Base URL 和双方模型。公共托管版默认只允许 HTTPS 的 `api.deepseek.com` 和 `api.openai.com`；自定义公网服务必须由部署者将精确域名加入 `SWV_ALLOWED_MODEL_HOSTS`（逗号分隔）。本地或私有模型地址仅限可信自托管环境显式设置 `SWV_ALLOW_PRIVATE_MODEL_URLS=1`，绝不能在公共部署中开启。每个 Python 进程默认最多同时执行 24 个模型 HTTP 请求，可通过 `SWV_MAX_CONCURRENT_MODEL_REQUESTS` 调整。
 
@@ -53,11 +67,13 @@ python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8503
 
 Key 会发送到托管服务器，用于向所填模型服务发起请求；密码输入框不代表 Key 只留在浏览器。Key 不写入存档，也不会把服务器环境变量中的 Key 自动填给访客。
 
-**自动推演在后台独立执行：关闭网页后，对局仍会继续并消耗 API。需要停止推进时，请先点击暂停。** 暂停不会中断已发出的网络请求；其结果会在继续或单步时收集。进程重启或托管平台休眠会中断执行，当前没有自动恢复、账号、可重连房间或共享观战权限。
+**关闭网页后，AI 对局仍可能继续推演并产生费用。** 离开前请先暂停。已经发出的请求会继续执行，恢复或单步时再收集结果。进程重启或托管平台休眠会中断推演。线下约局的成员账号无法恢复 AI 对局。
 
-存档与复盘按浏览器会话隔离，实际目录为系统临时目录下的 `silicon_wolf_village/<会话 ID>/saves` 和 `replays`，并非仓库根目录。重新连接、清理临时目录、服务重启后可能无法找回，请及时下载需要保留的数据。公开界面不提供全站日志查看、下载和清空入口。
+AI 对局的存档与复盘按浏览器会话隔离，实际目录为系统临时目录下的 `silicon_wolf_village/<会话 ID>/saves` 和 `replays`，并非仓库根目录。重新连接、清理临时目录、服务重启后可能无法找回，请及时下载需要保留的数据。公开界面不提供全站日志查看、下载和清空入口。
 
 ## 当前能力
+
+以下板子、角色规则和模型统计适用于 AI 对局。线下实体牌使用 12 人标准预女猎守，现场由法官裁定。
 
 - 七种 12 人板子，覆盖标准预女猎守、白狼王、守墓人、狼美骑士、丘比特、摄梦人、恶灵骑士与魔术师配置。
 - 夜间行动、警长竞选与 PK、退水、盲投、警长 1.5 票、警徽移交、自爆与双爆吞警徽。
@@ -104,8 +120,6 @@ Key 会发送到托管服务器，用于向所填模型服务发起请求；密�
 
 ## 文件结构
 
-仓库采用高内聚、低耦合的分层架构，核心业务划分为 5 大领域子包，根目录仅保留主程序入口与工程配置文件：
-
 ```text
 SiliconWolfVillage/
 ├── engine/              # 🐺 规则引擎：状态机循环、角色与阵营、配置及版本元数据
@@ -118,18 +132,23 @@ SiliconWolfVillage/
 │   ├── model_protocol.py# OpenAI 协议适配、Token 预算策略与错误分类
 │   └── public_memory.py # 公开记忆账本与多维证据检索
 ├── service/             # 🛰️ 服务层：多房间管理、观战会话与视角投影
+│   ├── club.py          # 成员认证、活动权限、报名与到场名单
+│   ├── club_reports.py  # 实体牌战报校验与统计
 │   ├── game_service.py  # 后台生命周期托管、串行锁控制、快照与自动归档
 │   ├── room_registry.py # 共享房间注册表与观众权限校验
 │   ├── room_view.py     # 观众视角定义与脱敏
 │   ├── view_projection.py # 视角投影算法（狼人作战板/好人掩码）
 │   └── live_feed.py     # 实时事件流发布/订阅与定时刷新
 ├── storage/             # 📦 持久化层：取证归档、复盘帧流与会话缓存
+│   ├── club_store.py    # 约局私有仓库读写和示例内存存储
 │   ├── game_archive.py  # 终局分析、样本质量评测、Markdown 摘要与索引
 │   ├── replay_recorder.py# 原始 JSONL 事件流与断点续写
 │   ├── replay_frames.py # 多视角回放展示帧管理
 │   ├── replay_reader.py # 历史回放读取器
 │   └── session_storage.py# 会话级临时目录隔离
 ├── ui/                  # 🎨 表现层：Streamlit 页面渲染与主题样式
+│   ├── club_ui.py       # 登录、约局、活动管理、法官台入口与战绩
+│   ├── club_judge/      # 实体牌法官助手，支持下载后离线使用
 │   ├── spectator_ui.py  # 共享观战房间与回放控制器界面
 │   ├── feed_ui.py       # 动态流频道、定向滚动与消息卡片
 │   ├── ui_design.py     # 圆桌布局、状态席位卡片与暗黑/明亮 CSS 样式
@@ -181,7 +200,7 @@ python -m unittest discover -s tests -v
 
 测试不调用真实付费模型，覆盖思考预算耗尽、受控修复、协议校验、限流与总时限、迟到结果和用量隔离、熔断、暂停态应用设置、角色与屠边、统计、归档和 Streamlit 控件联调。真实模型长局需要另行限定预算验证。
 
-历史验证记录：2026-10-25 的 139 项离线回归全部通过；2026-10-26 的观战与回放专项报告记录 159 项通过。两者是不同日期的历史结果，不代表本次安全、状态与性能修复已通过测试；当前修复以本分支 CI 结果为准。服务与归档核对的历史边界见 [接手核验与文档校准](docs/接手核验与文档校准.md)。
+查看 [主分支测试结果](https://github.com/ClayAllan/SiliconWolfVillage/actions/workflows/tests.yml?query=branch%3Amain) 或[历史核验记录](docs/reports/接手核验与文档校准.md)。线下约局另有 [手机浏览器与离线助手测试](docs/manuals/线下俱乐部.md#合成数据验收)，使用虚构成员和活动。
 
 历史对局、日志、本机秘密配置和个人项目记忆不应提交到仓库。
 
