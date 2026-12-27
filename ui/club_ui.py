@@ -118,6 +118,8 @@ def _next_example_seat(club, options, eid):
         if view["stage"] == "cards" and view["seat"] not in view["read"]:
             return label
         game = view["game"]
+        if game and game["phase"] in ("witch", "hunter") and game.get("notes") and not game["submitted"]:
+            return label
         if game and any(a["action"] != "explode" for a in game["actions"]):
             return label
     return None
@@ -649,7 +651,8 @@ def _digital_table(club, who, eid, e, demo):
         if table_view(club, who, eid, e["round_id"])["stage"] == "judge":
             _judge(club, who, eid, e)
             return
-    render_table(club, who, eid, e, demo)
+    with st.container(key="club_play"):
+        render_table(club, who, eid, e, demo)
 
 
 def _reopen_digital(club, who, eid, e):
@@ -683,7 +686,8 @@ def _public_table(club, who, eid, rid, demo):
     if not e or e.get("round_id") != rid:
         st.info("本轮已结束或已重新开放。")
         return
-    render_table(club, who, eid, e, demo, public=True)
+    with st.container(key="club_play"):
+        render_table(club, who, eid, e, demo, public=True)
 
 
 def _manage_event(club, who, eid, e):
@@ -747,9 +751,20 @@ def _show_report(report):
 
 
 def _judge(club, who, eid, e):
+    if e["status"] == "进行中" and who.name:
+        from ui.club_table import table_style
+        st.html(table_style())
+        with st.container(key="club_play"):
+            _judge_panel(club, who, eid, e)
+        return
+    _judge_panel(club, who, eid, e)
+
+
+def _judge_panel(club, who, eid, e):
     # Scope every confirmation, upload and component to this exact event and roster.
     context = eid + "_" + _snapshot(e)
-    st.html(_line("本场", _when(e) + " · " + e["place"]))
+    if e["status"] == "报名中" or not who.name:
+        st.html(_line("本场", _when(e) + " · " + e["place"]))
     if e["status"] == "报名中":
         st.subheader("核对到场玩家")
         st.caption("从报名、候补和待定名单里选 12 名玩家。锁定后再按实际座位排座。")
@@ -778,7 +793,7 @@ def _judge(club, who, eid, e):
     if who.name:
         if e.get("mode") == "digital":
             seed = judge_seed(club, who, eid, e["round_id"])
-            st.warning("仅本局法官能看全桌身份，请勿投屏。草稿仅在云端内存中保留，请只开一个法官页面。")
+            st.caption("仅本局法官能看全桌身份，请勿投屏。")
             rid = e["round_id"]
             report = judge_widget(
                 seed, "club_judge_" + context, draft=judge_draft(club, who, eid, rid),
@@ -786,10 +801,10 @@ def _judge(club, who, eid, e):
             )
         else:
             seed = dict(event_id=eid, judge=who.name, players=e["roster"], board=BOARD)
-            st.caption("夜间行动只存在法官设备。请按座位发牌，结算后先核对再保存。")
+            st.caption("夜间行动只存在法官设备，结算后请核对。")
+            report = judge_widget(seed, "club_judge_" + context)
             with st.expander("离线主持 · 下载本局助手"):
                 _offline(seed)
-            report = judge_widget(seed, "club_judge_" + context)
     with st.expander("上传对局记录", expanded=not who.name):
         st.html(_line("活动编号", eid))
         st.caption("请选择本场助手导出的终局 JSON。归档后成员可查看终局身份和时间线。")
@@ -876,9 +891,12 @@ def _inside(club, who, demo):
     ss = st.session_state
     # Keep subsequent widget paths stable when a one-shot notice disappears.
     notice = st.empty()
-    if msg := ss.pop("club_notice", None):
-        notice.success(msg)
     hosting = bool(ss.get("club_hosting"))
+    if msg := ss.pop("club_notice", None):
+        if hosting:
+            st.toast(msg)
+        else:
+            notice.success(msg)
     with st.container(horizontal=True, vertical_alignment="center", key="club_session"):
         if hosting:
             if st.button("返回约局" if who.name else "返回活动", icon=":material/arrow_back:"):

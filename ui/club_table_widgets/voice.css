@@ -1,0 +1,10 @@
+.table-widget:has(.voice-panel) {padding:0 6px}
+.voice-panel summary {
+    cursor:pointer;
+    text-align:center;
+    font-size:14px;
+    line-height:34px;
+    color:var(--accent);
+}
+.voice-panel summary:focus-visible {outline:2px solid var(--accent)}
+.voice-panel .broadcast {padding:4px 0 8px}

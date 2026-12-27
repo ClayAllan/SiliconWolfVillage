@@ -72,7 +72,8 @@ summary{padding:11px 0;cursor:pointer;color:var(--gold);min-height:45px}
 .seat{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 3px;overflow:hidden}
 /*CLUB_PORTRAITS*/
 .seat .ct-avatar{width:41px;height:41px;border-radius:50%;background-size:cover;position:relative}
-.seat b{font:700 16px/22px Georgia,serif;color:#ffe2a9;background:#0c1a29;border:1px solid #977a55;
+.seat>b{font:700 16px/22px Georgia,serif;color:#ffe2a9}
+.seat .ct-avatar b{font:700 16px/22px Georgia,serif;color:#ffe2a9;background:#0c1a29;border:1px solid #977a55;
   border-radius:12px;position:absolute;bottom:-1px;left:-7px;min-width:25px}
 .seat.dead .ct-avatar{filter:grayscale(1)}
 .seat[aria-pressed=true] .ct-avatar b{color:#fff4db}
@@ -103,6 +104,49 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 #summary{width:100%;min-height:170px;font-size:14px}
 @media(min-width:560px){.slots{grid-template-columns:repeat(3,minmax(0,1fr))}.seats{grid-template-columns:repeat(6,minmax(0,1fr))}.seat{padding:12px 4px}.seat span{font-size:14px}}
 @media(max-width:365px){main{padding-inline:10px}.seats{gap:5px}.slot button{flex-basis:37px}.seat em{right:2px;font-size:10px}.banner{padding:14px}.actions{gap:6px}button{padding-inline:9px}}
+.stage{
+  --orb:#ffda9b;--sky:#744b42;--horizon:#3c525e;
+  position:relative;isolation:isolate;display:grid;grid-template-columns:clamp(62px,18%,108px) minmax(0,1fr) clamp(62px,18%,108px);
+  grid-template-rows:repeat(6,minmax(76px,auto));gap:5px;padding:8px 3px;border-radius:20px;
+  background:radial-gradient(circle at 50% 8%,var(--orb) 0 18px,transparent 19px),
+    radial-gradient(ellipse at 50% 0%,var(--sky),transparent 66%),linear-gradient(var(--horizon),#122836 52%,#091825);
+}
+.stage.night{--sky:#294870;--horizon:#081125;--orb:#fff1ce}
+.stage:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
+  background:linear-gradient(#102636,#07131e);clip-path:polygon(0 35%,22% 53%,43% 40%,63% 54%,83% 34%,100% 45%,100% 100%,0 100%)}
+.stage-core{grid-area:1/2/7/3;align-self:center;text-align:center;min-width:0;overflow-wrap:anywhere;
+  padding:10px 5px;border-block:1px solid #eac98b55;background:#081623cf;border-radius:14px}
+.stage-core :is(.row,.actions){justify-content:center;gap:5px}
+.stage-core :is(section,.panel,.band,.actions){margin:7px 0}
+.stage-core .panel{padding:7px}
+.stage-core button{padding:6px;font-size:14px}
+.stage-core .muted,.stage-core small{font-size:12px}
+.stage-core h2{font-size:19px;color:#ffdda6}
+.stage-core .targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:4px}
+.targets button{padding:3px}
+.stage .seat{border:1px solid transparent;background:transparent;padding:3px 1px;gap:1px;line-height:1.3}
+.stage .ct-avatar{width:clamp(40px,11vw,58px);height:auto;aspect-ratio:1;box-shadow:0 0 0 2px #a38d68,0 4px 12px #0008}
+.stage .seat[aria-pressed=true]{background:#66472299;color:#ffe5ab;border-color:var(--gold)}
+.stage .seat[aria-pressed=true] .ct-avatar{box-shadow:0 0 0 3px #ffda84,0 0 19px #ffc464ab}
+.stage .seat.dead{opacity:.74}
+.stage .seat:disabled:not(.dead){opacity:.78}
+.stage-core {max-height:clamp(460px,72vh,680px);overflow:auto}
+.stage-core .targets button{min-height:40px}
+@media(prefers-reduced-motion:no-preference){
+  .stage::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:radial-gradient(ellipse 62% 15% at 50% 70%,#a8d3da1c,transparent),
+      radial-gradient(circle,#ffe0ae77 .6px,transparent 1px) 3px 20px/60px 74px;
+    animation:glow 9s ease-in-out alternate infinite}
+  @keyframes glow{to{opacity:.34;background-position:12px 4px,10px 9px}}
+}
+.stage .dead .ct-avatar:after{content:"";position:absolute;top:49%;left:0;width:100%;height:3px;background:#ffe1ce;transform:rotate(-45deg)}
+.stage .seat em{background:#f8cc76;color:#342210;border-radius:50%;width:19px;line-height:19px;top:1px;right:1px}
+.stage .seat small{color:#99e1d4}
+@media(prefers-reduced-motion:no-preference){
+  .stage .ct-avatar{transition:transform .18s,box-shadow .18s}
+  .stage .seat:hover:enabled .ct-avatar{transform:translateY(-2px)}
+}
+@media(max-width:440px){main{padding-inline:4px}.stage .seat b{font-size:14px;line-height:18px;min-width:21px}}
 </style>
 <script id="club-seed" type="application/json">{}</script>
 <!--CLUB_BRIDGE-->
@@ -336,10 +380,11 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   }
 
   function choices(allowed, picked = state.selected, detail = () => "", action = "seat", beforeAnnouncement = false) {
-    return '<div class="seats">' + seats.map(i => {
+    return '<div class="stage' + (["register","action"].includes(state.phase) ? " night" : "") + '">' + seats.map(i => {
+      const position = "grid-column:" + (i <= 6 ? 1 : 3) + ";grid-row:" + (i <= 6 ? i : 13-i);
       const dead = !beforeAnnouncement && state.dead.includes(i);
       const status = dead ? "出局" : detail(i);
-      return '<button type="button" class="seat' + (dead ? " dead" : "") + '" data-do="' + action +
+      return '<button type="button" style="' + position + '" class="seat' + (dead ? " dead" : "") + '" data-do="' + action +
         '" data-value="' + i + '" aria-pressed="' + picked.includes(i) + '"' +
         (allowed.includes(i) ? "" : " disabled") + '><div class="ct-avatar" data-n="' + i + '"><b>' + pad(i) + "</b></div>" +
         (i === state.sheriff ? "<em>警</em>" : "") + "<span>" + escape(state.names[i-1]) +
@@ -348,29 +393,39 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   }
 
   function setup() {
-    const intro = digital ? "<h1>电子牌已发出</h1><p>核对座次，确认大家都看过牌后开始。身份已同步，无需再次登记。</p>" :
-      "<h1>今晚，谁在场？</h1><p>核对座次，发好纸牌。首夜睁眼时再登记身份。</p>";
-    const guidance = digital ? "座次和身份已锁定。按提示念出口令，记录玩家的现场选择。" :
+    const rules = '<details><summary>活动编号与规则</summary><label>活动编号<input data-field="event_id" maxlength="16" value="' +
+      escape(state.event_id) + '"' + (eventId ? " readonly" : "") + "></label>" +
+      caption("四狼四民，预言家、女巫、猎人、守卫各一位。狼人屠边，解药仅首夜可自救，同守同救出局，猎人中毒禁枪。") +
+      "</details>";
+    const startNight = row(button("start", "天黑请闭眼 · 开始首夜", "primary"));
+    if (lockedRoster && fixedJudge) {
+      const order = digital ? choices([], []) : choices(seats, [swap], () => "", "swap");
+      return heading(digital ? "电子牌已发出" : "核对座次", "本局法官 · " + state.judge) +
+        order + caption(digital ? "座次和身份已锁定，按口令主持。" :
+          swap ? "已选 " + swap + " 号，再点一个头像交换。" : "点两个头像换座，核对后发实体牌。") +
+        startNight + caption(digital ? "只开一个法官页面，重启后草稿失效。" : "本机草稿含身份，导出后请清除。") +
+        '<details><summary>核对完整名单</summary><label>本局法官<input readonly data-field="judge" value="' +
+        escape(state.judge) + '"></label>' + seats.map(i => '<label>' + i +
+          ' 号<input readonly data-player="' + i + '" value="' + escape(state.names[i-1]) + '"></label>').join("") +
+        "</details>" + rules;
+    }
+    const intro = "<h1>今晚，谁在场？</h1><p>核对座次，发好纸牌。首夜睁眼时再登记身份。</p>";
+    const guidance =
       lockedRoster ? "名单已锁定，可交换座位。换人请先在「约局」重新开放报名，再由法官锁定新名单。" :
       "可直接改名补位。使用 1–16 个汉字、字母、数字、下划线或短横线，法官与玩家昵称均需唯一。";
     return '<div class="banner"><div class="eyebrow">十二人 · 预女猎守</div>' + intro + "</div>" +
       '<label>本局法官<input value="' + escape(state.judge) + '" data-field="judge" maxlength="16"' +
       (fixedJudge ? " readonly" : "") + "></label>" +
       '<div class="row between band"><h2>按座次入座</h2><span class="gold" id="swap-label">' +
-      (digital ? "座次已锁定" : swap ? "再点一个座号交换" : "点两个座号交换") + "</span></div>" +
+      (swap ? "再点一个座号交换" : "点两个座号交换") + "</span></div>" +
       '<div class="slots">' + seats.map(i =>
         '<div class="slot' + (swap === i ? " chosen" : "") + '">' +
-        (digital ? "<b>" + pad(i) + "</b>" : button("swap", pad(i), "", i)) +
+        button("swap", pad(i), "", i) +
         '<input ' + (lockedRoster ? "readonly " : "") + 'aria-label="' + i + '号昵称" data-player="' + i +
         '" value="' + escape(state.names[i-1]) + '" maxlength="16" autocomplete="off"></div>'
       ).join("") + "</div>" +
-      caption(guidance) +
-      '<details><summary>活动编号与规则</summary><label>活动编号<input data-field="event_id" maxlength="16" value="' +
-      escape(state.event_id) + '"' + (eventId ? " readonly" : "") + "></label>" +
-      caption("四狼四民，预言家、女巫、猎人、守卫各一位。狼人屠边，解药仅首夜可自救，同守同救出局，猎人中毒禁枪。") +
-      "</details>" + row(button("start", "天黑请闭眼 · 开始首夜", "primary")) +
-      caption(digital ? "电子牌仅供本局法官查看，请勿投屏。手记暂存在本场，服务重启后失效。" :
-        "本机草稿含身份。共用手机时请在结算、导出后清除本局。");
+      caption(guidance) + rules + startNight +
+      caption("本机草稿含身份。共用手机时请在结算、导出后清除本局。");
   }
 
   const living = () => seats.filter(i => !state.dead.includes(i));
@@ -688,14 +743,14 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     const election = state.poll === "election";
     const result = leader ? label(leader) + (election ? "当选" : "放逐") :
       tied.length ? seatList(tied) + "平票" : "暂无有效票";
-    const candidates = state.targets.map(i => button("target",label(i),state.target === i ? "chosen" : "",i));
+    const candidates = state.targets.map(i => button("target",i + "号",state.target === i ? "chosen" : "",i));
     const total = Object.keys(state.votes).length;
     const eligible = state.ballots.filter(i => i !== state.target);
     const submit = election && !state.pk && tied.length > 1 ? "确认平票，进入 PK" :
       leader ? "确认" + result : election ? "确认流警" : "确认无人放逐";
     return heading(election ? "警长" + (state.pk ? " PK " : "竞选") + "投票" : "放逐投票",
-      "先选被投者，再点举手的玩家。再点已记席位可纠错。待记席位结算时按弃票处理。") +
-      '<div class="row">' + candidates.join("") + button("target","弃票",state.target ? "" : "chosen",0) + "</div>" +
+      "先选被投者，再点举手者。重复点可纠错，未记算弃票。") +
+      '<div class="targets">' + candidates.join("") + button("target","弃票",state.target ? "" : "chosen",0) + "</div>" +
       '<div class="row between band"><strong>投给' + (state.target ? " " + label(state.target) : "弃票区") +
       "</strong><small>已填 " + total + " / " + state.ballots.length + "</small></div>" +
       choices(eligible, state.ballots.filter(i => state.votes[i] === state.target), i =>
@@ -806,6 +861,20 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     $("undo").disabled = !history.length || state.phase === "report" || Boolean(state.reviewVoter);
     $("page").innerHTML = (playing ? frame() : "") + pages[state.phase]() +
       (playing && !state.reviewVoter ? secretNotes() : "");
+    // Keep the same seats visible during announcements and discussion.
+    if (["morning", "discussion", "action"].includes(state.phase) && !$("page").querySelector(".stage")) {
+      $("page").insertAdjacentHTML("afterbegin", choices([], []));
+    }
+    const stage = $("page").querySelector(".stage");
+    if (stage) {
+      const core = document.createElement("div");
+      core.className = "stage-core";
+      while (stage.previousElementSibling) core.prepend(stage.previousElementSibling);
+      while (stage.nextElementSibling && !stage.nextElementSibling.matches("details")) {
+        core.append(stage.nextElementSibling);
+      }
+      stage.append(core);
+    }
     if (state.reviewVoter) $("page").scrollIntoView({block:"center", behavior:"instant"});
     tick();
   }

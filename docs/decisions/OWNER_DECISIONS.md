@@ -155,6 +155,15 @@
 - **Scope:** Extends DEC-009, DEC-013 and DEC-015 for the new in-person modes. Paper judging, online game rules, room access and saves remain unchanged.
 - **Evidence:** Direct Owner request and three explicit decisions in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) electronic dealing follow-up.
 
+### DEC-017 — In-person table layout and automatic action prompts
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27 UTC
+- **Owner decision:** Adopt two clockwise columns of six players, with instructions and controls in the middle, across in-person modes and examples. During automatic play, show the acting player's own options by default. Offer a privacy mode that requires an explicit tap. Nearby players could otherwise notice a screen change.
+- **Timing:** Give an anonymous voice reminder when waiting for an overdue action. Continue waiting for the player's explicit choice. No automatic votes, passes, actions or changes to minimum waits.
+- **Scope:** Presentation within DEC-016. No new access to other players' data, public-screen disclosures, retention or rules. Earlier private messages remain opt-in. The 60-second reminder for untimed choices is an implementation setting.
+- **Evidence:** Direct Owner approval of all three proposed directions and the three-mode/example update for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

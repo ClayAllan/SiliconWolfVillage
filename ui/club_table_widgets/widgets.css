@@ -21,22 +21,6 @@
 .table-widget .wide {width:100%}
 .table-widget .row {display:flex;gap:8px;align-items:center;justify-content:space-between}
 .table-widget .row>* {flex:1;min-width:0}
-.table-widget .hold {
-    display:flex;align-items:center;gap:12px;text-align:left;touch-action:none;
-    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
-    background:#0c1e2b;border:1px solid #957756;position:relative;
-    overflow:hidden;padding:9px 14px;min-height:90px;
-}
-.table-widget .hold img {width:68px;flex:none;pointer-events:none}
-.table-widget .hold .wv-identity {
-    position:absolute;inset:0;border:0;z-index:1;width:100%;height:100%;
-    padding:6px 12px;gap:12px;
-}
-.table-widget .hold strong {color:var(--accent);font:600 19px/1.45 "Songti SC",serif}
-.table-widget .hold small {display:block;font-weight:400;color:var(--hint);font-size:13px;line-height:1.6}
-.table-widget .hold .wv-identity-copy {gap:2px}
-.table-widget .hold .wv-identity-copy span {font-size:13px;line-height:1.4}
-.table-widget .more {margin-top:10px}
 .table-widget .hint {font-size:13px;color:var(--hint);margin:7px 1px 0;line-height:1.6}
 .table-widget .hint:empty {display:none}
 .table-widget .broadcast .mix {
@@ -50,46 +34,9 @@
 .table-widget .broadcast .mix button {background:transparent;border:0;padding:5px}
 .table-widget .broadcast input {accent-color:#a8dbc9;width:18px;height:18px;margin:0}
 .table-widget .broadcast button[aria-pressed=true] {color:#dffff6;background:#244f4d;border-color:#8bcdb9}
-@media(max-width:380px) {
-    .table-widget {padding:10px;font-size:14px}
-    .table-widget .hold {gap:7px;padding:8px;min-height:100px}
-    .table-widget .hold .wv-identity {gap:7px;padding:6px 10px}
-    .table-widget .hold img {width:51px}
-    .table-widget .hold strong {font-size:17px}
-}
-@media(prefers-reduced-motion:no-preference) {
-    .table-widget .wv-identity-face {animation:show-face .18s ease-out}
-    @keyframes show-face {from {transform:perspective(600px) rotateY(-72deg)}to {transform:none}}
-}
 
-.table-widget:has(.playing),.table-widget:has(.broadcast) {padding:6px}
-.table-widget .dock,.table-widget .broadcast,.table-widget .action,.table-widget .options {
-    display:flex;align-items:center;gap:6px;
-}
-.table-widget .dock>* {flex:1;padding:5px;min-width:0;font-size:14px}
-.table-widget .dock .hold {flex:1.35;min-height:45px;justify-content:center;gap:6px;overflow:visible}
-.table-widget .dock .hold strong {font:550 14px/1.25 var(--st-font,sans-serif)}
-.table-widget .dock .hold img {width:22px}
-.table-widget .dock .hold:has(.wv-identity-face) {z-index:4}
-.table-widget .dock .hold .wv-identity-face {
-    width:min(78vw,330px);height:115px;background:#132a3b;border:1px solid #d5af80;
-}
-.table-widget .dock .hold .wv-identity-face img {width:60px}
-.table-widget .guide {color:#c9e2df;font-size:14px;text-align:center;padding:5px 0}
-.table-widget .guide:empty,.table-widget .history:empty,.table-widget .more:empty {display:none}
-.table-widget .history {margin-top:7px;padding:6px 8px;color:#b6e7e1;background:#081a27;border-radius:6px;font-size:14px}
-.table-widget summary {cursor:pointer;color:#b3c5d1;font-size:13px;padding:4px 0}
-.table-widget .action,.table-widget .options {flex-wrap:wrap}
-.table-widget .action+.action,.table-widget .modes {margin-top:6px}
-.table-widget .action>* {flex:1 1 100%}
-.table-widget .options>* {flex:1;min-width:0}
-.table-widget .action.target>.options {flex:1}
-.table-widget .action.target>button:not(.wide) {flex:2}
-.table-widget .action.target:has(.wide:not(.danger))>.options {flex-basis:100%}
-.table-widget .action.target>button.wide:not(.danger) {flex:1.4}
-.table-widget .action button {padding:7px 3px;font-size:14px}
-.table-widget .directions>* {flex-basis:45%}
-.table-widget :is(.options,.modes) button[aria-pressed=true] {color:#bdf8e5;border-color:#76dbc3;background:#215452}
+.table-widget .broadcast .row {display:flex;align-items:center}
+.table-widget .broadcast {display:flex;align-items:center}
 .table-widget .broadcast {flex-wrap:wrap;gap:0 6px}
 .table-widget .broadcast .row {flex:1.4;gap:4px}
 .table-widget .broadcast .mix {flex:1;gap:3px;margin:0;border:0}
@@ -100,6 +47,5 @@
 .table-widget .broadcast input {width:15px;height:15px}
 .table-widget .broadcast .hint {flex-basis:100%;text-align:center;margin:3px 0 0;font-size:12px}
 @media(max-width:380px) {
-    .table-widget .dock .hold img:not(.wv-identity-face img) {display:none}
     .table-widget .broadcast .mix button,.table-widget .broadcast label {font-size:12px}
 }

@@ -1,8 +1,18 @@
-// Only one server-projected seat reaches this widget. Browser masking helps
-// with shoulder surfing, never with authorization.
+// The server supplies one projected hand, never a deal. Browser masking
+// protects a nearby player's view and grants no additional authority.
 export default function ({parentElement, data, setTriggerValue}) {
   const root = parentElement.querySelector(".table-widget");
-  const node = (tag, cls, text) => {
+  const {remaining, ...layout} = data;
+  const signature = JSON.stringify(layout);
+  // Keep the original DOM during timer-only refreshes. Replacing a pressed
+  // card, a keyboard focus target or a confirmation on each tick loses input.
+  if (root._hand?.signature === signature) return root._hand.connect(remaining, setTriggerValue);
+  const previous = root._hand?.scope === data.scope ? root._hand : null;
+  const state = root._hand = {
+    signature, scope:data.scope, seen:previous?.seen || false, choices:previous?.choices || new Map(),
+    mode:previous?.mode, manual:previous?.manual, open:previous?.open, until:previous?.until,
+  };
+  const node = (tag, cls = "", text) => {
     const el = document.createElement(tag);
     el.className = cls;
     if (text !== undefined) el.textContent = text;
@@ -14,46 +24,62 @@ export default function ({parentElement, data, setTriggerValue}) {
     el.onclick = handler;
     return el;
   };
-  // Keep a partially made choice through polling. The Python component key
-  // changes at the next turn, seat, pause, or accepted command.
-  if (root._hand?.scope !== data.scope) {
-    root._hand = {scope: data.scope, seen: false, open: false, choices: new Map()};
-  }
-  const state = root._hand;
-  const wrap = node("div", data.night ? "night" : "");
-  const hold = button("", "hold wide", null);
-  hold.setAttribute("aria-label", "按住看牌");
-  const imprint = node("div", "");
-  // These two fragments come from the static moon_cards allowlist. No user
-  // strings, player-supplied nicknames, or game messages go into innerHTML.
-  imprint.innerHTML = data.back;
-  const back = imprint.querySelector("img");
-  const copy = node("div", "");
-  copy.append(node("strong", "", String(data.seat).padStart(2, "0") + " 号 · 按住看牌"),
-              node("small", "", "松手盖牌，最多显示 5 秒"));
-  hold.append(back, copy);
-  wrap.append(hold);
-  const panel = node("div", "more");
+  const privacyKey = "swv.club.manualActions";
+  const localPreference = Symbol.for(privacyKey);
+  let manualOnly = document[localPreference] || false;
+  try { manualOnly = sessionStorage.getItem(privacyKey) === "1"; } catch { /* blocked storage */ }
+  const privateSeat = !!data.seat && !!data.back;
+  const wrap = node("div", "village " + (data.night ? "night" : "day"));
+  wrap.classList.toggle("demo", !!data.demo);
+  wrap.classList.toggle("screen", !!data.public);
+  wrap.dataset.phase = data.phase;
+  const board = node("div", "ct-seats");
+  const center = node("section", "center");
+  const phase = node("div", "ct-phase");
+  const time = node("time");
   const note = node("div", "hint");
-  let showDelay, coverDelay, privacyDelay, releaseDelay;
-  let pending = false;
-
+  note.setAttribute("role", "status");
+  const panel = node("div", "commands");
+  const instruction = node("div", "guide");
+  instruction.setAttribute("role", "status");
+  const history = node("div", "history");
+  const dock = node("div", "dock");
+  const sheet = node("section", "sheet");
+  sheet.hidden = true;
+  const sheetClose = button("关闭", "", closeSheet);
+  const peek = button("本席操作", "", () => state.manual ? hide() : open(true));
+  const shield = button("收起", "conceal", hide);
+  const special = new Set(["guard","wolf","intent","seer","poison","antidote",
+                            "shoot","transfer","vote","recommend"]);
+  let pending = false, privacyDelay, releaseDelay, coverDelay, showDelay;
+  let dismissal;
+  const number = n => String(n).padStart(2, "0");
+  const watch = data.phase === "hunter" || (data.phase === "witch" && !data.submitted) || data.phase === "seer";
+  const canAct = data.actions.some(s => s.action !== "explode");
+  const result = data.notes?.length && watch;
+  const autoOpen = data.playing && !manualOnly && (canAct || result);
+  const hold = button("", "hold", null);
+  hold.setAttribute("aria-label", "按住看牌");
+  const imprint = node("div");
+  // Only the trusted, server-generated moon_cards snippets use innerHTML.
+  imprint.innerHTML = data.back || "";
+  const back = imprint.querySelector("img");
+  const copy = node("strong", "", number(data.seat) + " 号 · 按住看牌");
+  if (back) hold.append(back, copy);
   function cover() {
     clearTimeout(showDelay);
     clearTimeout(coverDelay);
-    hold.querySelector(".wv-identity-face")?.remove();
-    back.hidden = copy.hidden = false;
+    wrap.querySelector(".wv-identity-face")?.remove();
   }
   function reveal() {
-    if (document.hidden || hold.querySelector(".wv-identity-face")) return;
+    if (!privateSeat || document.hidden || wrap.querySelector(".wv-identity-face")) return;
     imprint.innerHTML = data.face;
     const card = imprint.querySelector(".wv-identity-face");
     if (!card) return;
-    back.hidden = copy.hidden = true;
-    hold.append(card);
+    wrap.append(card);
     coverDelay = setTimeout(cover, 5000);
     showDelay = setTimeout(() => {
-      if (!hold.contains(card)) return;
+      if (!wrap.contains(card)) return;
       state.seen = true;
       if (confirm) confirm.disabled = false;
     }, 250);
@@ -71,93 +97,116 @@ export default function ({parentElement, data, setTriggerValue}) {
     if (!event.repeat) reveal();
   };
   hold.onkeyup = hold.onblur = cover;
+  const confirm = data.confirm ? button("已记住身份", "primary wide", () => send("read", null)) : null;
+  if (confirm) confirm.disabled = !state.seen;
 
-  const confirm = data.confirm ? button("已记住身份", "primary wide more", () => send("read", null)) : null;
-  if (confirm) {
-    confirm.disabled = !state.seen;
-    wrap.append(confirm);
-    note.textContent = "请遮好屏幕，避免旁人看到身份。";
-  } else if (!data.playing) {
-    note.textContent = "已确认身份。需要时可再次按住看牌。";
-  }
-  const board = node("div", "ct-seats");
-  const ballot = data.actions.find(s => !data.night && s.action === "vote");
-  const targeted = new Set(["guard", "wolf", "intent", "seer", "poison", "antidote",
-                            "shoot", "transfer", "vote", "recommend"]);
-  const instruction = node("div", "guide");
-  instruction.setAttribute("role", "status");
-  const history = node("div", "history");
-  const dock = node("div", "dock");
-  const controls = node("div", "controls");
-  const peek = button("本席操作", "primary", () => state.open ? hide() : open());
   function paintSeats(spec, select) {
     board.replaceChildren();
     for (const {n, name, status, style} of data.seats) {
-      const legal = spec?.choices.some(c => c.value === n);
-      const tile = spec ? button("", "", () => select(n)) : node("div", "");
+      const sitting = data.canSit && !data.ready;
+      const vacant = style.split(" ").includes("empty");
+      const legal = sitting ? vacant : spec?.choices.some(c => c.value === n);
+      const tile = spec || sitting ? button("", "", () => sitting ? send("seat", n) : select(n)) : node("div");
       tile.className = "ct-seat " + style;
       tile.dataset.seat = n;
-      tile.title = name;
-      if (spec) {
+      tile.style.gridArea = (n <= 6 ? n : 13 - n) + " / " + (n <= 6 ? 1 : 3);
+      tile.title = name + (status ? " · " + status : "");
+      if (spec || sitting) {
         tile.disabled = !legal;
-        tile.setAttribute("aria-label", n + " 号 · " + name + (status ? " · " + status : ""));
-        tile.setAttribute("aria-pressed", String(state.choices.get(spec.action) === n));
+        const label = sitting ? number(n) + " 号" + (vacant ? "" : " · " + (n === data.seat ? "我" : name)) :
+          n + " 号 · " + tile.title;
+        tile.setAttribute("aria-label", label);
+        if (spec) tile.setAttribute("aria-pressed", String(state.choices.get(spec.action) === n));
       }
       const portrait = node("div", "ct-avatar");
       portrait.dataset.n = n;
       portrait.append(node("small", "", n));
-      tile.append(portrait, node("b", "", name), node("span", "", status));
+      const mark = state.open && (state.manual || data.phase === "wolf" || data.phase === "seer") && data.marks?.[n];
+      if (status.includes("警长")) portrait.append(node("i", "sheriff", "警"));
+      if (mark) portrait.append(node("i", "mark", mark));
+      if (["已就绪","已阅"].includes(status)) portrait.append(node("i", "ready", "✓"));
+      if (style.includes("speaking")) portrait.append(node("i", "wave", "▮▍▮"));
+      tile.append(portrait, node("b", "", name));
+      if (status) tile.append(node("span", "sr", status));
       board.append(tile);
     }
   }
+  function closeSheet() {
+    sheet.hidden = true;
+    sheet.replaceChildren();
+  }
+  function showSheet(title, ...children) {
+    closeSheet();
+    const header = node("div", "sheet-head");
+    header.append(node("strong", "", title), sheetClose);
+    sheet.append(header, ...children);
+    sheet.hidden = false;
+    sheetClose.focus({preventScroll:true});
+  }
+  function settings() {
+    hide();
+    const items = [];
+    if (privateSeat && data.automatic) {
+      const label = node("label", "privacy");
+      const box = node("input");
+      box.type = "checkbox";
+      box.checked = manualOnly;
+      box.onchange = () => {
+        document[localPreference] = manualOnly = box.checked;
+        try { sessionStorage.setItem(privacyKey, manualOnly ? "1" : "0"); }
+        catch { note.textContent = "浏览器不支持保存偏好，重载后请重新检查设置。"; }
+        if (manualOnly) hide();
+        else if (canAct || result) open(false);
+        closeSheet();
+      };
+      label.append(box, node("strong", "", "隐私保护模式"));
+      items.push(label, node("p", "", "开启后，轮到你时需点「本席操作」。默认自动显示，请遮好屏幕。"));
+    }
+    if (data.controller && data.stage === "playing") items.push(button("暂停对局", "wide", () => send("pause", null)));
+    items.push(node("p", "", "按住看牌，松手盖牌。切到后台会隐藏私人信息。"));
+    showSheet("牌桌设置", ...items);
+  }
   function hide() {
     cover();
+    closeSheet();
     clearTimeout(privacyDelay);
-    state.open = false;
+    state.open = state.manual = false;
     state.choices.clear();
     state.mode = null;
-    state.quickVote = false;
-    if (!data.playing) return;
     panel.replaceChildren();
-    panel.hidden = true;
     history.replaceChildren();
+    shield.hidden = true;
     peek.textContent = "本席操作";
-    peek.className = "primary";
     peek.setAttribute("aria-expanded", "false");
-    instruction.textContent = data.night ? "听到自己的角色再操作" :
-      ballot ? "点头像投票，确认前可改选" :
-      data.actions.some(s => s.action !== "explode") ? "轮到你了 · 打开本席操作" : "请听主持口令";
-    // Daytime ballots can start on the board. Never open a role action or
-    // expose private history automatically, including during death resolution.
-    paintSeats(ballot, n => {
-      if (pending || document.hidden) return;
-      state.quickVote = true;
-      state.choices.set("vote", n);
-      open();
-    });
+    instruction.textContent = !data.playing ? "" : data.night ? "听到自己的角色后点本席操作" :
+      canAct ? "轮到你了 · 点本席操作" : "请听主持口令";
+    paintSeats();
   }
-  function privacyTimer() {
+  function privacyTimer(reset=true) {
     clearTimeout(privacyDelay);
-    privacyDelay = setTimeout(hide, 20000);
+    if (!state.open || (!state.manual && !data.night && data.phase !== "death")) return;
+    if (reset || !state.until) state.until = Date.now() + 20000;
+    privacyDelay = setTimeout(hide, Math.max(0, state.until - Date.now()));
   }
   function send(action, value) {
-    if (pending || document.hidden) return;
+    if (pending || document.hidden || state !== root._hand) return;
     pending = true;
     hide();
     note.textContent = "正在提交…";
-    peek.disabled = true;
-    if (confirm) confirm.disabled = true;
-    setTriggerValue("move", {action, value});
+    for (const b of wrap.querySelectorAll("button")) b.disabled = true;
+    state.trigger("move", {action, value});
     releaseDelay = setTimeout(() => {
+      if (state !== root._hand) return;
       pending = false;
-      peek.disabled = false;
+      for (const b of wrap.querySelectorAll("button")) b.disabled = false;
       if (confirm) confirm.disabled = !state.seen;
-      note.textContent = "请先核对当前进度，再决定是否重试。";
+      paintSeats();
+      note.textContent = "请先核对进度，再决定是否重试。";
     }, 6000);
   }
   function actionPanel(spec, intent) {
     const section = node("div", "action");
-    const onBoard = targeted.has(spec.action);
+    const onBoard = special.has(spec.action);
     const selectedValue = () => state.choices.get(spec.action) ?? null;
     const suggest = intent && button(intent.label, "wide", () => send(intent.action, selectedValue()));
     const commit = button(spec.label, "primary", () => {
@@ -169,12 +218,15 @@ export default function ({parentElement, data, setTriggerValue}) {
       }[spec.action];
       if (!check) return send(spec.action, value);
       // Keep cancel in place. A double tap cannot approve the second prompt.
-      for (const target of wrap.querySelectorAll(".ct-seat, .more button")) target.disabled = true;
+      for (const target of wrap.querySelectorAll("button.ct-seat, .commands button, .modes button")) target.disabled = true;
       commit.disabled = false;
       commit.textContent = "取消";
       commit.className = "";
-      commit.onclick = open;
-      section.append(button(check, "danger wide", () => send(spec.action, value)));
+      commit.onclick = () => open(state.manual);
+      const approve = button(check, "danger wide", () => send(spec.action, value));
+      approve.disabled = true;
+      section.append(approve);
+      setTimeout(() => { approve.disabled = false; }, 380);
     });
     if (spec.choices.length) {
       const grid = node("div", spec.action === "order" ? "options directions" : "options");
@@ -199,7 +251,7 @@ export default function ({parentElement, data, setTriggerValue}) {
       if (onBoard) paintSeats(spec, choose);
       for (const choice of spec.choices) {
         if (onBoard && choice.value > 0) continue;
-        const pick = button(choice.label, "", () => choose(choice.value));
+        const pick = button(choice.label, "option", () => choose(choice.value));
         pick.dataset.value = choice.value;
         grid.append(pick);
       }
@@ -215,41 +267,46 @@ export default function ({parentElement, data, setTriggerValue}) {
     section.append(commit);
     return section;
   }
-  function open() {
+  function open(manual, restore=false) {
     if (document.hidden || pending) return;
     state.open = true;
-    peek.textContent = state.quickVote ? "取消选择" : "隐藏本席操作";
-    peek.className = "";
-    peek.setAttribute("aria-expanded", "true");
-    panel.hidden = false;
+    state.manual = manual;
+    closeSheet();
+    peek.textContent = manual ? "隐藏本席操作" : "本席操作";
+    peek.setAttribute("aria-expanded", String(manual));
+    shield.hidden = manual;
     panel.replaceChildren();
     history.replaceChildren();
     paintSeats();
     instruction.textContent = data.submitted ? "本轮已提交" :
-      data.actions.length ? "" : "当前无需操作，请听口令";
-    // A ballot tap is not consent to display a previous night result.
-    if (!state.quickVote && data.private.length) {
-      history.append(node("div", "", data.private.at(-1)));
-      if (data.private.length > 1) {
-        const details = node("details", "");
-        details.append(node("summary", "", "较早的私密记录"));
-        for (const message of data.private.slice(0, -1)) details.append(node("div", "", message));
-        history.append(details);
+      data.actions.length || data.notes?.length ? "" : "当前无需操作";
+    // Previous messages and optional role-revealing skills (self-destruct)
+    // are always opt-in, even on an automatically presented public ballot.
+    const visible = data.actions.filter(s => manual || s.action !== "explode");
+    const messages = manual ? data.private : data.notes || [];
+    if (messages.length) {
+      const latest = node("div", "message", messages.at(-1));
+      if (data.phase === "seer" && data.submitted && data.notes?.length) latest.classList.add("vision");
+      history.append(latest);
+      if (messages.length > 1) {
+        const records = button(manual ? "全部私密记录" : "查看队友意向", "link", () => {
+          showSheet("仅自己可见", ...messages.slice().reverse().map(text => node("p", "", text)));
+        });
+        history.append(records);
       }
     }
-    const intent = data.actions.find(s => s.action === "intent");
-    const wolf = data.actions.find(s => s.action === "wolf");
+    const intent = visible.find(s => s.action === "intent");
+    const wolf = visible.find(s => s.action === "wolf");
     const shared = intent && wolf && JSON.stringify(intent.choices) === JSON.stringify(wolf.choices);
-    const visible = state.quickVote ? [ballot] : data.actions;
-    const modes = visible.filter(s => targeted.has(s.action) && !(shared && s === intent));
+    const modes = visible.filter(s => special.has(s.action) && !(shared && s === intent));
     const current = modes.find(s => s.action === state.mode) || modes[0];
     if (modes.length > 1) {
       const tabs = node("div", "row modes");
       for (const spec of modes) {
-        const tab = button(({antidote:"解药", poison:"毒药"})[spec.action] || spec.label, "", () => {
+        const tab = button(({antidote:"解药", poison:"毒药"})[spec.action] || spec.label, spec.action, () => {
           state.choices.clear();
           state.mode = spec.action;
-          open();
+          open(state.manual);
         });
         tab.setAttribute("aria-pressed", String(spec === current));
         tabs.append(tab);
@@ -257,33 +314,96 @@ export default function ({parentElement, data, setTriggerValue}) {
       history.append(tabs);
     }
     for (const spec of visible) {
-      if (targeted.has(spec.action) && spec !== current) continue;
+      if (special.has(spec.action) && spec !== current) continue;
       panel.append(actionPanel(spec, shared && spec === wolf && intent));
     }
-    privacyTimer();
+    privacyTimer(!restore);
   }
+
+  const sky = node("div", "sky");
+  sky.setAttribute("aria-hidden", "true");
+  sky.append(node("div", "mist"), node("div", "stars"));
+  const emblem = node("div", "emblem");
+  if (data.speaker) {
+    const avatar = node("div", "ct-avatar speaker");
+    avatar.dataset.n = data.speaker;
+    emblem.append(avatar, node("strong", "", data.speaker + " 号 · " + data.seats[data.speaker - 1].name));
+  } else if (data.stage === "ended") {
+    emblem.append(node("span", "victory", "♛"));
+  } else {
+    emblem.append(node("div", "orb"));
+  }
+  phase.append(node("small", "badge", data.badge), node("h2", "", data.title), time,
+               node("p", "", data.prompt));
+  center.append(emblem, phase);
+  if (data.stage === "seating" && data.canSit) {
+    center.append(node("p", "guide", data.ready ? "已就绪 · " + data.seat + " 号" :
+      data.seat ? "已选 " + data.seat + " 号 · 可换空位" : "点两侧空位入座"));
+    if (data.seat) center.append(button(data.ready ? "取消就绪" : "确认座位", "primary wide",
+      () => send(data.ready ? "unready" : "ready", null)));
+  }
+  if (data.stage === "paused" && data.controller) {
+    center.append(button("继续对局", "primary wide", () => send("resume", null)));
+  }
+  if (privateSeat && data.stage === "cards") {
+    hold.classList.add("deal");
+    center.append(hold);
+    if (confirm) {
+      center.append(confirm);
+      if (data.automatic) center.append(node("div", "hint", manualOnly ? "隐私保护已开启" : "轮到你时自动显示操作，请遮好屏幕"));
+    }
+    else center.append(node("div", "guide", "已确认身份"));
+  } else if (privateSeat) dock.append(hold);
   if (data.playing) {
-    wrap.classList.add("playing");
-    copy.lastChild.remove();
-    dock.append(hold, peek);
-    controls.append(history, instruction, board, panel);
-    wrap.append(dock, controls);
-    controls.onclick = controls.onkeydown = () => { if (state.open) privacyTimer(); };
-    if (state.open) open();
-    else hide();
+    center.append(history, instruction, panel, shield);
+    dock.append(peek);
+    center.addEventListener("click", () => privacyTimer());
+    center.addEventListener("keydown", () => privacyTimer());
   }
-  wrap.append(note);
+  if (data.stage === "playing" || data.records?.length) {
+    dock.append(button("记录", "", () => {
+      hide();
+      const lines = data.records?.length ? data.records.slice().reverse() : ["暂时没有公开记录"];
+      showSheet("公开记录", ...lines.map(t => node("p", "", t)));
+    }));
+  }
+  if ((privateSeat && data.automatic) || (data.controller && data.stage === "playing")) {
+    dock.append(button("设置", "", settings));
+  }
+  center.append(note);
+  const field = node("div", "field");
+  field.append(sky, board, center, sheet);
+  wrap.append(field, dock);
+  wrap.onkeydown = e => { if (e.key === "Escape") hide(); };
+  shield.hidden = true;
+  if (data.playing && !document.hidden && (previous ? state.open : autoOpen)) open(!!state.manual, true);
+  else hide();
   root.replaceChildren(wrap);
+
   const obscured = () => { if (document.hidden) hide(); };
-  window.addEventListener("blur", hide);
-  window.addEventListener("pagehide", hide);
-  document.addEventListener("visibilitychange", obscured);
-  return () => {
-    cover();
-    clearTimeout(privacyDelay);
-    clearTimeout(releaseDelay);
-    window.removeEventListener("blur", hide);
-    window.removeEventListener("pagehide", hide);
-    document.removeEventListener("visibilitychange", obscured);
+  state.connect = (seconds, trigger) => {
+    clearTimeout(dismissal);
+    state.trigger = trigger;
+    time.hidden = seconds == null;
+    if (seconds != null) {
+      time.textContent = seconds ? number(Math.floor(seconds / 60)) + ":" + number(seconds % 60) : "等待操作";
+      time.title = data.night || data.phase === "death" ? "最短等待时间" : "发言时间";
+      time.dataset.label = seconds ? (data.night || data.phase === "death" ? "最短等待" : "发言剩余") : "";
+    }
+    window.addEventListener("blur", hide);
+    window.addEventListener("pagehide", hide);
+    document.addEventListener("visibilitychange", obscured);
+    return () => {
+      window.removeEventListener("blur", hide);
+      window.removeEventListener("pagehide", hide);
+      document.removeEventListener("visibilitychange", obscured);
+      // A timer refresh immediately reconnects the same projection.
+      dismissal = setTimeout(() => {
+        clearTimeout(releaseDelay);
+        clearTimeout(privacyDelay);
+        cover();
+      }, 0);
+    };
   };
+  return state.connect(remaining, setTriggerValue);
 }

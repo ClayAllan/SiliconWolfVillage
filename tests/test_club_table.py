@@ -136,6 +136,7 @@ class TableTest(TestCase):
         self.act(self.owner, "pause")
         self.now += 300
         self.assertEqual(self.view(self.host)["game"]["remaining"], guard["game"]["remaining"])
+        self.assertEqual(self.view(self.host)["game"]["elapsed"], guard["game"]["elapsed"])
         self.act(self.host, "resume")
         with self.assertRaises(ValueError):
             self.act(self.host, "game:guard", 0, guard["token"])

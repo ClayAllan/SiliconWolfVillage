@@ -50,6 +50,23 @@ def draft(page):
     return page.evaluate("JSON.parse(localStorage.getItem(localStorage.key(0)))")
 
 
+def stage_layout(page: Page):
+    page.goto((ROOT / "ui/club_judge/index.html").as_uri())
+    play(page, "start", 1)
+    seats = page.locator(".stage .seat")
+    assert seats.count() == 12
+    boxes = seats.evaluate_all("items => items.map(item => item.getBoundingClientRect().toJSON())")
+    core = page.locator(".stage-core").bounding_box()
+    for index in range(6):
+        left, right = boxes[index], boxes[11-index]
+        assert left["right"] <= core["x"] and right["left"] >= core["x"] + core["width"]
+        assert left["top"] == right["top"]
+        assert left["bottom"] <= page.viewport_size["height"]
+        if index:
+            assert left["top"] > boxes[index-1]["bottom"]
+    assert page.locator(".seat[aria-pressed=true] .ct-avatar").count() == 1
+
+
 def ballot_recovery(page: Page):
     page.goto((ROOT / "ui/club_judge/index.html").as_uri())
     first_night(page, 2, 2, [("drug", "poison"), 9])
@@ -265,7 +282,7 @@ def main():
         errors = []
         requests = []
         try:
-            for width, exercise in ((320, standalone), (320, ballot_recovery), (390, event_copy),
+            for width, exercise in ((320, stage_layout), (390, stage_layout), (1024, stage_layout), (320, standalone), (320, ballot_recovery), (390, event_copy),
                                     (320, digital_frame)):
                 page = browser.new_page(
                     viewport={"width": width, "height": 816}, is_mobile=True, has_touch=True, offline=True

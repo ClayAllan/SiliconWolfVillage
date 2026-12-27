@@ -74,6 +74,7 @@ class Referee:
         self.timeline = []
         self._public = []
         self._private = {s: [] for s in SEATS}
+        self._inspections = {}
         self._news = []
         self._last_wolf = None
         self._deaths = {}
@@ -104,6 +105,7 @@ class Referee:
         self.turn += 1
         self.phase, self.title, self.speaker = phase, title, speaker
         self._required, self._answers = list(required), {}
+        self._started = now
         self._until = None if seconds is None else now + seconds
         self.prompt = "".join(self._news) + prompt
         self._news.clear()
@@ -127,6 +129,7 @@ class Referee:
     def _night_step(self, phase, now):
         g = self._game
         role, seconds, prompt = _NIGHT[phase]
+        self._note_start = {s: len(self._private[s]) for s in SEATS}
         alive = self._alive()
         if phase == "wolf":
             required = [s for s in g.wolves if s in alive or s == self._last_wolf]
@@ -215,7 +218,19 @@ class Referee:
             for wolf, value in sorted(self._intents.items()):
                 target = f"{value}号" if value else "空刀"
                 private.append(f"{wolf}号意向为{target}。意向不计票，仍需确认最终刀票。")
+        # Project only information already disclosed to this seat. The current
+        # cue must not contain an earlier role action or a previous night's news.
+        notes, marks = [], {}
+        if seat and self.phase in _NIGHT:
+            offset = getattr(self, "_note_start", {}).get(seat, len(private))
+            notes = private[offset:]
+            if self.phase == "wolf" and seat in self._required:
+                marks = {s: "狼队" for s in self._required if s != seat}
+        if seat and self._game.role_seats["预言家"] == seat:
+            marks = dict(getattr(self, "_inspections", {}))
         return {
+            "elapsed": max(0, int(now - getattr(self, "_started", now))),
+            "notes": notes, "marks": marks,
             "turn": self.turn, "phase": self.phase, "title": self.title, "prompt": self.prompt,
             "round": g.day, "night": self.phase in _NIGHT, "speaker": self.speaker,
             "remaining": None if self._until is None else max(0, ceil(self._until - now)),
@@ -296,6 +311,7 @@ class Referee:
             note = "未用药"
         else:
             camp = g.roles[value].camp
+            self._inspections[value] = camp
             note = f"查验{value}号，结果为{camp}"
         self._private[seat].append(f"第{g.day}夜 · {note}。")
         if action != "wolf":
