@@ -908,8 +908,17 @@ live_engine = sync_game_state()
 playing_as_human = getattr(live_engine, "human_seat", None) is not None
 is_preview = bool(ss.preview_mode and live_engine is None)
 if is_preview:
-    chapter = st.segmented_control("示例片段", ["白天讨论", "夜幕降临", "终局复盘"],
-                                   default="白天讨论", key="v_chapter", label_visibility="collapsed") or "白天讨论"
+    with st.container(horizontal=True, vertical_alignment="center"):
+        chapter = st.segmented_control(
+            "示例片段", ["白天讨论", "夜幕降临", "终局复盘"],
+            default=ss.pop("_v_return_chapter", "白天讨论"), key="v_chapter", label_visibility="collapsed",
+        ) or "白天讨论"
+        with st.popover("手机发牌示例", icon=":material/playing_cards:"):
+            st.caption("12 人预女猎守 · 可切换模拟座位。退出体验后回到当前示例。")
+            for mode, label in (("digital", "电子牌 · 真人法官"), ("auto", "电子牌 · 自动法官")):
+                if st.button(label, key="v_example_" + mode, width="stretch"):
+                    from ui.club_ui import open_example
+                    open_example(mode, from_preview=True)
     source_engine = preview_engine(chapter)
 else:
     source_engine = live_engine
