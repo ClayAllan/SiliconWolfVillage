@@ -212,6 +212,11 @@
 - [#114](https://github.com/ClayAllan/SiliconWolfVillage/pull/114) merged reviewed `a81d4765c6dd4cd90c6a5754401cc10c600481dc` as `c6c9f1ce25a245b2e054e00f7eb95f0c4865454a`. [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52099544884) and [main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52100441856) passed 489 per version. [Preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52099544876), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52100653864) and [both hosted synthetic tables](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8119116641) verified, the latter after a separate Owner-approved reboot.
 - Add a mode switcher to the club example and let the lobby preview open either electronic example. Reuse the isolated synthetic tables. See #104 for release evidence. No changes to real accounts, game rules or persistent data.
 
+### 2026-12-27 · Automatic referee audio ([#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104))
+
+- [#115](https://github.com/ClayAllan/SiliconWolfVillage/pull/115) merged independently reviewed `252657f781bebfd185fd9dc877b5967dcc3813d4` as `c1f94f543861bdadfa77ea41177e99cc668acc61`. [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52105102540) ran 492 cases per version. [Main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52105424559), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52105643318) and [hosted examples](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8119868035) passed.
+- Add opt-in public announcements to the organizer’s own automatic table, its demo and the existing public display. The bundled Mandarin cues and effects were produced with Sound and edited locally. Only the public script and public timer drive playback. No changes to roles, game timing, rules, credentials or persisted data. See #104 for exact release evidence and remaining group-device checks.
+
 ## Append new entries
 
 For each meaningful milestone, record:

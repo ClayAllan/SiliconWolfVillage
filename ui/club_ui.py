@@ -159,7 +159,7 @@ def _example():
             views.insert(1, "真人法官")
             st.caption("先用 01 号确认身份，再切到「真人法官」主持。")
         else:
-            st.caption("确认身份后进入首夜。跟随口令，在「本席操作」中提交。")
+            st.caption("确认身份后进入首夜。先开启语音，再跟随口令切换座位，在「本席操作」中提交。")
             if ss.get("club_hosting") == eid and st.button("切到待操作座位", width="stretch"):
                 pending = _next_example_seat(club, options, eid)
                 if pending:
@@ -600,7 +600,7 @@ def _meet(club, who, data, demo):
             if st.button("开启公共主持屏", key="club_public_" + e["round_id"], width="stretch"):
                 ss.club_public_screen = (eid, e["round_id"], who, demo)
                 st.rerun()
-            st.caption("建议在另一台设备开启语音。公屏只显示公开信息，退出公屏会退出该设备的登录。")
+            st.caption("用自己的手机主持，可直接在牌桌开启语音。另用设备投屏时请用公共主持屏，退出公屏会登出该设备。")
         if not active and who.name:
             _signup(club, who, eid, e)
         if active:

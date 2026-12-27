@@ -11,7 +11,8 @@ import streamlit as st
 import streamlit.components.v2 as components
 
 from service.club_table import table_action, table_view
-from storage.club_store import ClubStoreError
+from storage.club_store import ClubStoreError, MemoryStore
+from ui.club_voice import public_cue, sound_bank
 from ui.moon_cards import face_html, stylesheet
 
 
@@ -155,6 +156,26 @@ def _public_record(game):
             st.html('<div class="c-steps">' + "".join(f"<div>{escape(t)}</div>" for t in records) + "</div>")
 
 
+def _sync_voice():
+    st.session_state.club_voice_sync = st.session_state.get("club_voice_sync", 0) + 1
+
+
+def _voice(view, eid, round_id, public, sample):
+    # A simulated seat change must not remount the speaker. Real hands and
+    # their actions still use the per-player, per-turn key below.
+    key = "club_voice_" + _scope(eid, round_id, public, sample)
+    if public or sample or view["controller"]:
+        st.session_state.club_voice_display = key
+    elif view["stage"] != "ended" or st.session_state.get("club_voice_display") != key:
+        return
+    # After another phone archives the round only the public winner remains.
+    # Keep the previously mounted speaker through this last announcement.
+    _widget("voice")(
+        key=key, on_sync_change=_sync_voice,
+        data={**public_cue(view), **sound_bank(), "sync": st.session_state.get("club_voice_sync", 0)},
+    )
+
+
 @st.fragment(run_every=1.5)
 def render_table(club, who, eid, event, demo, public=False):
     """Poll the table in memory; the outer event page owns navigation and enrollment."""
@@ -194,15 +215,8 @@ def render_table(club, who, eid, event, demo, public=False):
 
     st.html(_style())
     badge = "公共主持屏" if public else ("自动法官" if auto else "真人法官")
-    # Keep this widget in the same slot from seating to the final announcement.
-    # One explicit gesture on the public device enables local speech throughout.
-    if public and auto:
-        cue = "请按现场座次入座，确认就绪。" if stage == "seating" else "请大家查看并确认自己的身份。"
-        _widget("voice")(
-            key=room + "_voice",
-            data={"turn": game["turn"] if game else stage,
-                  "prompt": game["prompt"] if game else cue, "paused": view["paused"]},
-        )
+    if auto:
+        _voice(view, eid, round_id, public, demo and isinstance(club.store, MemoryStore))
     if view.get("paused"):
         _banner("已暂停", "请等待组织者恢复对局。", night=True, badge=badge)
     elif stage == "seating":

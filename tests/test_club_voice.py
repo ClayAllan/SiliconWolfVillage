@@ -1,0 +1,95 @@
+"""Public-only audio projection and packaging. No access to live clubs or audio APIs."""
+import json
+import unittest
+from unittest.mock import patch
+
+from engine.club_referee import Referee
+from ui.club_table import _voice
+from ui.club_voice import _bank, _FIXED, _NUMBERED, public_cue
+
+
+def cue(prompt, **extra):
+    return public_cue(dict(stage="playing", paused=False, game=dict(prompt=prompt, turn=10, **extra)))
+
+
+class VoiceTests(unittest.TestCase):
+    def test_night_is_identical_on_every_seat_and_public_screen(self):
+        roles = ["狼人"] * 4 + ["平民"] * 4 + ["预言家", "女巫", "猎人", "守卫"]
+        game = Referee(roles, 0)
+        now = 0
+        for action, value, expected in [
+            ("guard", 2, ["dark", "guard"]), ("wolf", 5, ["wolf"]),
+            ("skip", None, ["witch"]), ("seer", 3, ["seer"]), (None, None, ["hunter"]),
+        ]:
+            def projected(seat):
+                return public_cue(dict(stage="playing", paused=False, game=game.view(seat, now)))
+
+            before = projected(None)
+            self.assertEqual([c for line in before["lines"] for c in line["clips"]], expected)
+            self.assertTrue(before["night"])
+            self.assertEqual(set(before), {"turn", "lines", "warning", "night", "paused"})
+            for seat in range(1, 13):
+                self.assertEqual(projected(seat), before)
+                if action and any(item["action"] == action for item in game.view(seat, now)["actions"]):
+                    game.act(seat, action, value, now)
+                self.assertEqual(projected(seat), before)
+            now += 30
+            self.assertTrue(game.tick(now))
+        self.assertEqual([line["clips"] for line in projected(None)["lines"]], [["dawn"], ["join"]])
+
+    def test_dynamic_announcements_keep_order_and_skip_private_information(self):
+        payload = cue("1号当选警长，放逐票计一票半。昨夜出局的是3号、11号。请出局玩家查看手机，其他玩家稍候。",
+                      private=["刀口为8号"], actions=[{"action": "poison"}], role="平民")
+        self.assertEqual([line["clips"] for line in payload["lines"]],
+                         [["s1", "badge"], ["dead", "s3", "s11"], ["death"]])
+        self.assertNotIn("8", json.dumps(payload, ensure_ascii=False))
+        self.assertEqual(cue("1号猎人开枪，12号出局。")["lines"][0]["clips"], ["s1", "shoot", "s12", "out"])
+        self.assertEqual(cue("4号、12号平票，进入 PK。")["lines"][0]["clips"], ["s4", "s12", "tied"])
+        self.assertEqual(cue("请11号进行遗言，说完请点结束发言。")["lines"][0]["clips"], ["s11", "last"])
+        self.assertEqual(cue("新增公开口令。天黑请闭眼。")["lines"][1]["clips"], ["dark"])
+        for remaining in (None, 0, 1, 10, 11):
+            self.assertEqual(cue("公开。", speaker=1, remaining=remaining)["warning"], remaining in (1, 10))
+            self.assertFalse(cue("公开。", remaining=remaining)["warning"])
+
+    def test_speaker_survives_demo_seat_changes_and_archival_but_is_never_a_hand(self):
+        view = dict(stage="cards", controller=False, paused=False, game=None, role="平民")
+        with patch("ui.club_table.st.session_state", new=State()), \
+                patch("ui.club_table.sound_bank", return_value={}), patch("ui.club_table._widget") as widget:
+            def render(public=False, demo=False):
+                _voice(view, "event", "round", public, demo)
+                return widget.return_value.call_args
+
+            self.assertIsNone(render())
+            key = render(demo=True).kwargs["key"]
+            view.update(controller=True, role="预言家")
+            self.assertEqual(render(demo=True).kwargs["key"], key)
+            self.assertNotEqual(render(public=True).kwargs["key"], key)
+            key = render().kwargs["key"]
+            view.update(stage="ended", game=dict(turn=123, prompt="游戏结束，好人阵营获胜。"))
+            first = render().kwargs["data"]
+            view["game"]["turn"] = -1
+            view.update(controller=False, archived=True)
+            self.assertEqual(render().kwargs["key"], key)
+            self.assertEqual(render().kwargs["data"], first)
+            self.assertEqual(first["turn"], "ended")
+            self.assertEqual(first["lines"][0]["clips"], ["good"])
+
+    def test_packaged_sound_cues(self):
+        audio, clips = _bank()
+        self.assertTrue(audio.startswith((b"ID3", b"\xff")))
+        self.assertLess(len(audio), 2_000_000)
+        required = {"preview", "night", "howl", "birds", "clock", "look"} | set(_FIXED.values())
+        for template in _NUMBERED.values():
+            required.update(template.replace("#", "").split())
+        required.update(f"s{i}" for i in range(1, 13))
+        self.assertEqual(required, set(clips))
+        previous_end = 0
+        for offset, duration in sorted(clips.values()):
+            self.assertGreater(offset, previous_end)
+            self.assertGreater(duration, .2)
+            previous_end = offset + duration
+        self.assertLess(previous_end, len(audio) / 8000)  # mono, 64 kbit/s CBR
+
+
+class State(dict):
+    __setattr__ = dict.__setitem__
