@@ -1,0 +1,44 @@
+// This bridge consumes the public phase only. The judge's notes, cards and
+// decisions never enter the player, including in the self-contained download.
+const script = {
+  guard:["guard", "守卫请睁眼，选择守护对象。"],
+  wolf:["wolf", "狼人请睁眼，共同决定袭击目标。"],
+  witch:["witch", "女巫请睁眼，确认是否使用药剂。"],
+  seer:["seer", "预言家请睁眼，选择查验对象。"],
+  hunter:["hunter", "猎人请睁眼，查看开枪状态。"],
+  dawn:["dawn", "天亮了，请大家睁眼。"],
+};
+let player, config, last, lines = [], sync = 0;
+function project() {
+  if (!last || !config || !player) return;
+  const {phase, paused, breakPhase} = last;
+  player.update({
+    ...config, turn:phase, paused, lines, sync,
+    night:!!script[phase] && phase !== "dawn",
+    breakPhase:config.breakDue && paused ? "overdue" : breakPhase,
+  }, () => { sync++; project(); });
+}
+window.clubSound = bank => { config = bank; project(); };
+window.addEventListener("club-cue", ({detail}) => {
+  const phase = detail.phase;
+  if (!player) {
+    const root = document.getElementById("judge-audio");
+    root.classList.add("table-widget");
+    player = mount(root);
+  }
+  if (phase !== last?.phase) {
+    lines = [];
+    const prior = script[last?.phase];
+    if (script[phase]) {
+      if (prior && last.phase !== "dawn") {
+        lines.push({text:prior[1].split("请")[0] + "请闭眼。", clips:[prior[0] + "Off"]});
+      } else if (phase === "guard" || phase === "wolf") {
+        lines.push({text:"天黑请闭眼。", clips:["dark"]});
+      }
+      lines.push({text:script[phase][1], clips:[script[phase][0]]});
+    }
+  }
+  last = detail;
+  project();
+});
+window.addEventListener("pagehide", event => { if (!event.persisted) player?.destroy(); });

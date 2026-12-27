@@ -147,23 +147,81 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   .stage .seat:hover:enabled .ct-avatar{transform:translateY(-2px)}
 }
 @media(max-width:440px){main{padding-inline:4px}.stage .seat b{font-size:14px;line-height:18px;min-width:21px}}
+header .row{gap:3px}
+header button{min-height:40px;padding:5px 8px}
+header .tools{flex-wrap:nowrap}
+@media(max-width:405px){header strong{font-size:15px}header .tools button{font-size:13px;padding-inline:5px}}
+#break{max-width:390px;margin:auto;padding:clamp(16px,6vw,32px) 14px;text-align:center}
+#break h2{color:var(--gold);font-size:25px}
+#break output{display:block;font:600 clamp(30px,7vw,44px)/1.4 Georgia,serif;color:var(--jade);margin:9px 0}
+#break .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#break p{margin:8px 0;color:var(--soft);overflow-wrap:anywhere}
+#break .elapsed{color:var(--gold)}
+#break .actions button{padding-inline:5px}
+#break.embedded{min-height:320px}
+.stage .seat.actor .ct-avatar{box-shadow:0 0 0 2px #95e4ce,0 0 0 4px #163f47,0 0 18px #78e2a469}
+.stage .seat.actor small{color:#abf6dc}
+.stage .seat.pack .ct-avatar{box-shadow:0 0 0 2px #ef867e,0 0 0 4px #731e34,0 0 16px #f54b5b70}
+.stage .seat.pack small{color:#ffb0a2}
+.stage .seat.pack .ct-avatar::before{content:"狼";position:absolute;top:-4px;left:-5px;
+  background:#81253b;color:#fff1ce;font:700 12px/18px system-ui;border:1px solid #ffc8a4;width:18px;border-radius:50%}
+.stage .seat[aria-pressed=true]:enabled .ct-avatar{outline:2px solid #ffd383;outline-offset:3px}
+.stage .seat[aria-pressed=true]:enabled .ct-avatar:after{
+  content:"✓";position:absolute;right:-5px;bottom:-4px;border-radius:50%;color:#102834;background:#ffe1a2;
+  font:700 14px/19px system-ui;width:19px}
+.stage .seat.actor:disabled{opacity:1}
+.judge-lamp{background:#0a2430;border:1px solid #51727d;border-radius:10px;padding:6px;margin:7px 0;line-height:1.5}
+.judge-lamp b{font-weight:600;color:#98e6d2}
+.judge-lamp strong{display:block;color:var(--gold)}
+.judge-lamp .wolf{color:#ffb7ac}
+.stage-core .judge-lamp{font-size:13px}
+.stage-core .judge-lamp b,.stage-core .judge-lamp strong{overflow-wrap:anywhere}
+.stage-core .chosen{box-shadow:0 0 0 1px var(--gold) inset}
+.stage-core .pk-seat{font:700 26px/1.4 var(--serif);color:var(--gold)}
+.stage-core .actions:has([data-do="seconds"]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.stage-core [data-do="seconds"]{padding-inline:1px;font-size:13px}
+body.dim{background:#03090f;--paper:#cfdbde;--gold:#d7b988;--soft:#97adb6}
+body.dim #judge-app{filter:brightness(.74) saturate(.82)}
+body.dim .stage:after{animation:none;opacity:.1}
+body.dim button.primary{background:#dfc294}
+body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
+#eyes{background:#030910;display:grid;text-align:center;align-content:center;min-height:clamp(355px,67vh,700px)}
+#eyes h2{font-size:22px;color:#ddb97c}
+#eyes small{margin-top:5px}
 </style>
 <script id="club-seed" type="application/json">{}</script>
 <!--CLUB_BRIDGE-->
+<!--CLUB_AUDIO-->
 </head>
 <body>
 <main id="judge-app">
   <header>
     <strong>☾　法官手记</strong>
-    <div class="row">
+    <div class="row tools">
+      <button data-do="dim" class="text" id="dim" hidden>暗光</button>
+      <button data-do="break" id="pause" hidden>暂停</button>
       <button data-do="undo" class="text" id="undo">撤销</button>
       <button data-do="lock" id="lock">遮屏</button>
     </div>
   </header>
+  <div id="judge-audio"></div>
+  <small id="pause-tip" hidden>现场有人申请暂停时，请在法官台上方操作。</small>
   <div id="notice" role="alert"></div>
+  <div id="eyes" hidden><h2>请闭眼，保持安静</h2><small>等候下一轮口令</small></div>
   <div id="page"></div>
   <footer><small id="saving" role="status"></small><button data-do="clear" class="text">清除本局</button></footer>
 </main>
+<section id="break" hidden aria-label="对局已暂停">
+  <h2>本局已暂停</h2>
+  <output id="break-clock" role="timer"></output>
+  <p id="break-tip" role="status"></p>
+  <div id="break-options">
+    <div class="actions" id="break-sizes"></div>
+    <button class="full" data-do="manualBreak">手动暂停 · 不计时</button>
+    <button class="full primary" data-do="resumeBreak" id="resume-break">恢复本局</button>
+  </div>
+  <button class="text full" data-do="foldBreak" id="fold-break" hidden>收起提示</button>
+</section>
 <div id="curtain" hidden>
   <div>
     <p class="eyebrow">硅基狼村 · 实体桌</p>
@@ -257,6 +315,14 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   let swap = 0;
   let remaining = 90;
   let until = 0;
+  let pause = null;
+  let dimNight = true;
+  let shadeTimer = 0;
+  let lastCue = "";
+  let dawn = false;
+  let breakIntro = 0;
+  const atNight = () => ["register","action"].includes(state.phase);
+  const cueMap = {守卫:"guard", 狼人:"wolf", 女巫:"witch", 预言家:"seer", 猎人:"hunter"};
 
   function fresh() {
     const bytes = crypto.getRandomValues(new Uint8Array(8));
@@ -267,6 +333,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       ...(digital ? {round_id: seed.round_id} : {}),
       role: digital ? Object.fromEntries(seats.map(i => [i, seed.roles[i-1]])) : {},
       phase: "setup", day: 1, dead: [], timeline: [], sheriff: 0, pending: [],
+      inspections: [],
       save: true, poison: true, lastGuard: 0, night: {}, selected: [], votes: {}, target: 0,
       skill: "", candidates: [], withdrawn: [], ballots: [], pk: false, reviewVoter: 0, winner: ""
     };
@@ -297,7 +364,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   function save() {
     if (digital) return syncDraft({version: 1, state, history});
     try {
-      localStorage.setItem(storageKey, JSON.stringify({version: 1, state, history}));
+      localStorage.setItem(storageKey, JSON.stringify({version: 1, state, history, ...(pause ? {pause} : {})}));
       persist = true;
     } catch {
       persist = false;
@@ -346,7 +413,12 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
         s.votes && typeof s.votes === "object" && !Array.isArray(s.votes) &&
         Object.values(s.votes).every(i => i === VOID || seatOrEmpty(i)) &&
         (s.phase === "ballot" ? validBallot(s) : s.reviewVoter === undefined || s.reviewVoter === 0) &&
+        (s.phase !== "runoffWords" || (s.pk && s.poll === "vote" && validBallot(s) &&
+          !Object.keys(s.votes).length && !s.target && Number.isInteger(s.speechIndex) &&
+          s.speechIndex >= 0 && s.speechIndex < s.targets.length)) &&
         Array.isArray(s.timeline) && s.timeline.every(item => typeof item === "string") &&
+        (s.inspections === undefined || Array.isArray(s.inspections) && s.inspections.every(check =>
+          Number.isSafeInteger(check.day) && check.day > 0 && check.day <= s.day && seats.includes(check.seat))) &&
         Array.isArray(s.pending) && s.pending.every(action => ["badge","shot","firstWords"].includes(action)) &&
         (!["shot","badge","firstWords"].includes(s.phase) || ["night","discussion"].includes(s.after)) &&
         [s.exploded, s.lastWolf].every(i => i === undefined || (seats.includes(i) && s.role[i] === "狼人")) &&
@@ -354,33 +426,73 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
         (s.phase !== "firstWords" || (s.day === 1 && Array.isArray(s.night.victims))) &&
         (s.phase !== "report" || ["好人","狼人"].includes(s.winner)) &&
         ["setup", "register", "action", "election", "morning", "shot", "badge", "discussion",
-         "record", "ballot", "verdict", "explode", "wolfWords", "firstWords", "end", "report"].includes(s.phase);
+         "record", "ballot", "runoffWords", "verdict", "explode", "wolfWords", "firstWords", "end", "report"].includes(s.phase);
       if (draft.version !== 1 || !valid(draft.state) || !Array.isArray(draft.history) ||
           !draft.history.every(valid)) throw Error("invalid draft");
       state = draft.state;
       history = draft.history;
       mask(digital ? "已恢复本场手记，请核对进度。" : "已找到本机草稿，恢复后请核对进度。", "继续本局");
+      if (!digital && draft.pause && Number.isSafeInteger(draft.pause.due) && draft.pause.due >= 0 &&
+          typeof draft.pause.running === "boolean" && Number.isSafeInteger(draft.pause.left) &&
+          draft.pause.left >= 0 && draft.pause.left <= 120000) {
+        pause = {left:draft.pause.left,running:draft.pause.running,due:draft.pause.due,locked:true};
+        showBreak();
+      }
     } catch {
       provision(size);
       notice(digital ? "无法读取草稿，请核对本场发牌信息。" : "无法读取草稿，开始前请核对浏览器存储设置。");
     }
   }
 
+  function publishCue() {
+    // Always follow the public script, even for a dead or incapacitated actor.
+    // Never forward a seat, a target, a skill, a timer or a private night result.
+    const phase = dawn ? "dawn" : atNight() ? cueMap[stageRole()] : "idle";
+    const paused = Boolean(pause || !$("curtain").hidden || document.hidden);
+    const breakPhase = pause ? pause.closing ? "resuming" :
+      pause.due && pause.due <= Date.now() ? "overdue" :
+      Date.now() < breakIntro ? "closing" : "rest" : "live";
+    const signature = phase + ":" + paused + ":" + breakPhase;
+    if (signature === lastCue) return;
+    lastCue = signature;
+    window.dispatchEvent(new CustomEvent("club-cue", {detail:{phase, paused, breakPhase}}));
+  }
+
+  function closeEyes() {
+    clearTimeout(shadeTimer);
+    $("eyes").hidden = false;
+    $("page").hidden = true;
+    // Briefly cover the next private action. Never advance an action on a timer.
+    shadeTimer = setTimeout(() => {
+      $("eyes").hidden = true;
+      $("page").hidden = false;
+      shadeTimer = 0;
+    }, 450);
+  }
+
   function mask(text = "身份与行动记录已隐藏", title = "返回法官视角") {
+    if (pause) {
+      pause.locked = true;
+      return;
+    }
     $("erase").hidden = true;
     $("curtain").classList.toggle("embedded", window.self !== window.top);
     $("lock-note").textContent = text;
     $("unlock").textContent = title;
     $("curtain").hidden = false;
     $("judge-app").hidden = true;
+    publishCue();
     $("unlock").focus({preventScroll:true});
   }
 
   function act(operation) {
     const before = clone(state);
+    dawn = false;
     operation();
+    dawn = before.phase === "action" && !atNight();
     history.push(before);
     if (history.length > 36) history.shift();
+    if (before.phase === "action" && (before.step !== state.step || dawn)) closeEyes();
     save();
     draw();
     window.scrollTo(0, 0);
@@ -388,6 +500,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 
   function go(phase) {
     state.phase = phase;
+    if (phase !== "runoffWords") delete state.speechIndex;
     state.reviewVoter = 0;
     state.selected = [];
     state.target = 0;
@@ -407,14 +520,19 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 
   function choices(allowed, picked = state.selected, detail = () => "", action = "seat", beforeAnnouncement = false) {
     const left = Math.ceil(seats.length/2);
+    const role = state.phase === "action" ? stageRole() : "";
+    const actors = role === "狼人" ? pack() : role ? [byRole(role)] : [];
     return '<div class="stage' + (["register","action"].includes(state.phase) ? " night" : "") +
       '" style="--tracks:' + 2*left + '">' + seats.map(i => {
       // Number seats up the right side, using half a row of inset on odd boards.
       const row = i <= left ? i*2-1 : (seats.length-i)*2+1 + seats.length%2;
       const position = "grid-column:" + (i <= left ? 1 : 3) + ";grid-row:" + row + " / span 2";
       const dead = state.dead.includes(i) && !(beforeAnnouncement && state.night.victims.includes(i));
-      const status = dead ? "出局" : detail(i);
-      return '<button type="button" style="' + position + '" class="seat' + (dead ? " dead" : "") + '" data-do="' + action +
+      const actor = actors.includes(i) && (!dead || i === state.lastWolf);
+      const badge = role === "狼人" && actor ? " pack" : actor ? " actor" : "";
+      const status = actor ? (role === "狼人" ? i === state.lastWolf ? "末刀" : "狼队" : "行动中") :
+        dead ? "出局" : detail(i);
+      return '<button type="button" style="' + position + '" class="seat' + (dead ? " dead" : "") + badge + '" data-do="' + action +
         '" data-value="' + i + '" aria-pressed="' + picked.includes(i) + '"' +
         (allowed.includes(i) ? "" : " disabled") + '><div class="ct-avatar" data-n="' + i + '"><b>' + pad(i) + "</b></div>" +
         (i === state.sheriff ? "<em>警</em>" : "") + "<span>" + escape(state.names[i-1]) +
@@ -526,7 +644,8 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     return heading(role + "请睁眼", "请举手示意身份，法官登记座位。") +
       '<div class="row between"><strong>登记' + role + "</strong><span class='gold'>" + state.selected.length +
       " / " + need + "</span></div>" +
-      choices(seats.filter(i => !state.role[i]), state.selected, i => state.role[i] || "") +
+      (state.selected.length ? caption("已选 " + seatList(state.selected)) : "") +
+      choices(seats.filter(i => !state.role[i]), state.selected, i => state.role[i] ? "已登记" : "") +
       button("identify", "确认身份", "primary full", "", state.selected.length !== need);
   }
 
@@ -536,14 +655,16 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     const actor = byRole(role);
     const selected = state.selected[0];
     const eligible = role === "狼人" ? pack().length > 0 : living().includes(actor);
-    const actors = digital && eligible ? (role === "狼人" ? pack() : [actor]) : [];
-    const title = heading(role + "请睁眼", "完成本轮行动后，请" + role + "闭眼。") +
-      (actors.length ? caption("仅法官核对 · " + seatList(actors)) : "");
+    const actors = eligible ? (role === "狼人" ? pack() : [actor]) : [];
+    const title = heading(role + "请睁眼") +
+      (actors.length ? '<div class="judge-lamp"><b>' +
+        (role === "狼人" ? "狼队 " + pack().length + " 人 · " : "行动席 · ") + seatList(actors) +
+        "</b></div>" : "");
     if (!eligible) return title + panel("保持原有口令与停顿，避免暴露身份。") + next("继续");
     let pool = living();
     let tip = "", controls = "", labelText = "确认行动";
     if (role === "守卫") {
-      tip = "请选择守护目标。上一夜" + (state.lastGuard ? "守了 " + label(state.lastGuard) + "，本夜不能连守。" : "空守，可守自己。");
+      tip = (state.lastGuard ? "上夜守了 " + label(state.lastGuard) + "，本夜不能连守。" : "上一夜空守，可守自己。");
       pool = pool.filter(i => i !== state.lastGuard);
       labelText = selected ? "守护 " + label(selected) : "空守";
     }
@@ -566,8 +687,12 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     }
     if (role === "预言家") {
       pool = pool.filter(i => i !== actor);
-      tip = "请指定查验对象，向预言家示意查验结果。";
-      if (selected) controls = panel(label(selected) + " 查验结果　<strong class='gold'>" + camp(selected) + "</strong>");
+      tip = "点头像查验，向预言家示意阵营。";
+      if (selected) controls = '<div class="judge-lamp"><b>' + label(selected) + " · " +
+        escape(state.names[selected-1]) + '</b><strong class="' + (camp(selected) === "狼人" ? "wolf" : "role") +
+        '">' + camp(selected) + "阵营</strong></div>";
+      if (state.inspections?.length) controls += caption("已验 · " + state.inspections.map(check =>
+        pad(check.seat) + " " + camp(check.seat)).join("、"));
       labelText = "已告知查验结果";
     }
     if (role === "猎人") {
@@ -575,7 +700,14 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       return title + panel(label(actor) + " · " + gun) + caption("向猎人示意技能状态，天亮后按出局情况处理。") + row(next("天亮，请睁眼"));
     }
     const needsTarget = role === "预言家" || state.skill === "poison";
-    return title + panel(escape(tip)) + controls + (pool.length ? choices(pool) : "") +
+    const target = selected && role !== "预言家" ?
+      caption("已选 " + label(selected) + " · " + state.names[selected-1]) : "";
+    return title + panel(escape(tip)) + controls + (pool.length ? choices(pool, state.selected, i => {
+      if (role === "守卫" && i === state.lastGuard) return "上夜已守";
+      if (role === "预言家" && state.inspections?.some(check => check.seat === i)) return camp(i);
+      if (role === "女巫" && state.save && i === kill) return "刀口";
+      return "";
+    }) : "") + target +
       button("next",labelText,"primary full","",needsTarget && !selected);
   }
 
@@ -605,7 +737,10 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
           log("女巫毒杀 " + label(target));
         } else log("女巫未用药");
       }
-      if (role === "预言家") log("预言家查验 " + label(target) + "，结果为" + camp(target));
+      if (role === "预言家") {
+        (state.inspections ??= []).push({day:state.day,seat:target});
+        log("预言家查验 " + label(target) + "，结果为" + camp(target));
+      }
     }
     nightStep(state.step + 1);
   }
@@ -712,23 +847,113 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   function timer() {
     return panel('<div class="row between"><h3>发言计时</h3><output id="clock"></output></div>' +
       row(...[60,90,120].map(n => button("seconds",n + " 秒","",n))) +
-      row(button("toggleTimer",until ? "暂停" : "开始计时","primary"),button("restartTimer","重置")));
+      row(button("toggleTimer",until ? "暂停计时" : "开始计时","primary"),button("restartTimer","重置")));
   }
 
   function tick() {
+    if (pause) {
+      updateBreak();
+      return;
+    }
     const clock = $("clock");
     if (!clock) return;
     const seconds = until ? Math.max(0, Math.ceil((until-Date.now())/1000)) : remaining;
-    clock.textContent = seconds ? pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60) : "时间到";
+    const display = seconds ? pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60) : "时间到";
+    if (clock.textContent !== display) clock.textContent = display;
     if (until && !seconds) {
       remaining = until = 0;
       document.querySelector('[data-do="toggleTimer"]').textContent = "重新开始";
     }
   }
 
+  function holdGame() {
+    if (pause) return;
+    const now = Date.now();
+    pause = {left:until ? Math.max(0, until-now) : remaining * 1000,
+             running:until > now, due:0, locked:!$("curtain").hidden};
+    until = 0;
+    if (atNight()) breakIntro = now + 5000;
+    showBreak();
+    if (!digital) save();
+  }
+
+  function showBreak() {
+    $("erase").hidden = $("curtain").hidden = $("judge-app").hidden = true;
+    $("break").classList.toggle("embedded", window.parent !== window);
+    $("break").hidden = false;
+    $("break-options").hidden = digital;
+    $("fold-break").hidden = !digital;
+    if (!digital) breakButtons(Boolean(pause.due));
+    updateBreak();
+    window.scrollTo(0,0);
+  }
+
+  function updateBreak() {
+    const {due, closing} = pause;
+    const now = Date.now();
+    const seconds = Math.max(0, Math.ceil((due-now)/1000));
+    const wait = Math.max(0, Math.ceil((breakIntro-now)/1000));
+    if (!digital) {
+      $("resume-break").disabled = Boolean(wait);
+      const resume = closing ? "已全员闭眼，继续本夜" : "恢复本局";
+      const label = wait ? "请闭眼 · " + wait + " 秒" : resume;
+      if ($("resume-break").textContent !== label) $("resume-break").textContent = label;
+    }
+    const message = digital ? "请在法官台上方管理本局暂停。" : closing ?
+      "请所有人闭眼，法官确认后再继续。" :
+      (atNight() ? "请闭眼并收好手机。" : "请收好手机。") +
+      (due && !seconds ? "休息时间已到，请法官决定延长或恢复。" :
+        "收到现场申请后，可选择时长或手动恢复。");
+    const clock = digital || closing ? "" : !due ? "等待恢复" :
+      seconds ? pad(Math.floor(seconds/60)) + ":" + pad(seconds%60) : "时间到";
+    if ($("break-clock").textContent !== clock) $("break-clock").textContent = clock;
+    if ($("break-tip").textContent !== message) $("break-tip").textContent = message;
+    $("break-clock").classList.toggle("elapsed", Boolean(due && !seconds));
+    publishCue();
+  }
+
+  function changeBreak(minutes) {
+    pause.due = minutes ? Math.max(Date.now(),pause.due) + minutes*60000 : 0;
+    pause.closing = false;
+    breakButtons(Boolean(minutes));
+    save();
+    updateBreak();
+  }
+
+  function breakButtons(extending) {
+    $("break-sizes").innerHTML = [1,3,5,10].map(m =>
+      button("breakTime",(extending ? "延长 " : "") + m + " 分钟","",m)).join("");
+  }
+
+  function resumeGame() {
+    if (!digital && Date.now() < breakIntro) return;
+    if (!digital && atNight() && !pause.closing) {
+      pause.closing = true;
+      breakIntro = Date.now() + 5000;
+      updateBreak();
+      return;
+    }
+    const {left, running, locked} = pause;
+    pause = null;
+    breakIntro = 0;
+    remaining = Math.ceil(left/1000);
+    until = running ? Date.now()+left : 0;
+    $("break").hidden = true;
+    $("break-tip").hidden = false;
+    $("fold-break").textContent = "收起提示";
+    if (!digital) save();
+    if (locked || document.hidden) mask();
+    else {
+      $("judge-app").hidden = false;
+      if (atNight()) closeEyes();
+      publishCue();
+      tick();
+    }
+  }
+
   function discussion() {
     const sh = state.sheriff ? label(state.sheriff) + "警长投 1.5 票" : "每名玩家 1 票";
-    return heading("白天讨论",sh + "。平票或全员弃票时无人出局。") +
+    return heading("白天讨论",sh + "。平票先 PK，复投再平或全员弃票无人出局。") +
       timer() + row(button("ballots","记录放逐票型","primary"),button("manual","直接记录结果")) +
       row(button("explode","狼人自爆"),state.election !== false ? button("electNow","调整警徽") : "") +
       '<details><summary>添加复盘笔记</summary><input id="memo" maxlength="90" placeholder="例如 7 号跳预言家，报 4 号查杀">' +
@@ -758,14 +983,16 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   function validBallot(s) {
     // Rebuild the franchise from the phase, including first-night victims before announcement.
     const election = s.poll === "election";
-    if ((!election && s.poll !== "vote") || typeof s.pk !== "boolean" || (!election && s.pk)) return false;
+    if ((!election && s.poll !== "vote") || typeof s.pk !== "boolean") return false;
     const live = seats.filter(i => !s.dead.includes(i));
     if (election && ((!s.reelect && s.day !== 1) || !Array.isArray(s.night.victims) ||
         new Set(s.candidates).size !== s.candidates.length || s.candidates.some(i => !electorate(s).includes(i)) ||
         s.withdrawn.some(i => !s.candidates.includes(i)))) return false;
-    const voters = election ? electorate(s).filter(i => !s.candidates.includes(i)) : live;
+    if (!Array.isArray(s.targets)) return false;
+    const voters = election ? electorate(s).filter(i => !s.candidates.includes(i)) :
+      live.filter(i => !s.pk || !s.targets.includes(i));
     const allowed = election ? s.candidates.filter(i => !s.withdrawn.includes(i)) : live;
-    if (!voters.length || !Array.isArray(s.targets) || s.targets.length < (election ? 2 : 1) ||
+    if (!voters.length || s.targets.length < (election || s.pk ? 2 : 1) ||
         (!s.pk && s.targets.length !== allowed.length) ||
         s.targets.some(i => !allowed.includes(i)) || new Set(s.targets).size !== s.targets.length ||
         s.ballots.length !== voters.length || new Set(s.ballots).size !== voters.length ||
@@ -808,6 +1035,16 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     return i === VOID ? "废票" : i === 0 ? "弃票" : "投 " + label(i);
   }
 
+  function runoffWords() {
+    const speaker = state.targets[state.speechIndex];
+    const upcoming = state.targets[state.speechIndex+1];
+    return heading("放逐 PK 发言",seatList(state.targets) + "平票，依次发言。") +
+      panel('<strong class="pk-seat">' + label(speaker) + '</strong>' +
+        caption(state.names[speaker-1]) + caption(upcoming ? "下一位 · " + label(upcoming) : "发言后由其余在场玩家复投")) +
+      timer() + next(upcoming ? "下一位发言" : "发言结束，开始复投") +
+      button("explode","狼人自爆","warn full");
+  }
+
   function reviewVote() {
     const from = state.reviewVoter;
     const old = state.votes[from];
@@ -831,15 +1068,17 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     const candidates = state.targets.map(i => button("target",i + "号",state.target === i ? "chosen" : "",i));
     const total = Object.keys(state.votes).length;
     const eligible = state.ballots.filter(i => i !== state.target);
-    const submit = election && !state.pk && tied.length > 1 ? "确认平票，进入 PK" :
+    const canRunoff = !state.pk && tied.length > 1 && (election || living().length > tied.length);
+    const submit = canRunoff ? "确认平票，进入 PK" :
       leader ? "确认" + result : election ? "确认流警" : "确认无人放逐";
-    return heading(election ? "警长" + (state.pk ? " PK " : "竞选") + "投票" : "放逐投票",
-      "先选被投者，再点举手者。重复点可纠错，未记算弃票。") +
+    return heading(election ? "警长" + (state.pk ? " PK " : "竞选") + "投票" :
+      state.pk ? "放逐 PK 复投" : "放逐投票",
+      state.pk && !election ? "平票者不参与。再平不放逐，警长投票仍计 1.5 票。" : "先选被投者，再点举手者。重复点可纠错，未记算弃票。") +
       '<div class="targets">' + candidates.join("") + button("target","弃票",state.target ? "" : "chosen",0) + "</div>" +
       '<div class="row between band"><strong>投给' + (state.target ? " " + label(state.target) : "弃票区") +
       "</strong><small>已填 " + total + " / " + state.ballots.length + "</small></div>" +
       choices(eligible, state.ballots.filter(i => state.votes[i] === state.target), i =>
-        state.ballots.includes(i) ? (i in state.votes ? voteName(state.votes[i]) : "待记") : "警上",
+        state.ballots.includes(i) ? (i in state.votes ? voteName(state.votes[i]) : "待记") : election ? "警上" : "PK",
         "voter", election) +
       panel('<strong class="gold">' + result + "</strong>" + detail.map(caption).join("")) +
       row(button("undo","返回"),button("tally",submit,"primary")) +
@@ -849,15 +1088,21 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   function commitVote() {
     const {tied, detail, leader} = countVotes();
     const election = state.poll === "election";
-    const kind = election ? (state.pk ? "警长 PK" : "警长竞选") : "放逐";
+    const kind = election ? (state.pk ? "警长 PK" : "警长竞选") : state.pk ? "放逐 PK" : "放逐";
     log(kind + "票型 " + detail.join("；"));
     if (election) {
       if (tied.length > 1 && !state.pk) {
         startVote("election", tied, state.ballots, true);
       } else setSheriff(leader);
+    } else if (tied.length > 1 && !state.pk && living().length > tied.length) {
+      const order = tied.sort((a,b) => a-b);
+      log(seatList(order) + "平票，进入放逐 PK");
+      startVote("vote",order,living().filter(i => !order.includes(i)),true);
+      go("runoffWords");
+      state.speechIndex = 0;
     } else {
       if (leader) killPlayer(leader,"被放逐");
-      else log(tied.length ? "平票，无人放逐" : "无有效票，无人放逐");
+      else log(tied.length ? (state.pk ? "再次平票" : "平票后无人可复投") + "，无人放逐" : "无有效票，无人放逐");
       resolve("night");
     }
   }
@@ -915,7 +1160,12 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 
   function secretNotes() {
     return '<details><summary>法官底牌与夜间记录 · 仅自己可见</summary>' +
+      caption("存活 · 狼 " + numberOf("狼人") + "　民 " + numberOf("平民") + "　神 " +
+         (living().length-numberOf("狼人")-numberOf("平民"))) +
       caption("解药" + (state.save ? "剩 1 瓶" : "已用") + "　毒药" + (state.poison ? "剩 1 瓶" : "已用")) +
+      (roles.includes("守卫") ? caption("上一夜守护 · " + label(state.lastGuard)) : "") +
+      (state.inspections?.length ? caption("查验 · " + state.inspections.map(check =>
+        "第" + check.day + "夜 " + label(check.seat) + " " + camp(check.seat)).join("　")) : "") +
       roster() + ledger() + "</details>" +
       (Object.keys(state.role).length === seats.length && state.phase !== "end" ? button("end","法官提前裁定","text full") : "");
   }
@@ -970,14 +1220,21 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   function draw() {
     const pages = {
       setup, register, action, election, morning, wolfWords: words, firstWords: words, shot: deathAction, badge: deathAction,
-      discussion, record: selectionPage, explode: selectionPage, ballot, end: ending, report: finalPage
+      discussion, record: selectionPage, explode: selectionPage, ballot, runoffWords, end: ending, report: finalPage
     };
     const playing = !["setup","report"].includes(state.phase);
+    $("pause").hidden = digital || !playing;
+    $("pause-tip").hidden = !digital || !playing;
+    $("dim").hidden = !atNight();
+    $("dim").setAttribute("aria-pressed", String(dimNight));
+    $("dim").textContent = dimNight ? "调亮" : "暗光";
+    document.body.classList.toggle("dim", dimNight && atNight());
+    publishCue();
     $("undo").disabled = !history.length || state.phase === "report" || Boolean(state.reviewVoter);
     $("page").innerHTML = (playing ? frame() : "") + pages[state.phase]() +
       (playing && !state.reviewVoter ? secretNotes() : "");
     // Keep the same seats visible during announcements and discussion.
-    if (["morning", "discussion", "action"].includes(state.phase) && !$("page").querySelector(".stage")) {
+    if (["morning", "discussion", "action", "runoffWords"].includes(state.phase) && !$("page").querySelector(".stage")) {
       $("page").insertAdjacentHTML("afterbegin", choices([], []));
     }
     const stage = $("page").querySelector(".stage");
@@ -1029,6 +1286,10 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   function forward() {
     if (state.phase === "action") {
       commitNight();
+    } else if (state.phase === "runoffWords") {
+      log(label(state.targets[state.speechIndex]) + "放逐 PK 发言结束");
+      if (++state.speechIndex < state.targets.length) go("runoffWords");
+      else go("ballot");
     } else if (state.phase === "wolfWords") {
       log(label(state.exploded) + "自爆遗言结束");
       announce();
@@ -1134,6 +1395,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     history = [];
     provision(size);
     state = fresh();
+    dawn = false;
     swap = 0;
     remaining = 90;
     until = 0;
@@ -1148,6 +1410,28 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 
   function dispatch(key, value) {
     const i = num(value);
+    if (pause) {
+      if (digital) {
+        if (key === "foldBreak") {
+          $("break-tip").hidden = !$("break-tip").hidden;
+          $("fold-break").textContent = $("break-tip").hidden ? "查看提示" : "收起提示";
+        }
+      } else if (key === "breakTime" && [1,3,5,10].includes(i)) changeBreak(i);
+      else if (key === "manualBreak") changeBreak(0);
+      else if (key === "resumeBreak") resumeGame();
+      return;
+    }
+    if (key === "break" && !digital && !["setup","report"].includes(state.phase)) {
+      holdGame();
+      return;
+    }
+    if (key === "dim") {
+      dimNight = !dimNight;
+      document.body.classList.toggle("dim",dimNight && atNight());
+      $("dim").setAttribute("aria-pressed", String(dimNight));
+      $("dim").textContent = dimNight ? "调亮" : "暗光";
+      return;
+    }
     notice("");
     if (state.reviewVoter && !["keepVote","changeVote","voidVote","removeVote","lock","unlock"].includes(key)) return;
     if (!$("erase").hidden && !["confirmClear","cancelClear","lock"].includes(key)) return;
@@ -1155,6 +1439,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     switch (key) {
       case "undo":
         if (!history.length || state.phase === "report") return;
+        dawn = false;
         state = history.pop();
         swap = 0;
         remaining = 90;
@@ -1167,6 +1452,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       case "unlock":
         $("curtain").hidden = true;
         $("judge-app").hidden = false;
+        publishCue();
         tick();
         return;
       case "clear":
@@ -1238,6 +1524,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       }
       case "raceBoom":
       case "explode":
+        if (key === "explode" && !["discussion", "runoffWords"].includes(state.phase)) return;
         if (key === "raceBoom" && state.phase !== "election" &&
             !(state.phase === "ballot" && state.poll === "election" && state.pk && !Object.keys(state.votes).length)) return;
         act(() => {
@@ -1327,7 +1614,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   });
   document.addEventListener("input", event => {
     const input = event.target;
-    if (digital || state.phase !== "setup" || input.readOnly) return;
+    if (pause || digital || state.phase !== "setup" || input.readOnly) return;
     if (input.dataset.player) state.names[num(input.dataset.player)-1] = input.value.trim();
     else if (["judge","event_id"].includes(input.dataset.field)) state[input.dataset.field] = input.value.trim();
     else return;
@@ -1339,16 +1626,24 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && !["report","setup"].includes(state.phase)) mask();
+    publishCue();
   });
   setInterval(tick, 250);
   state = fresh();
   if (digital) {
+    // Only the embedding judge frame can control the electronic round.
+    window.addEventListener("message", event => {
+      if (window.parent === window || event.source !== window.parent ||
+          event.data?.type !== "club-pause" || typeof event.data.paused !== "boolean") return;
+      if (event.data.paused) holdGame();
+      else if (pause) resumeGame();
+    });
     // The bridge supplies the authorized server snapshot only on first mount.
     // Later acknowledgements must not reset unsent input or the running timer.
     $("judge-app").hidden = true;
     window.clubRestore = snapshot => {
       delete window.clubRestore;
-      $("judge-app").hidden = false;
+      $("judge-app").hidden = Boolean(pause);
       restore(snapshot);
       draw();
     };

@@ -26,7 +26,7 @@ def _next_day():
     return today + timedelta(days=(5 - today.weekday()) % 7 or 7)
 
 
-def _demo(mode, size=12, election=True):
+def _demo(mode, size=12, election=True, practice=None):
     """One disposable club per mode and session. Never access configured storage."""
     owner = Identity("", secrets.token_urlsafe(32))
     names = "青禾 南风 栗子 小满 墨墨 年糕 松子 阿七 橘子 初九 小舟 阿白 阿岚 我".split()
@@ -67,6 +67,11 @@ def _demo(mode, size=12, election=True):
               "青禾": people[0], "席位": [people[-1], *people[:size - 1]]}
     if mode != "paper":
         eid = _deal_example(club, actors, mode, election)
+        if practice and mode == "auto":
+            from service.club_practice import choose_role
+            rid = club.store.read()["events"][eid]["round_id"]
+            choose_role(club, eid, rid, practice)
+            actors["练习"] = practice
     return club, actors, eid
 
 
@@ -122,9 +127,9 @@ def _settings(key, event=None, *, title="玩家人数"):
     return size, (size >= 10 if choice.startswith("随人数") else choice == "开启")
 
 
-def _reset_example(mode, size, election):
+def _reset_example(mode, size, election, practice=None):
     ss = st.session_state
-    ss.club_examples[mode] = _demo(mode, size, election)
+    ss.club_examples[mode] = _demo(mode, size, election, practice)
     ss.setdefault("club_sample_settings", {})[mode] = dict(size=size, election=election)
     ss.pop("club_active_example", None)
     ss.pop("club_public_screen", None)
@@ -144,8 +149,19 @@ def _example():
             st.caption("重开仅替换当前模式的示例，不影响正式对局。")
             with st.form("sample_config_" + mode):
                 size, election = _settings("sample_" + mode, ss.get("club_sample_settings", {}).get(mode))
+                role = None
+                if mode == "auto":
+                    options = ["全流程体验", *dict.fromkeys(roles_for(12))]
+                    current = sample[1].get("练习") if sample else None
+                    choice = st.selectbox("指定身份体验", options, index=options.index(current) if current else 0,
+                                          key="club_practice_role")
+                    role = None if choice == options[0] else choice
+                    st.caption("指定身份后固定在 01 号，其他人由系统模拟。守卫仅限 11、12 人。")
                 if st.form_submit_button("按此配置重开示例"):
-                    _reset_example(mode, size, election)
+                    if role and role not in roles_for(size):
+                        st.warning("这套板子没有守卫，请改选 11 人或 12 人。")
+                    else:
+                        _reset_example(mode, size, election, role)
     if mode not in ss.club_examples:
         ss.club_examples[mode] = _demo(mode)
     club, people, eid = ss.club_examples[mode]
@@ -167,6 +183,10 @@ def _example():
             on_change=lambda: ss.pop("club_hosting", None), label_visibility="collapsed",
         )
         who = people[perspective]
+    elif mode == "auto" and people.get("练习"):
+        who = people["席位"][0]
+    elif mode == "auto" and people.get("练习"):
+        who = people["席位"][0]
     elif mode == "auto" and ss.get("club_hosting") == eid:
         # The fragment owns the selector while playing. Navigation outside it
         # still uses the selected participant, even after a manual seat change.
@@ -788,6 +808,41 @@ def _judge(club, who, eid, e):
     _judge_panel(club, who, eid, e)
 
 
+@st.fragment(run_every=1.5)
+def _judge_break(club, who, eid, rid, paused, requested, overdue):
+    """Keep the iframe and draft mounted between changes to the shared pause state."""
+    try:
+        view = table_view(club, who, eid, rid)
+        if (view["stage"] != "judge" or view["paused"] != paused
+                or view["break_state"]["requested"] != requested
+                or view["break_state"]["overdue"] != overdue):
+            st.rerun()
+        rest = view["break_state"]
+        if rest["requested"]:
+            st.info("有玩家匿名申请暂停。")
+        if paused:
+            left = rest["remaining"]
+            text = "等待继续" if left is None else f"{left // 60:02d}:{left % 60:02d}"
+            st.info("休息时间已到，请确认人员到齐。" if rest["overdue"] else "中场休息 · " + text)
+        def act(action, minutes=None):
+            table_action(club, who, eid, rid, view["token"], action, minutes)
+            st.rerun()
+        scope = "judge_break_" + _snapshot([rid, view["token"]])
+        with st.container(horizontal=True, vertical_alignment="center", key=scope):
+            if not paused or rest["remaining"] is not None:
+                with st.popover("延长休息" if paused else "暂停对局"):
+                    for minutes in (1, 3, 5, 10, None):
+                        if st.button(f"{minutes} 分钟" if minutes else "手动恢复",
+                                     key=scope + str(minutes), width="stretch"):
+                            act("extend" if paused else "pause", minutes)
+            if paused and st.button("继续对局", key=scope + "_resume"):
+                act("resume")
+            if rest["requested"] and st.button("忽略", key=scope + "_ignore"):
+                act("dismiss_pause")
+    except (PermissionError, ValueError, ClubStoreError):
+        st.warning("牌桌状态已变化，请刷新后核对。")
+
+
 def _judge_panel(club, who, eid, e):
     # Scope every confirmation, upload and component to this exact event and roster.
     context = eid + "_" + _snapshot(e)
@@ -824,10 +879,16 @@ def _judge_panel(club, who, eid, e):
             seed = judge_seed(club, who, eid, e["round_id"])
             st.caption("仅本局法官能看全桌身份，请勿投屏。")
             rid = e["round_id"]
+            live = table_view(club, who, eid, rid)
+            rest = live["break_state"]
+            _judge_break(club, who, eid, rid, live["paused"], rest["requested"], rest["overdue"])
             report = judge_widget(
                 seed, "club_judge_" + context, draft=judge_draft(club, who, eid, rid),
+                paused=live["paused"], requested=rest["requested"], overdue=rest["overdue"],
                 on_draft=lambda draft: judge_draft(club, who, eid, rid, draft),
             )
+            if live["paused"]:
+                return
         else:
             seed = dict(event_id=eid, judge=who.name, players=e["roster"],
                         board=board_name(len(e["roster"])), election=e.get("election", True))

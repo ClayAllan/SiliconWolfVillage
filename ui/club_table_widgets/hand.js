@@ -3,11 +3,11 @@
 export default function ({parentElement, data, setTriggerValue}) {
   const root = parentElement.querySelector(".table-widget");
   if (ArrayBuffer.isView(data) || data instanceof ArrayBuffer) data = JSON.parse(new TextDecoder().decode(data));
-  const {remaining, progress, ...layout} = data;
-  const signature = JSON.stringify(layout);
+  const {remaining, progress, rest = {}, ...layout} = data;
+  const signature = JSON.stringify({...layout, rest:{...rest, remaining:null}});
   // Keep the original DOM during timer-only refreshes. Replacing a pressed
   // card, a keyboard focus target or a confirmation on each tick loses input.
-  if (root._hand?.signature === signature) return root._hand.connect(remaining, setTriggerValue, progress);
+  if (root._hand?.signature === signature) return root._hand.connect(remaining, setTriggerValue, progress, rest.remaining);
   const previous = root._hand?.scope === data.scope ? root._hand : null;
   const state = root._hand = {
     signature, scope:data.scope, seen:previous?.seen || false, choices:previous?.choices || new Map(),
@@ -31,6 +31,8 @@ export default function ({parentElement, data, setTriggerValue}) {
   try { manualOnly = sessionStorage.getItem(privacyKey) === "1"; } catch { /* blocked storage */ }
   const privateSeat = !!data.seat && !!data.back;
   const wrap = node("div", "village " + (data.night ? "night" : "day"));
+  const dimKey = "swv.club.dimNight";
+  try { wrap.classList.toggle("dim", sessionStorage.getItem(dimKey) === "1"); } catch {}
   wrap.classList.toggle("demo", !!data.demo);
   wrap.classList.toggle("screen", !!data.public);
   wrap.dataset.phase = data.phase;
@@ -46,6 +48,9 @@ export default function ({parentElement, data, setTriggerValue}) {
   const note = node("div", "hint");
   note.setAttribute("role", "status");
   const panel = node("div", "commands");
+  const blast = node("div", "blast");
+  const identity = node("div", "role-detail");
+  const restClock = node("div", "rest-clock");
   const instruction = node("div", "guide");
   instruction.setAttribute("role", "status");
   const history = node("div", "history");
@@ -61,6 +66,8 @@ export default function ({parentElement, data, setTriggerValue}) {
   let dismissal;
   const number = n => String(n).padStart(2, "0");
   const result = data.result;
+  const info = data.roleInfo;
+  const myTurn = data.actions.some(a => a.action !== "explode");
   const canAct = data.actions.length > 0;
   const hasPrompt = canAct || result || (data.phase === "witch" && !data.submitted && data.notes?.length);
   const autoOpen = data.playing && !manualOnly && hasPrompt;
@@ -131,9 +138,15 @@ export default function ({parentElement, data, setTriggerValue}) {
       const portrait = node("div", "ct-avatar");
       portrait.dataset.n = n;
       portrait.append(node("small", "", n));
-      // Never expose an earlier inspection when this night's result opens.
-      const currentCheck = result?.kind === "seer" && result.target === n;
-      const mark = state.open && (state.manual || data.phase === "wolf" || currentCheck) && data.marks?.[n];
+      const wolf = state.open && info?.wolves?.find(w => w.seat === n);
+      const mark = state.open && (wolf ? "狼队" :
+        info?.previous === n ? "昨守" : info?.kill === n ? "刀口" :
+        (state.manual || info?.kind === "seer" || data.phase === "wolf" ||
+          (result?.kind === "seer" && result.target === n)) && data.marks?.[n]);
+      if (n === data.seat) {
+        tile.classList.add("mine");
+        tile.classList.toggle("acting", !!state.open && myTurn);
+      }
       if (status.includes("警长")) portrait.append(node("i", "sheriff", "警"));
       if (mark) {
         const team = mark === "狼队";
@@ -141,14 +154,18 @@ export default function ({parentElement, data, setTriggerValue}) {
         const badge = node("i", "mark" + (mark === "好人" ? " good" : ""), mark);
         if (team) {
           badge.prepend(node("span", "claw"));
-          if (tile.hasAttribute("aria-label")) tile.setAttribute("aria-label", tile.getAttribute("aria-label") + " · 狼队友");
+          const label = n === data.seat ? "自己 · 狼人" : wolf?.lastNight ? "狼队友 · 最后一夜" : "狼队友";
+          if (tile.hasAttribute("aria-label")) tile.setAttribute("aria-label", tile.getAttribute("aria-label") + " · " + label);
+          badge.title = label;
+          if (wolf?.lastNight) tile.classList.add("last-wolf");
         }
         portrait.append(badge);
       }
       if (state.open && result?.kind === "wolf" && result.target === n) tile.classList.add("locked-target");
       if (["已就绪","已阅"].includes(status)) portrait.append(node("i", "ready", "✓"));
       if (style.includes("speaking")) portrait.append(node("i", "wave", "▮▍▮"));
-      tile.append(portrait, node("b", "", name));
+      const displayName = data.demo && name === "我" && n !== data.seat ? "发起人" : name;
+      tile.append(portrait, node("b", "", n === data.seat && displayName !== "我" ? "我·" + displayName : displayName));
       if (status) tile.append(node("span", "sr", status));
       board.append(tile);
     }
@@ -184,7 +201,16 @@ export default function ({parentElement, data, setTriggerValue}) {
       label.append(box, node("strong", "", "隐私保护模式"));
       items.push(label, node("p", "", "开启后，轮到你时需点「本席操作」。默认自动显示，请遮好屏幕。"));
     }
-    if (data.controller && data.stage === "playing") items.push(button("暂停对局", "wide", () => send("pause", null)));
+    const dim = node("label", "privacy"), box = node("input");
+    box.type = "checkbox";
+    box.checked = wrap.classList.contains("dim");
+    box.onchange = () => {
+      wrap.classList.toggle("dim", box.checked);
+      try { sessionStorage.setItem(dimKey, box.checked ? "1" : "0"); } catch {}
+    };
+    dim.append(box, node("strong", "", "夜间暗光模式"));
+    items.push(dim);
+    if (data.controller && data.stage === "playing") items.push(button("暂停对局", "wide", () => breaks(false)));
     items.push(node("p", "", "按住看牌，松手盖牌。切到后台会隐藏私人信息。"));
     showSheet("牌桌设置", ...items);
   }
@@ -196,6 +222,9 @@ export default function ({parentElement, data, setTriggerValue}) {
     state.choices.clear();
     state.mode = null;
     panel.replaceChildren();
+    identity.replaceChildren();
+    blast.replaceChildren();
+    wrap.classList.remove("may-blast");
     history.replaceChildren();
     instruction.classList.remove("submitted");
     shield.hidden = true;
@@ -207,14 +236,50 @@ export default function ({parentElement, data, setTriggerValue}) {
   }
   function privacyTimer(reset=true) {
     clearTimeout(privacyDelay);
+    if (info?.kind === "wolf" || result?.kind === "seer" || result?.kind === "hunter") return;
     if (!state.open || (!state.manual && !data.night && data.phase !== "death")) return;
     if (reset || !state.until) state.until = Date.now() + 20000;
     privacyDelay = setTimeout(hide, Math.max(0, state.until - Date.now()));
   }
+  function breaks(extend) {
+    hide();
+    const options = node("div", "break-options");
+    for (const n of [1,3,5,10,null]) {
+      const label = n ? n + " 分钟" : "手动恢复";
+      options.append(button(label, n === 3 ? "primary" : "", () => send(extend ? "extend" : "pause", n)));
+    }
+    showSheet(extend ? "延长休息" : "暂停对局", options, node("p", "", "时间到只提醒，由主持人确认继续。"));
+  }
+  function roleDetail() {
+    identity.replaceChildren();
+    if (myTurn) identity.append(node("strong", "turn-label",
+      data.speaker === data.seat ? "轮到你发言了" : "轮到你了 · " + number(data.seat) + " 号"));
+    if (!info) return;
+    if (info.kind === "wolf") {
+      const pack = node("div", "pack-count", "狼队存活 " + info.alive + " / " + info.total);
+      const last = info.wolves.find(w => w.lastNight);
+      if (last) pack.append(node("div", "", number(last.seat) + " 号 · 最后一夜"));
+      identity.append(pack);
+    } else if (info.kind === "seer" && info.checks.length) {
+      const checks = new Map(info.checks.map(c => [c.target, c.camp]));
+      const wolves = [...checks.values()].filter(v => v === "狼人").length;
+      const recap = node("details", "checks");
+      recap.append(node("summary", "", "已验 " + checks.size + " 人 · " + (checks.size - wolves) + " 好 " + wolves + " 狼"));
+      for (const c of info.checks) recap.append(node("div", "", "第 " + c.round + " 夜 · " + number(c.target) + " 号 · " + c.camp));
+      identity.append(recap);
+    } else if (info.kind === "witch") {
+      const bottles = node("div", "bottles");
+      for (const [id,label] of [["antidote","解药"],["poison","毒药"]])
+        bottles.append(node("span", id + (info[id] ? "" : " used"), label + (info[id] ? " ×1" : " 已用")));
+      identity.append(bottles);
+    } else if (info.kind === "guard" && info.previous) {
+      identity.append(node("div", "", "昨夜守护 " + number(info.previous) + " 号 · 不可连守"));
+    }
+  }
   function send(action, value) {
     if (pending || document.hidden || state !== root._hand) return;
     pending = true;
-    hide();
+    if (action !== "wolf") hide();
     note.textContent = "正在提交…";
     for (const b of wrap.querySelectorAll("button")) b.disabled = true;
     state.trigger("move", {action, value});
@@ -223,7 +288,8 @@ export default function ({parentElement, data, setTriggerValue}) {
       pending = false;
       for (const b of wrap.querySelectorAll("button")) b.disabled = false;
       if (confirm) confirm.disabled = !state.seen;
-      paintSeats();
+      if (state.open) open(state.manual);
+      else paintSeats();
       note.textContent = "请先核对进度，再决定是否重试。";
     }, 6000);
   }
@@ -233,14 +299,16 @@ export default function ({parentElement, data, setTriggerValue}) {
     const selectedValue = () => state.choices.get(spec.action) ?? null;
     const commit = button(spec.label, "primary", () => {
       const value = selectedValue();
+      const prior = spec.action === "seer" && info?.checks?.find(c => c.target === value);
       const check = {
         explode: "确认自爆",
         shoot: value ? "确认向 " + value + " 号开枪" : "确认不开枪",
         transfer: value ? "确认将警徽交给 " + value + " 号" : "确认撕毁警徽",
-      }[spec.action];
+      }[spec.action] || (prior && "仍要查验 " + value + " 号");
       if (!check) return send(spec.action, value);
+      if (prior) instruction.textContent = "第 " + prior.round + " 夜已验为" + prior.camp + "，要再次查验吗？";
       // Keep cancel in place. A double tap cannot approve the second prompt.
-      for (const target of wrap.querySelectorAll("button.ct-seat, .commands button, .modes button")) target.disabled = true;
+      for (const target of wrap.querySelectorAll("button.ct-seat, .commands button, .modes button, .blast button")) target.disabled = true;
       commit.disabled = false;
       commit.removeAttribute("aria-label");
       commit.textContent = "取消";
@@ -284,6 +352,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     } else if (spec.action === "explode") {
       commit.className = "danger explode";
       commit.setAttribute("aria-label", spec.label);
+      commit.textContent = "狼人自爆";
     } else if (spec.action === "skip") {
       commit.className = "";
     }
@@ -315,6 +384,8 @@ export default function ({parentElement, data, setTriggerValue}) {
     peek.textContent = manual ? "隐藏本席操作" : "本席操作";
     peek.setAttribute("aria-expanded", String(manual));
     shield.hidden = manual;
+    roleDetail();
+    blast.replaceChildren();
     panel.replaceChildren();
     history.replaceChildren();
     paintSeats();
@@ -350,8 +421,9 @@ export default function ({parentElement, data, setTriggerValue}) {
     }
     for (const spec of visible) {
       if (special.has(spec.action) && spec !== current) continue;
-      panel.append(actionPanel(spec));
+      (spec.action === "explode" ? blast : panel).append(actionPanel(spec));
     }
+    wrap.classList.toggle("may-blast", !!blast.children.length);
     privacyTimer(!restore);
   }
 
@@ -388,14 +460,23 @@ export default function ({parentElement, data, setTriggerValue}) {
     setTimeout(() => summary.remove(), 5500);
   }
   center.append(emblem, phase);
+  if (data.stage === "paused") center.append(restClock);
+  if (rest.requested && data.controller) {
+    const req = node("div", "request");
+    req.append(node("strong", "", "有玩家申请暂停"),
+      button("同意 3 分钟", "primary", () => send("pause", 3)),
+      button("其他时长", "", () => breaks(false)), button("忽略", "", () => send("dismiss_pause", null)));
+    center.prepend(req);
+  }
   if (data.stage === "seating" && data.canSit) {
     center.append(node("p", "guide", data.ready ? "已就绪 · " + data.seat + " 号" :
       data.seat ? "已选 " + data.seat + " 号 · 可换空位" : "点两侧空位入座"));
     if (data.seat) center.append(button(data.ready ? "取消就绪" : "确认座位", "primary wide",
       () => send(data.ready ? "unready" : "ready", null)));
   }
-  if (data.stage === "paused" && data.controller) {
+  if (data.stage === "paused" && data.controller && rest.phase === "rest") {
     center.append(button("继续对局", "primary wide", () => send("resume", null)));
+    if (rest.remaining != null) center.append(button("延长休息", "wide", () => breaks(true)));
   }
   if (privateSeat && data.stage === "cards") {
     hold.classList.add("deal");
@@ -407,7 +488,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     else center.append(node("div", "guide", "已确认身份"));
   } else if (privateSeat) dock.append(hold);
   if (data.playing) {
-    center.append(history, instruction, panel, shield);
+    center.append(identity, history, instruction, panel, shield);
     dock.append(peek);
     center.addEventListener("click", () => privacyTimer());
     center.addEventListener("keydown", () => privacyTimer());
@@ -419,12 +500,22 @@ export default function ({parentElement, data, setTriggerValue}) {
       showSheet("公开记录", ...lines.map(t => node("p", "", t)));
     }));
   }
-  if ((privateSeat && data.automatic) || (data.controller && data.stage === "playing")) {
+  if (privateSeat || (data.controller && data.stage === "playing")) {
     dock.append(button("设置", "", settings));
   }
   center.append(note);
   const field = node("div", "field");
-  field.append(sky, board, center, sheet);
+  field.append(sky, board, center, blast, sheet);
+  if (!data.public && ["playing","judge"].includes(data.stage) && (data.controller || rest.can_request)) {
+    const quick = button("Ⅱ", "quick-break", () => {
+      if (data.controller) return breaks(false);
+      hide();
+      showSheet("申请暂停", node("p", "", "仅向主持人匿名提示，等待同意后再休息。"),
+        button("匿名申请暂停", "primary wide", () => send("request_pause", null)));
+    });
+    quick.setAttribute("aria-label", data.controller ? "快捷暂停" : "申请暂停");
+    field.append(quick);
+  }
   wrap.append(field, dock);
   wrap.onkeydown = e => { if (e.key === "Escape") hide(); };
   shield.hidden = true;
@@ -433,9 +524,11 @@ export default function ({parentElement, data, setTriggerValue}) {
   root.replaceChildren(wrap);
 
   const obscured = () => { if (document.hidden) hide(); };
-  state.connect = (seconds, trigger, count) => {
+  state.connect = (seconds, trigger, count, restSeconds) => {
     clearTimeout(dismissal);
     state.trigger = trigger;
+    if (data.stage === "paused") restClock.textContent = restSeconds == null ? "手动恢复" :
+      number(Math.floor(restSeconds / 60)) + ":" + number(restSeconds % 60);
     meter.hidden = !count;
     if (count) {
       const label = ["join","withdraw"].includes(data.phase) ? "已选择" : "已投票";
@@ -465,5 +558,5 @@ export default function ({parentElement, data, setTriggerValue}) {
       }, 0);
     };
   };
-  return state.connect(remaining, setTriggerValue, progress);
+  return state.connect(remaining, setTriggerValue, progress, rest.remaining);
 }

@@ -201,6 +201,51 @@
 .privacy {min-height:48px;justify-content:flex-start;cursor:pointer}
 .privacy input {width:20px;height:20px;accent-color:#8ddcc5}
 .sheet-head button {min-width:60px}
+.village.night.dim {filter:brightness(.62) saturate(.78)}
+.table-widget .village .quick-break {
+    position:absolute;top:5px;right:calc(var(--edge) + 3px);z-index:1;
+    width:40px;min-height:38px;padding:0;border-radius:13px;
+    background:#102536ed;color:#ffde9e;font-weight:800;letter-spacing:2px
+}
+.village .field:has(.quick-break) .center {max-height:calc(100% - 88px)}
+.village .blast:empty {display:none}
+.village .blast {
+    position:absolute;bottom:7px;left:var(--edge);right:var(--edge);
+    max-width:310px;margin:auto
+}
+.village.may-blast .field .center {max-height:calc(100% - 108px)}
+.village .blast .action {flex-wrap:nowrap}
+.village .blast button {flex:1}
+.village .blast button.wide {flex:1.6}
+.table-widget .village .ct-seat.mine.pack .ct-avatar {border-color:#ffe495;outline-color:#dc4547}
+.table-widget .village button.ct-seat.mine.acting:disabled {opacity:1}
+.village .ct-seat.mine.acting {background:#674b2a70;border-color:#ffda90}
+.village .ct-seat.mine.acting b {color:#ffe2a4;font-weight:700}
+.village .ct-seat.mine.acting .ct-avatar {box-shadow:0 0 0 3px #c08a40,0 0 18px #ffd685a1}
+.village .ct-seat.pack.out .ct-avatar {opacity:.7;filter:grayscale(.7);animation:none}
+.village .ct-seat.pack.last-wolf .ct-avatar {outline-style:dashed;filter:none;opacity:1}
+.village .turn-label,.village .up-label,.village .pack-count {
+    display:block;color:#ffdfa1;font-weight:700;letter-spacing:.03em;margin:4px auto
+}
+.village .pack-count {color:#ffb2aa}
+.village .up-label,.village .checks {color:#b4e0da;font-size:13px}
+.village .up-next .ct-avatar {outline:1px dashed #9fded7;outline-offset:2px}
+.village .checks summary {cursor:pointer;padding:6px 0}
+.village .bottles,.village .request {display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.village .bottles span {font-size:12px;background:#165446;border-radius:8px;color:#caffed;padding:3px 5px}
+.village .bottles .poison {background:#483564;color:#e8d7ff}
+.village .bottles .used {opacity:.65;text-decoration:line-through}
+.village .request {padding:6px 0 12px;border-bottom:1px solid #d0b87a55;margin-bottom:10px}
+.village .request strong {width:100%;color:#ffdf9d}
+.village .request button {flex:1 1 auto}
+.village .break-options {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.village .break-options button:last-child {grid-column:1/-1}
+.village .rest-clock {color:#ffdf9d;font:600 25px/1.8 var(--st-font,sans-serif);font-variant-numeric:tabular-nums}
+.village .rest-clock ~ button {margin-top:6px}
+@media(prefers-reduced-motion:no-preference) {
+    .village .mine.acting .ct-avatar {animation:my-turn 1.5s ease-in-out infinite alternate}
+    @keyframes my-turn {to {filter:drop-shadow(0 0 6px #ffcf7f)}}
+}
 @media(max-height:740px),(max-width:360px) {
     .village .center {padding:9px 6px}
     .village .orb {width:26px;height:26px;margin:3px auto 6px}

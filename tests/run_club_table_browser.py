@@ -191,13 +191,18 @@ def exercise(browser, url):
     expect(button(public, "本席操作")).to_have_count(0)
     for page in (member, public):
         expect(button(page, "暂停对局")).to_have_count(0)
-    button(creator, "设置").click()
-    button(creator, "暂停对局").click()
+    button(member, "申请暂停").click()
+    button(member, "匿名申请暂停").click()
+    expect(public.locator(".request")).to_have_count(0)
+    button(creator, "同意 3 分钟").click()
     expect(button(creator, "重播口令")).to_be_disabled()
     for page in (member, public):
         phase(page, "已暂停")
         expect(button(page, "本席操作")).to_have_count(0)
+    plays(creator, "closing")
     button(creator, "继续对局").click()
+    plays(creator, "rest")
+    plays(creator, "resuming")
     for page in (guard, wolf, public):
         phase(page, "第1夜 · 守卫")
     expect(button(guard, "空守")).to_be_visible()
@@ -220,6 +225,8 @@ def exercise(browser, url):
     phase(public, "第1夜 · 狼人", timeout=25000)
     phase(wolf, "第1夜 · 狼人")
     plays(creator, "wolf")
+    plays(creator, "fxWolf")
+    plays(creator, "guardOff")
     assert creator.evaluate("window.played").count(offsets["guard"][0]) == 2
     # Simulate a mobile browser waking up. The cached turn must not be read
     # back before a server refresh, even if the turn happens to be unchanged.
@@ -238,7 +245,8 @@ def exercise(browser, url):
         button(wolf, "本席操作").click()
     wolf.get_by_text("狼队行动席位", exact=False).wait_for()
     expect(button(wolf, "确认落刀")).to_be_disabled()
-    expect(wolf.locator(".pack .mark .claw")).to_have_count(3)
+    expect(wolf.locator(".pack .mark .claw")).to_have_count(4)
+    expect(wolf.locator(".mine.pack.acting")).to_have_count(1)
     expect(public.locator(".mark")).to_have_count(0)
     wolf.locator('button[data-seat="8"]').click()
     button(wolf, "确认落刀").click()
@@ -308,7 +316,7 @@ def exercise_board(browser):
         assert abs(boxes[i]["y"] - boxes[11-i]["y"]) < 1
         if i:
             assert boxes[i-1]["y"] < boxes[i]["y"]
-    expect(seat(1)).to_have_text("1<i>甲</i>")
+    expect(seat(1)).to_have_text("1我·<i>甲</i>")
     seat(3).tap()
     private = page.get_by_text("仅自己可见")
     expect(private).to_have_count(0)
@@ -376,6 +384,18 @@ def exercise_board(browser):
     show(action("explode", "自爆"), night=False, phase="speech", scope="speaking", speaker=2)
     expect(button(page, "自爆")).to_be_visible()
 
+    show(action("explode", "自爆"), night=False, phase="exile_pk", scope="pk", speaker=2)
+    expect(page.locator(".blast .explode")).to_be_visible()
+    expect(page.locator(".mine.acting")).to_have_count(0)
+    show(action("seer", "确认查验", (3, "3号")), phase="seer", scope="later",
+         roleInfo={"kind": "seer", "checks": [{"round": 1, "target": 3, "camp": "好人"}]},
+         marks={"3": "好人"})
+    expect(page.locator(".mark")).to_have_text("好人")
+    seat(3).tap()
+    button(page, "确认查验").tap()
+    expect(page.locator(".guide")).to_contain_text("第 1 夜已验为好人")
+    button(page, "仍要查验 3 号").tap()
+    move("seer", 3)
     show(action("wolf", "确认落刀", (2, "2号"), (0, "空刀")), marks={"3": "狼队"})
     expect(page.locator(".pack .claw")).to_have_count(1)
     expect(page.get_by_text("意向", exact=False)).to_have_count(0)

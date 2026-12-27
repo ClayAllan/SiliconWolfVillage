@@ -95,7 +95,10 @@ def _stage(view, public):
     elif stage == "playing":
         title, prompt = game["title"], game["prompt"]
     elif stage == "paused":
-        title, prompt = "已暂停", "等待组织者继续对局"
+        rest = view.get("break_state", {})
+        title = "已暂停"
+        prompt = {"closing": "请保持闭眼，放下手机", "resuming": "请全员闭眼，等待口令"}.get(
+            rest.get("phase"), "时间已到，请等主持人确认" if rest.get("overdue") else "中场休息 · 等待继续")
     else:
         title = game["winner"] + "获胜" if game.get("winner") else "本局结束"
         badge = f"{size} 人 · {board_name(size)}" + (f" · 第 {game['round']} 天" if game.get("round") else "")
@@ -123,7 +126,8 @@ def _hand(view, key, submit, public, can_sit, demo):
     actions = game.get("actions", [])
     sitting = not public and can_sit and stage["stage"] == "seating"
     ready = sitting and seat in view["ready"]
-    controller = not public and view["controller"] and stage["stage"] in ("playing", "paused")
+    controller = not public and view["controller"] and stage["stage"] in ("playing", "paused", "judge")
+    rest = view.get("break_state", {})
     result = _widget("hand")(
         key=key + "_hand",
         data={
@@ -133,7 +137,8 @@ def _hand(view, key, submit, public, can_sit, demo):
             "playing": bool(game), "controller": controller, "public": public,
             "private": game.get("private", []), "actions": actions,
             "notes": game.get("notes", []), "marks": game.get("marks", {}),
-            "result": game.get("result"),
+            "result": game.get("result"), "roleInfo": game.get("role_info"),
+            "rest": rest,
             "seats": [] if view.get("archived") else _seat_rows(view),
             "submitted": bool(game.get("submitted")), "canSit": sitting, "ready": ready,
             "automatic": view["mode"] == "auto",
@@ -147,6 +152,10 @@ def _hand(view, key, submit, public, can_sit, demo):
     # projection here and recheck permissions and the table token under lock.
     if isinstance(move, Mapping) and set(move) == {"action", "value"}:
         action, value = move["action"], move["value"]
+        if controller and action in ("pause", "extend") and (
+                value is None or type(value) is int and value in (1, 3, 5, 10)):
+            submit(action, value)
+            return
         if sitting and not ready and action == "seat" and type(value) is int and 1 <= value <= len(view["seats"]):
             if not view["seats"][value - 1]:
                 submit("seat", value)
@@ -158,7 +167,8 @@ def _hand(view, key, submit, public, can_sit, demo):
             if sitting and seat and action == ("unready" if ready else "ready"):
                 submit(action)
                 return
-            if controller and action == ("resume" if view["paused"] else "pause"):
+            if (controller and action in ("resume", "dismiss_pause")) or (
+                    action == "request_pause" and rest.get("can_request")):
                 submit(action)
                 return
         for spec in actions:
@@ -200,9 +210,16 @@ def _pin_seat():
         ss.club_follow = False
 
 
-def _demo_actor(club, eid, rid, players):
+def _demo_actor(club, eid, rid, players, practice=None):
     """Only the disposable example may move the viewer to another hand."""
     ss = st.session_state
+    if practice:
+        from service.club_practice import practice_step
+        with st.container(horizontal=True, vertical_alignment="center", key="club_practice_bar"):
+            st.caption(f"练习 · {practice}　01 号 · 其余自动")
+            fast = st.toggle("快速体验", key="club_fast")
+        practice_step(club, eid, rid, fast=fast)
+        return players[0]
     labels = [f"{i:02} 号 · {p.name}" for i, p in enumerate(players, 1)]
     ss.setdefault("club_follow", True)
     with st.container(horizontal=True, vertical_alignment="center", key="club_follow_bar"):
@@ -221,11 +238,13 @@ def _demo_actor(club, eid, rid, players):
             ss.setdefault("club_trial_seat", labels[current])
             selected = st.selectbox("切换模拟视角", labels, key="club_trial_seat",
                                     label_visibility="collapsed")
+    # Keep the subsequent audio widget at the same position when pinning a seat.
+    shortcut = st.empty()
     if not follow:
         def jump():
             if actor:
                 ss.club_trial_seat = labels[actor - 1]
-        st.button("切到待操作座位", width="stretch", disabled=actor is None, on_click=jump)
+        shortcut.button("切到待操作座位", width="stretch", disabled=actor is None, on_click=jump)
     ss.club_demo_actor = players[labels.index(selected)]
     return ss.club_demo_actor
 
@@ -240,7 +259,7 @@ def render_table(club, who, eid, event, demo, public=False):
         if sample and auto and not public:
             example = st.session_state.get("club_examples", {}).get("auto")
             if example and example[0] is club and example[2] == eid:
-                who = _demo_actor(club, eid, round_id, example[1]["席位"])
+                who = _demo_actor(club, eid, round_id, example[1]["席位"], example[1].get("练习"))
         view = table_view(club, who, eid, round_id, public=public)
     except PermissionError:
         st.warning("当前账号无法查看本场，请返回约局并刷新。")
@@ -265,6 +284,8 @@ def render_table(club, who, eid, event, demo, public=False):
             return
         try:
             table_action(club, who, eid, round_id, view["token"], action, value)
+            if action == "request_pause":
+                st.toast("已匿名申请，请等主持人确认再休息。")
             if not sample and action.startswith("game:"):
                 st.toast("已提交", icon="✅", duration="short")
             # This callback runs on a component interaction. Immediately

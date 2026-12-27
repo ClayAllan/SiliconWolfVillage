@@ -183,6 +183,15 @@
 - **Limits:** Follow pending seats and shorten waits only in the synthetic example. No change to real player visibility, retention, online play or saves.
 - **Evidence:** Owner confirmed both the death sequence and board/compatibility choices for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104). Extends DEC-018 without removing personal confirmations.
 
+### DEC-020 — In-person pauses, role practice and self-destruct windows
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27 UTC
+- **Owner decision:** A living wolf may interrupt another seat’s speech, including exile PK. Voting, last words and pending death skills stay protected. The automatic table keeps the actor’s own wolf mark and the pack through the end of wolf action. The seer sees previous camps only. Never send private results to the public display or audio.
+- **Breaks:** Organizers may pause directly. Players can request a pause. Only a host resumes play. Keep private actions covered and preserve the current turn. On a paper table the human judge controls the local break.
+- **Practice:** Allow a selected role in the isolated automatic example. Simulate the other seats and retain the existing whole-table walkthrough. Never assign a requested role or automate a participant on a real table.
+- **Scope:** Apply cues, turn indicators and applicable controls to the in-person modes and their examples. No changes to the online engine, production credentials, club data format or retention. Owner confirmed these choices for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

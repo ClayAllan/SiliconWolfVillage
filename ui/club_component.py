@@ -1,5 +1,6 @@
 """Build the paper judge download and the private, embedded judge components."""
 
+from base64 import b64encode
 import json
 from pathlib import Path
 from functools import lru_cache
@@ -8,6 +9,7 @@ import streamlit.components.v2 as components
 
 from service.club_reports import parse_report
 from ui.club_portraits import portrait_css
+from ui.club_voice import _bank, sound_bank
 
 ROOT = Path(__file__).parent
 
@@ -18,7 +20,23 @@ def judge_html(seed=None):
     return _judge_source(seed)
 
 
-def _judge_source(seed):
+@lru_cache(maxsize=2)
+def _judge_audio(offline):
+    folder = ROOT / "club_table_widgets"
+    style = "\n".join((folder / f"{name}.css").read_text(encoding="utf-8")
+                      for name in ("widgets", "voice"))
+    widget = (folder / "voice.js").read_text(encoding="utf-8")
+    player = widget[widget.index("function mount(root)"):]
+    bridge = (folder / "judge_voice.js").read_text(encoding="utf-8")
+    config = {}
+    if offline:
+        audio, clips = _bank()
+        config = {"url": "data:audio/mpeg;base64," + b64encode(audio).decode("ascii"), "clips": clips}
+    return (f"<style>{style}</style><script>(() => {{\n{player}\n{bridge}\n"
+            f"window.clubSound({json.dumps(config)});\n}})();</script>")
+
+
+def _judge_source(seed, *, offline=True):
     template = (ROOT / "club_judge" / "index.html").read_text(encoding="utf-8")
     image = (ROOT / "assets" / "club_image.js").read_text(encoding="utf-8")
     payload = json.dumps(seed or {}, ensure_ascii=False).replace("<", r"\u003c").replace("&", r"\u0026")
@@ -26,6 +44,7 @@ def _judge_source(seed):
     if tag + "{}</script>" not in template or "<!--CLUB_BRIDGE-->" not in template:
         raise RuntimeError("法官助手资源缺失，请检查版本。")
     template = template.replace("/*CLUB_PORTRAITS*/", portrait_css())
+    template = template.replace("<!--CLUB_AUDIO-->", _judge_audio(offline))
     return template.replace(tag + "{}</script>", tag + payload + "</script>").replace(
         "<!--CLUB_BRIDGE-->", "<script>" + image + "</script>"
     )
@@ -43,13 +62,15 @@ def _declare(digital):
     )
 
 
-def judge_widget(seed, key, *, draft=None, on_draft=None):
+def judge_widget(seed, key, *, draft=None, on_draft=None, paused=False, overdue=False, requested=False):
     digital = "roles" in seed or "round_id" in seed
     if digital and not callable(on_draft):
         raise ValueError("电子牌法官台需要本场草稿服务。")
-    data = {"source": _judge_source(seed)}
+    data = {"source": _judge_source(seed, offline=False), "audio": sound_bank()}
     if digital:
         data["draft"] = draft
+        data["paused"] = paused
+        data["audio"].update(breakDue=overdue, requested=requested)
     result = _declare(digital)(
         data=json.dumps(data, ensure_ascii=False).encode("utf-8"), key=key,
         on_report_change=lambda: None, on_draft_change=lambda: None,

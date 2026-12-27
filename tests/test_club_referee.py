@@ -3,6 +3,7 @@
 import copy
 import unittest
 from random import Random
+from unittest.mock import patch
 
 from engine.club_boards import roles_for
 from engine.club_referee import Referee
@@ -169,12 +170,16 @@ class RefereeTests(unittest.TestCase):
         self.assertNotIn("刀口为6号", str(self.view(10)))
         self.assertFalse(self.actors("antidote"))
 
-    def test_late_empty_kill_is_visible_before_witch_and_cannot_be_changed(self):
+    @patch("engine.club_referee.randint", return_value=2)
+    def test_late_empty_kill_is_visible_before_witch_and_cannot_be_changed(self, delay):
         self.act(12, "guard", 0)
         self.advance()
         self.now += 40
         self.assertFalse(self.r.tick(self.now))
+        before = self.view()
         self.act(4, "wolf", 0)
+        self.assertEqual(self.view(), before)
+        delay.assert_called_once_with(2, 5)
         self.assertEqual(self.view(2)["result"], {"kind": "wolf", "target": 0})
         self.assertIn("狼队最终空刀", str(self.view(2)["private"]))
         self.assertFalse(self.r.tick(self.now + 2.99))
@@ -213,9 +218,12 @@ class RefereeTests(unittest.TestCase):
                          {"kind": "seer", "target": 5, "camp": "好人"})
         self.assertTrue(all(self.view(s)["result"] is None for s in [None, *SEATS] if s != 9))
         self.act(9, "ack_seer")
+        self.assertEqual(self.r.phase, "seer")
+        self.advance()
         self.assertEqual(self.r.phase, "hunter")
         self.assertEqual(self.actors("ack_hunter"), [11])
         self.assertEqual(self.view(11)["result"], {"kind": "hunter", "canShoot": False})
+        self.assertEqual(self.view(11)["role_info"], {"kind": "hunter", "canShoot": False})
         self.assertTrue(all(self.view(s)["result"] is None for s in [None, *SEATS] if s != 11))
         self.assertIn("查验5号，结果为好人", str(self.view(9)["private"]))
         for s, action, value in [(9, "ack_seer", None), (1, "ack_hunter", None),
@@ -226,11 +234,165 @@ class RefereeTests(unittest.TestCase):
         self.assertFalse(self.r.tick(self.now))
         self.assertEqual(self.view(11)["result"], {"kind": "hunter", "canShoot": False})
         self.act(11, "ack_hunter")
+        self.assertEqual(self.r.phase, "hunter")
+        self.advance()
         self.assertEqual(self.r.phase, "join")
         self.assertIsNone(self.view(11)["result"])
         self.assertIn("不能开枪", str(self.view(11)["private"]))
         self.elect()
         self.assertFalse(self.actors("shoot"))
+
+    def test_hidden_night_transition_draws_once_after_the_final_late_action(self):
+        for delay in (2, 5):
+            with self.subTest(delay=delay), patch("engine.club_referee.randint", return_value=delay) as choose:
+                self.r = Referee(BOARD, self.now)
+                self.now += 15
+                self.assertFalse(self.r.tick(self.now + 100))
+                with self.assertRaises(ValueError):
+                    self.act(1, "guard", 0)
+                choose.assert_not_called()
+                before = self.view()
+                observer = self.view(5)
+                self.act(12, "guard", 6)
+                self.assertEqual(self.view(), before)
+                self.assertEqual(self.view(5), observer)
+                self.assertEqual(self.view()["remaining"], 0)
+                self.assertIsNone(self.view()["progress"])
+                self.assertTrue(self.view(12)["submitted"])
+                with self.assertRaises(ValueError):
+                    self.act(12, "guard", 3)
+                self.assertFalse(self.r.tick(self.now + delay - .01))
+                self.assertFalse(self.r.tick(self.now + delay - .01))
+                self.assertTrue(copy.deepcopy(self.r).tick(self.now + delay))
+                self.now += delay
+                self.assertTrue(self.r.tick(self.now))
+                self.assertEqual(self.r.phase, "wolf")
+                self.now += 25
+                before = self.view()
+                self.act(2, "wolf", 8)
+                self.assertEqual(self.view(), before)
+                self.assertFalse(self.r.tick(self.now + max(3, delay) - .01))
+                self.now += max(3, delay)
+                self.assertTrue(self.r.tick(self.now))
+                self.assertEqual(self.r.phase, "witch")
+                self.now += 17
+                self.act(10, "skip")
+                self.assertFalse(self.r.tick(self.now + .99))
+                self.now += 1
+                self.assertTrue(self.r.tick(self.now))
+                self.assertEqual(self.r.phase, "seer")
+                self.now += 100
+                self.act(9, "seer", 1)
+                self.assertFalse(self.r.tick(self.now + 999))
+                self.assertEqual(choose.call_count, 2)
+                self.act(9, "ack_seer")
+                self.assertFalse(self.r.tick(self.now + delay - .01))
+                self.now += delay
+                self.assertTrue(self.r.tick(self.now))
+                self.assertEqual(self.r.phase, "hunter")
+                self.now += 100
+                self.act(11, "ack_hunter")
+                self.assertFalse(self.r.tick(self.now + delay - .01))
+                self.assertTrue(self.r.tick(self.now + delay))
+                self.assertEqual(self.r.phase, "join")
+                self.assertEqual(choose.call_count, 4)
+
+    def test_late_fast_demo_keeps_only_its_short_wolf_window(self):
+        self.r.fast_demo = True
+        with patch("engine.club_referee.randint") as choose:
+            self.now += 100
+            self.act(12, "guard", 7)
+            self.assertEqual(self.r.phase, "wolf")
+            self.now += 100
+            self.act(2, "wolf", 4)
+            self.assertFalse(self.r.tick(self.now + 1.99))
+            self.now += 2
+            self.assertTrue(self.r.tick(self.now))
+            self.assertEqual(self.r.phase, "witch")
+            self.now += 100
+            self.act(10, "skip")
+            self.now += 100
+            self.act(9, "seer", 8)
+            self.assertEqual(self.r.phase, "seer")
+            self.act(9, "ack_seer")
+            self.now += 100
+            self.act(11, "ack_hunter")
+            self.assertEqual(self.r.phase, "join")
+            choose.assert_not_called()
+
+    def test_only_eligible_phones_get_the_current_night_role_panel(self):
+        def visible_to(*owners):
+            self.assertIsNone(self.view()["role_info"])
+            self.assertEqual([s for s in SEATS if self.view(s)["role_info"]], list(owners))
+
+        visible_to(12)
+        self.assertEqual(self.view(12)["role_info"], {"kind": "guard", "previous": None})
+        self.act(12, "guard", 8)
+        self.assertIsNone(self.view(12)["role_info"]["previous"])
+        self.advance()
+        visible_to(1, 2, 3, 4)
+        pack = self.view(1)["role_info"]
+        self.assertEqual(pack["kind"], "wolf")
+        self.assertEqual((pack["total"], pack["alive"]), (4, 4))
+        self.assertEqual(pack["wolves"], [dict(seat=s, alive=True, lastNight=False) for s in SEATS[:4]])
+        pack["wolves"][0]["seat"] = 100
+        self.assertEqual(self.view(1)["role_info"]["wolves"][0]["seat"], 1)
+        self.act(1, "wolf", 7)
+        self.advance()
+        visible_to(10)
+        self.assertEqual(self.view(10)["role_info"], dict(kind="witch", antidote=True, poison=True, kill=7))
+        self.act(10, "antidote", 7)
+        self.assertEqual(self.view(10)["role_info"], dict(kind="witch", antidote=False, poison=True, kill=None))
+        self.advance()
+        visible_to(9)
+        self.assertEqual(self.view(9)["role_info"], dict(kind="seer", checks=[]))
+        self.act(9, "seer", 5)
+        checks = [dict(round=1, target=5, camp="好人")]
+        self.assertEqual(self.view(9)["role_info"]["checks"], checks)
+        self.view(9)["role_info"]["checks"][0]["target"] = 10
+        self.assertEqual(self.view(9)["role_info"]["checks"], checks)
+        self.act(9, "ack_seer")
+        self.advance()
+        visible_to(11)
+        self.assertEqual(self.view(11)["role_info"], dict(kind="hunter", canShoot=True))
+        self.act(11, "ack_hunter")
+        self.advance()
+        visible_to()
+        self.elect()
+        self.discuss()
+        self.answer("vote")
+        self.assertEqual(self.view(12)["role_info"], {"kind": "guard", "previous": 8})
+        with self.assertRaises(ValueError):
+            self.act(12, "guard", 8)
+        self.act(12, "guard", 0)
+        self.assertEqual(self.view(12)["role_info"]["previous"], 8)
+        self.advance()
+        self.act(3, "wolf", 7)
+        self.advance()
+        self.assertEqual(self.view(10)["role_info"], dict(kind="witch", antidote=False, poison=True, kill=None))
+        self.act(10, "poison", 3)
+        self.assertFalse(self.view(10)["role_info"]["poison"])
+        self.advance()
+        self.assertEqual(self.view(9)["role_info"]["checks"], checks)
+        self.act(9, "seer", 5)
+        self.assertEqual(self.view(9)["role_info"]["checks"], checks + [dict(round=2, target=5, camp="好人")])
+        self.assertEqual(self.view(9)["marks"], {5: "好人"})
+        self.act(9, "ack_seer")
+        self.advance()
+        self.act(11, "ack_hunter")
+        self.advance()
+        self.advance()
+        self.discuss()
+        self.answer("vote")
+        self.assertEqual(self.view(12)["role_info"]["previous"], 0)
+        self.act(12, "guard", 5)
+        self.advance()
+        visible_to(1, 2, 4)
+        self.act(2, "wolf", 6)
+        self.advance()
+        self.assertFalse(self.actors("skip"))
+        self.assertEqual(self.view(10)["role_info"], dict(kind="witch", antidote=False, poison=False, kill=None))
+        visible_to(10)
 
     def test_confirmed_results_close_before_the_minimum_and_reset_next_night(self):
         self.act(12, "guard", 0)
@@ -320,6 +482,8 @@ class RefereeTests(unittest.TestCase):
         self.answer("wolf", default=10)
         self.advance()
         self.assertFalse(self.actors("antidote"))
+        self.assertIsNone(self.view(10)["role_info"]["kill"])
+        self.assertTrue(self.view(10)["role_info"]["antidote"])
         self.assertEqual(self.actors("poison"), [10])
 
     def test_poison_prevents_shot_even_on_wolf_kill(self):
@@ -487,6 +651,51 @@ class RefereeTests(unittest.TestCase):
         self.assertEqual(self.speeches("exile_pk"), SEATS)
         self.assertEqual(self.r.phase, "guard")
         self.assertEqual(self.view()["alive"], SEATS)
+
+    def test_exile_pk_allows_speaking_or_listening_wolves_to_end_the_day_but_not_votes(self):
+        self.night(4)
+        self.elect()
+        self.advance()
+        self.speeches("last_words")
+        self.discuss()
+        self.assertFalse(self.actors("explode"))
+        with self.assertRaises(ValueError):
+            self.act(3, "explode")
+        self.answer("vote", {1: 2, 2: 1})
+        self.assertEqual(self.r.phase, "exile_pk")
+        self.assertEqual(self.actors("explode"), [1, 2, 3])
+        self.assertEqual(self.actors("speak"), [1])
+        for seat in (4, 5):
+            with self.assertRaises(ValueError):
+                self.act(seat, "explode")
+        tie = copy.deepcopy(self.r)
+        self.speeches("exile_pk")
+        self.assertEqual(self.r.phase, "exile_runoff")
+        self.assertFalse(self.actors("explode"))
+        with self.assertRaises(ValueError):
+            self.act(3, "explode")
+        for bomber in (1, 2, 3):
+            self.r = copy.deepcopy(tie)
+            self.act(bomber, "explode")
+            self.assertEqual(self.r.phase, "guard")
+            self.assertNotIn(bomber, self.view()["alive"])
+            self.assertNotIn("放逐 PK 投票", self.view()["prompt"])
+            self.assertFalse(self.actors("vote"))
+            self.act(12, "guard", 0)
+            self.advance()
+            self.assertEqual(self.actors("wolf"), [1, 2, 3])
+            team = self.view(bomber)["role_info"]
+            self.assertEqual(team, self.view(2)["role_info"])
+            self.assertEqual((team["total"], team["alive"]), (4, 2))
+            self.assertEqual(team["wolves"], [
+                dict(seat=s, alive=s not in (4, bomber), lastNight=s == bomber) for s in SEATS[:4]
+            ])
+            self.assertIsNone(self.view(4)["role_info"])
+            self.assertIsNone(self.view()["role_info"])
+            self.assertIsNone(self.view(8)["role_info"])
+            self.act(bomber, "wolf", 0)
+            self.advance()
+            self.assertIsNone(self.view(bomber)["role_info"])
 
     def test_double_explosion_settles_hunter_and_last_words_before_the_badge(self):
         self.night(11)

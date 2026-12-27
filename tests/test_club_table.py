@@ -110,7 +110,9 @@ class TableTest(TestCase):
         self.act(self.host, "pause")
         self.assertIsNone(demo_focus(self.club, self.eid, self.rid, fast=True))
         self.assertFalse(self.club.tables.tables[self.eid].game.fast_demo)
+        self.now += 5
         self.act(self.host, "resume")
+        self.now += 5
 
         def focus():
             return demo_focus(self.club, self.eid, self.rid, fast=True)
@@ -274,11 +276,159 @@ class TableTest(TestCase):
             with self.assertRaises(ValueError):
                 self.act(actor, ack)
             self.act(self.host, "resume")
+            self.now += 5
             self.assertEqual(self.view(actor)["game"]["result"], expected)
             self.act(actor, ack)
             with self.assertRaises(ValueError):
                 self.act(actor, ack)
+            self.now += 5
+            self.view(self.host)
         self.assertEqual(self.view(self.host)["game"]["phase"], "join")
+
+    def test_anonymous_break_requests_and_controller_confirmation_are_serialized(self):
+        self.start()
+        self.deal()
+        members = self.p[1:6]
+        tokens = [self.view(p)["token"] for p in members]
+        old_control = self.view(self.owner)["token"]
+
+        def request(i):
+            try:
+                self.act(members[i], "request_pause", token=tokens[i])
+                return members[i]
+            except ValueError:
+                return None
+
+        with ThreadPoolExecutor(5) as pool:
+            pending = [p for p in pool.map(request, range(5)) if p]
+        self.assertEqual(len(pending), 1)
+        self.assertTrue(self.view(self.owner)["break_state"]["requested"])
+        self.assertFalse(self.view(self.owner, True)["break_state"]["requested"])
+        self.assertFalse(self.view(self.p[8])["break_state"]["requested"])
+        self.assertNotIn(pending[0].name, str(self.view(self.host)["break_state"]))
+        with self.assertRaises(ValueError):
+            self.act(self.owner, "dismiss_pause", token=old_control)
+        with self.assertRaises(PermissionError):
+            self.act(self.p[8], "dismiss_pause")
+        self.act(self.host, "dismiss_pause")
+        with self.assertRaises(ValueError):
+            self.act(self.p[8], "request_pause")
+        self.now += 16
+        with self.assertRaises(ValueError):
+            self.act(pending[0], "request_pause")
+        self.now += 50
+        requester = pending[0]
+        with self.assertRaises(ValueError):
+            self.act(requester, "request_pause", token=tokens[members.index(requester)])
+        self.act(self.p[8], "request_pause")
+        self.assertFalse(self.view(self.host)["paused"])
+        for bad in (0, -1, 4, True, 1.0, "1", [], {}):
+            with self.assertRaises(ValueError):
+                self.act(self.host, "pause", bad)
+        self.act(self.host, "pause", 3)
+        self.assertFalse(self.view(self.owner)["break_state"]["requested"])
+        with self.assertRaises(ValueError):
+            self.act(self.host, "dismiss_pause")
+
+    def test_night_cover_freezes_clock_masks_cards_and_requires_explicit_resume(self):
+        self.start()
+        self.deal()
+        self.now += 8
+        before = self.view(self.host)
+        self.act(self.owner, "pause", 1)
+        closed = self.view(self.host)
+        self.assertEqual(closed["break_state"]["phase"], "closing")
+        self.assertEqual(closed["break_state"]["remaining"], 5)
+        self.assertIsNone(closed["role"])
+        self.assertTrue(closed["paused"])
+        self.assertFalse(closed["game"]["actions"] or closed["game"]["private"])
+        self.assertIsNone(closed["game"]["role_info"])
+        with self.assertRaises(ValueError):
+            self.act(self.host, "resume")
+        self.now += 5
+        with self.assertRaises(ValueError):
+            self.act(self.host, "resume", token=closed["token"])
+        self.assertEqual(self.view(self.p[2])["break_state"]["remaining"], 60)
+        self.now += 80
+        rest = self.view(self.owner, True)["break_state"]
+        self.assertEqual((rest["phase"], rest["remaining"], rest["overdue"]), ("rest", 0, True))
+        self.assertEqual(self.view(self.host)["game"]["remaining"], before["game"]["remaining"])
+        self.act(self.host, "extend", 1)
+        self.act(self.owner, "extend", 10)
+        self.assertEqual(self.view(self.host)["break_state"]["remaining"], 660)
+        self.act(self.owner, "resume")
+        self.now += 4
+        wait = self.view(self.host)
+        self.assertEqual(wait["break_state"]["phase"], "resuming")
+        self.assertIsNone(wait["role"])
+        self.assertTrue(wait["paused"])
+        self.now += 1
+        with self.assertRaises(ValueError):
+            self.act(self.host, "game:guard", 0, wait["token"])
+        restored = self.view(self.host)
+        self.assertFalse(restored["paused"])
+        self.assertEqual(restored["game"], before["game"])
+        self.assertEqual(restored["role"], "守卫")
+        self.act(self.host, "game:guard", 0)
+        self.act(self.owner, "pause")
+        self.now += 600
+        self.assertIsNone(self.view(self.host)["break_state"]["remaining"])
+        self.act(self.host, "resume")
+        self.now += 5
+        self.assertTrue(self.view(self.host)["game"]["submitted"])
+
+    def test_day_break_keeps_submitted_votes_and_speech_clock(self):
+        self.small_deal("auto", 8, fast=True)
+        for _ in range(16):
+            self.now += 10
+            i = demo_focus(self.club, self.eid, self.rid, fast=True)
+            if self.view(self.host)["game"]["phase"] == "speech":
+                break
+            if i:
+                game = self.view(self.p[i-1])["game"]
+                action = next(a for a in game["actions"] if a["action"] not in ("poison", "antidote"))
+                values = [p["value"] for p in action["choices"]]
+                self.act(self.p[i-1], "game:" + action["action"], 0 if 0 in values else (values or [None])[0])
+        else:
+            self.fail("未进入白天发言")
+        before = self.view(self.host)["game"]
+        self.act(self.owner, "pause", 1)
+        self.assertEqual(self.view(self.owner)["break_state"]["phase"], "rest")
+        self.now += 75
+        self.assertTrue(self.view(self.owner)["paused"])
+        self.act(self.host, "resume")
+        self.assertEqual(self.view(self.host)["game"], before)
+        for _ in range(8):
+            speaker = self.view(self.host)["game"]["speaker"]
+            self.act(self.p[speaker - 1], "game:speak")
+        self.act(self.p[1], "game:vote", 0)
+        self.act(self.host, "pause")
+        self.now += 300
+        self.act(self.host, "resume")
+        self.assertTrue(self.view(self.p[1])["game"]["submitted"])
+        self.assertFalse(self.view(self.p[2])["game"]["submitted"])
+        self.assertEqual(self.view(self.host)["game"]["progress"], {"done": 1, "total": 8})
+
+    def test_anonymous_manual_judge_break_blocks_archival_but_preserves_draft(self):
+        self.start("digital")
+        self.deal()
+        self.assertTrue(self.view(self.judge)["controller"])
+        self.assertFalse(self.view(self.host)["controller"])
+        self.act(self.host, "request_pause")
+        self.assertTrue(self.view(self.judge)["break_state"]["requested"])
+        self.act(self.judge, "pause", 1)
+        args = self.club, self.judge, self.eid, self.rid
+        self.assertEqual(judge_seed(*args)["roles"], ROLES)
+        draft = dict(round_id=self.rid, seq=1, base=0, writer="a"*24, state={"phase": "night"})
+        judge_draft(*args, draft)
+        self.assertIsNone(self.view(self.host)["role"])
+        self.act(self.owner, "extend", 3)
+        with self.assertRaises(ValueError):
+            self.club.finish(self.judge, self.eid, self.report(), round_id=self.rid)
+        self.act(self.judge, "resume")
+        self.assertFalse(self.view(self.host)["paused"])
+        self.assertEqual(judge_draft(*args), draft)
+        self.club.finish(self.judge, self.eid, self.report(), round_id=self.rid)
 
     def test_hidden_projection_reconnect_pause_and_restart(self):
         self.start()
@@ -303,6 +453,7 @@ class TableTest(TestCase):
         self.assertEqual(self.view(self.host)["game"]["remaining"], guard["game"]["remaining"])
         self.assertEqual(self.view(self.host)["game"]["elapsed"], guard["game"]["elapsed"])
         self.act(self.host, "resume")
+        self.now += 5
         with self.assertRaises(ValueError):
             self.act(self.host, "game:guard", 0, guard["token"])
         self.act(self.host, "game:guard", 0)
