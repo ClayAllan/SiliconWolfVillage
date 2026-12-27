@@ -6,6 +6,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from engine.config import DEFAULT_BOARD, GAME_BOARDS
+from engine.club_boards import board_name, roles_for
 from service.club import Club, Identity, empty_club, rotation, validate
 from storage.club_store import GitHubStore, MemoryStore
 
@@ -437,6 +438,60 @@ class ClubTest(TestCase):
             self.club.create(p, "2027-01-04 18:30", "another")
         with self.assertRaises(PermissionError):
             self.club.reset_password(self.people[0], p.name, "abcdefgh")
+
+    def test_capacity_preserves_queue_and_requires_fresh_configuration(self):
+        creator, other, delegate = self.people[:3]
+        self.event = self.club.create(creator, "2027-02-03 18:30", "小厅", size=9, election=False)
+        for p in self.people[:12]:
+            self.club.signup(p, self.event, "确定参加")
+        original = self.view()
+        self.assertEqual(self.club.signup(self.people[9], self.event, "确定参加"), "候补第 1 位")
+        with self.assertRaises(PermissionError):
+            self.club.configure(other, self.event, 10, True, previous=original)
+        self.club.configure(creator, self.event, 10, True, previous=original)
+        with self.assertRaises(ValueError):
+            self.club.configure(self.admin, self.event, 8, True, previous=original)
+        self.assertEqual(self.club.signup(self.people[9], self.event, "确定参加"), "正选第 10 位")
+        self.club.set_organizer(self.admin, delegate.name, True)
+        self.club.configure(delegate, self.event, 8, False, previous=self.view())
+        self.assertEqual(self.view()["queue"], original["queue"])
+        self.assertEqual(self.club.signup(self.people[9], self.event, "确定参加"), "候补第 2 位")
+        self.club.signup(self.judge, self.event, "担任法官")
+        previous = self.view()
+        roster = previous["queue"][:9]
+        with self.assertRaises(ValueError):
+            self.club.start(self.judge, self.event, roster, size=9)
+        with self.assertRaises(ValueError):
+            self.club.start(self.judge, self.event, roster, size=9, previous=original)
+        with self.assertRaises(ValueError):
+            self.club.start(self.judge, self.event, roster, previous=previous)
+        self.club.start(self.judge, self.event, roster, size=9, previous=previous)
+        self.assertEqual((self.view()["size"], self.view()["election"]), (9, False))
+        with self.assertRaises(ValueError):
+            self.club.configure(self.admin, self.event, 10, True, previous=self.view())
+        report = dict(schema=1, board=board_name(9), judge=self.judge.name, event_id=self.event,
+                      winner="好人", timeline=[], players=[dict(name=n, role=r) for n, r in zip(roster, roles_for(9))])
+        for wrong in (report, dict(report, election=True)):
+            with self.assertRaises(ValueError):
+                self.club.finish(self.judge, self.event, wrong)
+        self.club.finish(self.judge, self.event, dict(report, election=False))
+        self.assertEqual(self.view()["status"], "已归档")
+
+    def test_invalid_board_metadata_fails_closed_without_backfilling_v1(self):
+        snapshot = self.club.store.read()
+        self.assertNotIn("size", snapshot["events"][self.event])
+        self.assertNotIn("election", snapshot["events"][self.event])
+        for bad in (dict(size=9), dict(election=True), dict(size=True, election=False),
+                    dict(size=8.0, election=True), dict(size=7, election=True),
+                    dict(size=13, election=False), dict(size=10, election=1)):
+            edited = self.club.store.read()
+            edited["events"][self.event].update(bad)
+            with self.assertRaises(ValueError):
+                validate(edited)
+        for n, e in [(8, 1), (8, None), (12.0, False), ("9", True), (13, False), (0, True)]:
+            with self.assertRaises(ValueError):
+                self.club.create(self.admin, "2027-02-04 18:30", "试验桌", size=n, election=e)
+        self.assertEqual(self.club.store.read(), snapshot)
 
     def test_attendance_and_archive(self):
         for p in self.people:

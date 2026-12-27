@@ -1,9 +1,10 @@
-"""Deterministic twelve-player games with an injected clock and no network."""
+"""Deterministic club games with an injected clock and no network."""
 
 import copy
 import unittest
 from random import Random
 
+from engine.club_boards import roles_for
 from engine.club_referee import Referee
 
 
@@ -21,7 +22,7 @@ class RefereeTests(unittest.TestCase):
         return self.r.view(seat, self.now)
 
     def actors(self, action):
-        return [s for s in SEATS if any(b["action"] == action for b in self.view(s)["actions"])]
+        return [s for s in self.r._seats if any(b["action"] == action for b in self.view(s)["actions"])]
 
     def act(self, seat, action, value=None):
         self.r.act(seat, action, value, self.now)
@@ -43,6 +44,8 @@ class RefereeTests(unittest.TestCase):
             ("guard", "guard", guard), ("wolf", "wolf", kill), ("witch", *witch),
             ("seer", "seer", check), ("hunter", "ack_hunter", None),
         ]:
+            if phase == "guard" and "守卫" not in self.r._game.role_seats:
+                continue
             self.assertEqual(self.r.phase, phase)
             self.answer(action, default=value)
             if phase == "seer":
@@ -63,14 +66,15 @@ class RefereeTests(unittest.TestCase):
     def elect(self, candidates=(), withdraw=()):
         self.assertEqual(self.r.phase, "join")
         self.answer("join", dict.fromkeys(candidates, 1))
-        if candidates:
+        if 1 < len(candidates) < len(self.r._seats):
             self.assertCountEqual(self.speeches("election_speech"), candidates)
             self.answer("withdraw", dict.fromkeys(withdraw, 1))
 
     def discuss(self, target=0):
         order = self.speeches("speech")
-        self.assertEqual(self.r.phase, "recommend")
-        self.act(self.view()["speaker"], "recommend", target)
+        if self.view()["sheriff"]:
+            self.assertEqual(self.r.phase, "recommend")
+            self.act(self.view()["speaker"], "recommend", target)
         self.assertEqual(self.r.phase, "vote")
         return order
 
@@ -371,6 +375,8 @@ class RefereeTests(unittest.TestCase):
                 self.act(s, action, target)
         before = self.view(3)
         self.act(1, "vote", 5)
+        self.assertEqual(before["progress"], {"done": 0, "total": len(voters)})
+        before["progress"]["done"] += 1
         self.assertEqual(before, self.view(3))
         with self.assertRaises(ValueError):
             self.act(1, "vote", 6)
@@ -380,6 +386,69 @@ class RefereeTests(unittest.TestCase):
         self.answer("vote", {1: 5, 2: 6})
         self.assertIsNone(self.view()["sheriff"])
         self.assertEqual(self.r.phase, "speech")
+
+    def test_public_progress_next_speaker_and_transient_tally(self):
+        for seat in [None, *SEATS]:
+            self.assertIsNone(self.view(seat)["progress"])
+            self.assertIsNone(self.view(seat)["next_speaker"])
+            self.assertIsNone(self.view(seat)["tally"])
+        self.night()
+        self.assertEqual(self.view()["progress"], {"done": 0, "total": 12})
+        self.act(1, "join", 0)
+        self.assertEqual(self.view(12)["progress"], {"done": 1, "total": 12})
+        self.assertFalse(self.view()["public"])
+        self.answer("join", {5: 1, 6: 1})
+        first = self.view()["speaker"]
+        second = self.view()["next_speaker"]
+        self.assertCountEqual([first, second], [5, 6])
+        self.assertIsNone(self.view()["progress"])
+        self.act(first, "speak")
+        self.assertEqual(self.view()["speaker"], second)
+        self.assertIsNone(self.view()["next_speaker"])
+        self.act(second, "speak")
+        self.act(5, "withdraw", 0)
+        self.assertEqual(self.view()["progress"], {"done": 1, "total": 2})
+        self.act(6, "withdraw", 0)
+        self.assertEqual(self.view()["progress"], {"done": 0, "total": 10})
+        self.act(1, "vote", 5)
+        self.assertIsNone(self.view()["tally"])
+        self.assertIsNone(self.view(1)["tally"])
+        self.assertFalse(any("→5" in line and "警长投票" in line for line in self.view()["public"]))
+        self.answer("vote", {2: 6})
+        summary = dict(turn=self.r.turn, title="警长投票", votes={5: 1, 6: 1}, abstain=8)
+        self.assertEqual(self.view()["tally"], summary)
+        self.assertEqual(self.view(7)["tally"], summary)
+        self.view(8)["tally"]["votes"].clear()
+        self.assertEqual(self.view()["tally"], summary)
+        self.assertEqual(self.view()["next_speaker"], 6)
+        self.act(5, "speak")
+        self.assertIsNone(self.view()["tally"])
+        self.assertIsNone(self.view()["next_speaker"])
+        self.act(6, "speak")
+        self.assertEqual(self.view()["progress"], {"done": 0, "total": 10})
+        self.answer("vote")
+        self.assertEqual(self.view()["tally"]["votes"], {})
+        self.assertEqual(self.view()["tally"]["abstain"], 10)
+        self.assertIsNone(self.view()["progress"])
+
+    def test_empty_unanimous_and_single_join_bypass_speeches_and_no_badge_skips_recommend(self):
+        for candidates, sheriff in (([], None), (SEATS, None), ([3], 3)):
+            with self.subTest(candidates=candidates):
+                self.r = Referee(BOARD, self.now)
+                self.night()
+                self.elect(candidates)
+                self.assertEqual(self.view()["sheriff"], sheriff)
+                self.assertFalse(self.actors("withdraw"))
+                self.assertIsNone(self.view()["tally"])
+                if sheriff:
+                    self.act(sheriff, "order", 1)
+                self.assertEqual(self.r.phase, "speech")
+                self.speeches("speech")
+                self.assertEqual(self.r.phase, "recommend" if sheriff else "vote")
+                if sheriff:
+                    self.assertEqual(self.view()["speaker"], sheriff)
+                    self.act(sheriff, "recommend", 0)
+                self.assertEqual(self.view()["progress"], {"done": 0, "total": 12})
 
     def test_sheriff_half_vote_decides_exile_pk(self):
         self.night()
@@ -398,6 +467,8 @@ class RefereeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.act(seat, "vote", target)
         self.answer("vote", {5: 1, 6: 2})
+        self.assertEqual(self.view()["tally"], dict(turn=self.r.turn, title="放逐 PK 投票",
+                                                  votes={1: 1.5, 2: 1}, abstain=8))
         self.assertIn("1号1.5票", str(self.view()["public"]))
         self.assertEqual(self.speeches("last_words"), [1])
 
@@ -417,7 +488,7 @@ class RefereeTests(unittest.TestCase):
         self.assertEqual(self.r.phase, "guard")
         self.assertEqual(self.view()["alive"], SEATS)
 
-    def test_double_explosion_suppresses_shot_and_sheriff(self):
+    def test_double_explosion_settles_hunter_and_last_words_before_the_badge(self):
         self.night(11)
         with self.assertRaises(ValueError):
             self.act(8, "explode")
@@ -425,8 +496,19 @@ class RefereeTests(unittest.TestCase):
         self.assertNotIn(1, self.view()["alive"])
         self.assertIn(11, self.view()["alive"])
         self.assertNotIn("11号", str(self.view()["public"]))
-        self.assertIn("死讯未公开", str(self.view(11)["private"]))
-        self.assertNotIn("死讯未公开", str(self.view(5)["private"]))
+        self.assertEqual(self.view()["speaker"], 1)
+        self.assertIsNone(self.view()["next_speaker"])
+        self.assertNotIn("白天结束", self.view()["prompt"])
+        self.assertEqual(self.speeches("last_words"), [1])
+        self.assertNotIn(11, self.view()["alive"])
+        self.assertIn("昨夜出局的是11号", self.view()["prompt"])
+        self.assertNotIn("顺延", str(self.view()["public"]))
+        self.assertEqual(self.actors("shoot"), [11])
+        self.act(11, "shoot", 7)
+        self.advance()
+        self.assertNotIn(7, self.view()["alive"])
+        self.assertEqual(self.speeches("last_words"), [11])
+        self.assertIn("警长竞选顺延至明天", self.view()["prompt"])
         self.act(12, "guard", 0)
         self.advance()
         self.assertEqual(self.actors("wolf"), [1, 2, 3, 4])
@@ -443,6 +525,7 @@ class RefereeTests(unittest.TestCase):
         self.assertNotIn(11, self.actors("join"))
         self.assertEqual(self.r.phase, "join")
         self.act(2, "explode")
+        self.assertEqual(self.speeches("last_words"), [2])
         self.assertIn("双爆吞警徽", str(self.view()["public"]))
         self.night()
         self.assertEqual(self.r.phase, "speech")
@@ -459,6 +542,154 @@ class RefereeTests(unittest.TestCase):
         self.act(1, "transfer", 6)
         self.assertEqual(self.view()["sheriff"], 6)
         self.assertEqual(self.r.phase, "guard")
+
+    def test_each_board_respects_seat_limits_order_and_disabled_election(self):
+        for count in range(8, 13):
+            with self.subTest(count=count):
+                roles = roles_for(count)
+                self.r = Referee(roles, self.now, election=False)
+                seats = list(range(1, count + 1))
+                self.assertEqual(self.view()["alive"], seats)
+                for seat in [count + 1, False, 0, 3.5, "1"]:
+                    with self.assertRaises(ValueError):
+                        self.view(seat)
+                    with self.assertRaises(ValueError):
+                        self.act(seat, self.r.phase, 0)
+                if count <= 10:
+                    self.assertEqual(self.r.phase, "wolf")
+                    self.assertEqual(self.view()["prompt"], "天黑请闭眼。狼人请睁眼，相互确认并决定刀口。")
+                else:
+                    self.assertEqual(self.r.phase, "guard")
+                    self.assertEqual(self.actors("guard"), [count])
+                opener = self.r.phase
+                self.night()
+                self.assertFalse(self.actors("join"))
+                self.assertCountEqual(self.discuss(), seats)
+                self.assertEqual(self.view()["progress"]["total"], count)
+                self.answer("vote")
+                self.assertEqual(self.r.phase, opener)
+                self.assertEqual(self.view()["round"], 2)
+                self.assertEqual(self.view()["tally"]["abstain"], count)
+                self.assertIsNone(self.view()["progress"])
+        for bad in [0, 1, "false", None]:
+            with self.assertRaises(ValueError):
+                Referee(BOARD, self.now, election=bad)
+
+    def test_small_ring_starts_after_dead_anchor_and_sheriff_finishes_speech(self):
+        self.r = Referee(roles_for(8), self.now)
+        self.night(8)
+        self.elect([1])
+        self.act(8, "shoot", 4)
+        self.advance()
+        self.speeches("last_words")
+        original = copy.deepcopy(self.r)
+        self.act(1, "order", 1)
+        self.assertEqual(self.discuss(), [7, 6, 5, 3, 2, 1])
+        self.r = original
+        self.act(1, "order", 4)
+        self.assertEqual(self.discuss(), [1, 2, 3, 5, 6, 7])
+
+    def test_single_explosion_on_two_or_three_wolf_tables_and_hidden_same_wolf_death(self):
+        for size in (8, 9, 10, 11):
+            with self.subTest(size=size):
+                self.r = Referee(roles_for(size), self.now)
+                self.night(1)
+                self.act(1, "explode")
+                self.assertEqual(self.speeches("last_words"), [1])
+                self.assertEqual(self.r.phase, "death")
+                self.assertIn("昨夜出局的是1号", self.view()["prompt"])
+                self.assertNotIn("吞警徽", str(self.view()["public"]))
+                self.advance()
+                self.assertEqual(self.r.phase, "guard" if size == 11 else "wolf")
+                self.assertIn("单爆吞警徽", str(self.view()["public"]))
+                self.assertEqual(self.view()["alive"], list(range(2, size + 1)))
+                if size == 11:
+                    self.act(11, "guard", 0)
+                    self.advance()
+                self.assertIn(1, self.actors("wolf"))
+                self.act(1, "wolf", 0)
+                self.advance()
+                self.assertIsNone(self.view(1)["result"])
+                for action, value in (("skip", None), ("seer", 2), ("ack_hunter", None)):
+                    self.answer(action, default=value)
+                    if action == "seer":
+                        self.answer("ack_seer", default=None)
+                    self.advance()
+                self.assertEqual(self.r.phase, "speech")
+                self.discuss()
+                self.answer("vote")
+                if size == 11:
+                    self.act(11, "guard", 0)
+                    self.advance()
+                self.assertNotIn(1, self.actors("wolf"))
+
+    def test_election_explosion_handles_empty_night_shot_victory_and_interrupted_speech(self):
+        self.night()
+        self.answer("join", {5: 1, 8: 1})
+        self.act(1, "explode")
+        self.assertIsNone(self.view()["next_speaker"])
+        self.assertEqual(self.speeches("last_words"), [1])
+        self.assertIn("昨夜是平安夜", self.view()["prompt"])
+        self.assertEqual(self.r.phase, "guard")
+        self.r = Referee(roles_for(8), self.now)
+        self.night(8)
+        self.act(1, "explode")
+        self.speeches("last_words")
+        self.act(8, "shoot", 2)
+        self.advance()
+        self.assertEqual(self.r.winner, "好人")
+        self.assertEqual(self.r.phase, "end")
+        self.assertFalse(self.actors("wolf"))
+        self.assertNotIn("顺延", self.view()["prompt"])
+
+    def test_fast_demo_keeps_required_actions_and_temporarily_shows_empty_windows(self):
+        self.assertFalse(self.r.fast_demo)
+        self.r.fast_demo = True
+        self.assertFalse(self.r.tick(self.now + 300))
+        self.act(12, "guard", 0)
+        self.assertEqual(self.r.phase, "wolf")
+        self.assertFalse(self.r.tick(self.now + 300))
+        self.act(2, "wolf", 9)
+        self.assertEqual(self.view(4)["result"], {"kind": "wolf", "target": 9})
+        self.assertEqual(self.view()["remaining"], 2)
+        self.r.fast_demo = False
+        self.assertEqual(self.view()["remaining"], 24)
+        self.assertFalse(self.r.tick(self.now + 2))
+        self.r.fast_demo = True
+        self.assertFalse(self.r.tick(self.now + 1.99))
+        self.now += 2
+        self.assertTrue(self.r.tick(self.now))
+        self.assertEqual(self.r.phase, "witch")
+        self.assertFalse(self.r.tick(self.now + 10))
+        self.act(10, "poison", 11)
+        self.act(9, "seer", 2)
+        self.assertFalse(self.r.tick(self.now + 100))
+        self.act(9, "ack_seer")
+        self.assertFalse(self.r.tick(self.now + 100))
+        self.act(11, "ack_hunter")
+        self.assertEqual(self.r.phase, "join")
+        self.assertFalse(self.r.tick(self.now + 300))
+        self.elect()
+        self.assertEqual(self.r.phase, "death")
+        self.assertFalse(self.r.tick(self.now + 1.99))
+        self.now += 2
+        self.assertTrue(self.r.tick(self.now))
+        self.assertEqual(self.speeches("last_words"), [9, 11])
+        self.discuss()
+        self.act(1, "vote", 0)
+        self.assertFalse(self.r.tick(self.now + 999))
+        self.answer("vote")
+        self.act(12, "guard", 0)
+        self.act(2, "wolf", 0)
+        self.now += 2
+        self.assertTrue(self.r.tick(self.now))
+        self.act(10, "skip")
+        for phase in ["seer", "hunter"]:
+            self.assertEqual(self.r.phase, phase)
+            self.assertFalse(self.r.tick(self.now))
+            self.now += 2
+            self.assertTrue(self.r.tick(self.now))
+        self.assertEqual(self.r.phase, "speech")
 
     def test_full_good_game_terminal_cutoff_and_audit(self):
         for target in [1, 2, 3, 4]:
@@ -528,18 +759,19 @@ class RefereeTests(unittest.TestCase):
 
     def test_shuffled_deals_finish_using_only_legal_projections(self):
         """Exercise mixed paths without relying on any fixed seat assignment."""
-        for seed in range(8):
+        for seed in range(20):
             rng = Random(seed)
-            roles = BOARD.copy()
+            roles = roles_for(8 + seed % 5)
             rng.shuffle(roles)
-            self.r = Referee(roles, self.now)
+            self.r = Referee(roles, self.now, election=bool(seed % 2))
+            seats = list(range(1, len(roles) + 1))
             self.r._game.rng.seed(seed)
             for _ in range(1000):
                 if self.r.winner:
                     break
                 public = self.view()
                 self.assertFalse(public["actions"] or public["private"] or public["submitted"])
-                for seat in rng.sample(SEATS, len(SEATS)):
+                for seat in rng.sample(seats, len(seats)):
                     buttons = [b for b in self.view(seat)["actions"]
                                if b["action"] != "explode" or rng.random() < .003]
                     if not buttons:

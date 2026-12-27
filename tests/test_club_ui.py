@@ -45,9 +45,16 @@ class ClubUITest(TestCase):
                 else:
                     self.assertIn("返回约局", [b.label for b in app.button])
                     self.assertNotIn("club_menu", [c.key for c in app.segmented_control])
-                    selector = app.selectbox(key="club_trial_seat")
+                    selector = app.selectbox(key="club_trial_seat" if mode == "digital" else "club_pick_seat")
                     self.assertEqual("真人法官" in selector.options, mode == "digital")
-                    self.assertEqual(selector.value, "01 号 · 我")
+                    self.assertEqual(selector.value, "01 号 · 我" if mode == "digital" else None)
+                    if mode == "auto":
+                        self.assertTrue(app.toggle(key="club_follow").value)
+                        selector.select("03 号 · 南风").run()
+                        self.assertFalse(app.toggle(key="club_follow").value)
+                        self.assertEqual(app.selectbox(key="club_trial_seat").value, "03 号 · 南风")
+                        app.toggle(key="club_follow").set_value(True).run()
+                        self.assertEqual(app.session_state["club_demo_actor"].name, "我")
                     _, _, eid = app.session_state["club_examples"][mode]
                     self.assertEqual(app.session_state["club_hosting"], eid)
                     if mode == "digital":
@@ -80,27 +87,22 @@ class ClubUITest(TestCase):
                 self.assertEqual(app.segmented_control(key="v_chapter").value, "终局复盘")
 
     def test_automatic_example_guides_only_synthetic_seats_without_submitting(self):
-        from service.club_table import table_action, table_view
-        from ui.club_ui import _demo, _next_example_seat
+        from service.club_table import demo_focus, table_action, table_view
+        from ui.club_ui import _demo
 
         roles = "平民 狼人 平民 守卫 狼人 预言家 女巫 猎人 平民 狼人 狼人 平民".split()
         with patch("service.club_table._deal", return_value=roles):
             club, people, eid = _demo("auto")
         options = dict(enumerate(people["席位"], 1))
         rid = club.store.read()["events"][eid]["round_id"]
-        self.assertEqual(_next_example_seat(club, options, eid), 1)
+        self.assertEqual(demo_focus(club, eid, rid), 1)
         view = table_view(club, options[1], eid, rid)
         table_action(club, options[1], eid, rid, view["token"], "read")
-        self.assertEqual(_next_example_seat(club, options, eid), 4)
+        self.assertEqual(demo_focus(club, eid, rid), 4)
         self.assertFalse(table_view(club, options[4], eid, rid)["game"]["submitted"])
-        # A tick can archive the round midway through inspecting the seats.
-        archived = dict(stage="ended", game={"winner": "好人", "actions": []})
-        with patch("ui.club_ui.table_view", side_effect=[
-            dict(stage="playing", paused=False, game={"actions": [], "phase": "hunter"}), archived,
-        ]):
-            self.assertIsNone(_next_example_seat(club, options, eid))
+        self.assertIsNone(demo_focus(club, eid, "a previous round"))
         with patch.object(club, "store", object()), self.assertRaises(PermissionError):
-            _next_example_seat(club, options, eid)
+            demo_focus(club, eid, rid)
 
     def test_offline_file_includes_seed_and_no_server_credentials(self):
         html = judge_html({"players": ["</script><img>"], "event_id": "0" * 16})

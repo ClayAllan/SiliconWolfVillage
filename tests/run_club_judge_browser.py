@@ -16,6 +16,7 @@ from playwright.sync_api import Page, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from engine.club_boards import board_name, roles_for
 from service.club_reports import parse_report
 from ui.club_component import _judge_source, judge_html
 
@@ -177,6 +178,70 @@ def event_copy(page: Page, directory: Path):
     assert page.locator("dialog img").first.evaluate("(el)=>el.complete && el.naturalWidth>0")
 
 
+def smaller_boards(page: Page):
+    page.goto((ROOT / "ui/club_judge/index.html").as_uri())
+    for count in (8, 9, 10, 11, 12):
+        deck = roles_for(count)
+        wolves = deck.count("狼人")
+        page.locator('[data-config="size"]').select_option(str(count))
+        page.locator('[data-config="election"]').select_option("no" if count == 10 else "yes")
+        assert page.locator("[data-player]").count() == count
+        play(page, "start")
+        if "守卫" in deck:
+            play(page, 8, "identify", "next")
+        assert "狼人请睁眼" in page.locator("#page").inner_text()
+        seats = page.locator(".stage .seat")
+        boxes = seats.evaluate_all("items => items.map(item => item.getBoundingClientRect().toJSON())")
+        assert len(boxes) == count
+        left = (count + 1) // 2
+        right_side = boxes[left:][::-1]
+        assert all(a["right"] < b["left"] for a, b in zip(boxes[:left], right_side))
+        assert abs(boxes[0]["top"] + boxes[left-1]["bottom"] -
+                   right_side[0]["top"] - right_side[-1]["bottom"]) < 2
+        play(page, *range(1, wolves + 1), "identify", 7, "next", 5, "identify", "next",
+             6, "identify", 1, "next", 7, "identify", "next")
+        assert draft(page)["state"]["phase"] == ("morning" if count == 10 else "election")
+        if count in (8, 12):
+            play(page, "raceBoom", 1, "applyDay")
+            assert "自爆狼人遗言" in page.locator("#page").inner_text()
+            assert "7号出局" not in page.locator("#page").inner_text()
+            page.reload()
+            play(page, "unlock", "next")
+            assert "7号出局" in page.locator("#page").inner_text()
+            play(page, "next")
+            assert "猎人行动" in page.locator("#page").inner_text()
+            play(page, 4, "next")
+            assert "首夜出局者遗言" in page.locator("#page").inner_text()
+            play(page, "next")
+            assert draft(page)["state"]["day"] == 2
+            if count == 12:
+                play(page, "next")
+            play(page, "next", "next", 2, "next", "next")
+            if count == 12:
+                assert "警长复选" in page.locator("#page").inner_text()
+                assert page.locator('[data-do="seat"][data-value="1"]').is_disabled()
+                play(page, "raceBoom", 2, "applyDay", "next")
+            assert draft(page)["state"]["phase"] == "morning"
+            assert any(("双爆" if count == 12 else "单爆") in x for x in draft(page)["state"]["timeline"])
+        elif count == 9:
+            play(page, 2, "elect")
+            assert draft(page)["state"]["sheriff"] == 2
+        elif count == 11:
+            play(page, *range(1, 12), "elect")
+            assert draft(page)["state"]["sheriff"] == 0
+        play(page, "next")
+        if count not in (8, 12):
+            play(page, "next")  # The first-night hunter has not shot yet.
+        assert draft(page)["state"]["phase"] == ("action" if count == 12 else "discussion")
+        assert bool(page.locator('[data-do="electNow"]').count()) == (count not in (10, 12))
+        play(page, "end", ("winner", "好人"), "finish")
+        report = download_report(page)
+        assert report["board"] == board_name(count)
+        assert report.get("election", True) == (count != 10)
+        assert sorted(p["role"] for p in report["players"]) == sorted(deck)
+        play(page, "clear", "confirmClear")
+
+
 def digital_frame(host: Page):
     seed = dict(event_id="fedcba9876543210", round_id="1234567890abcdef", judge="测试员",
                 players=[f"成员{i}" for i in range(1, 13)],
@@ -213,11 +278,27 @@ def digital_frame(host: Page):
         return frame
 
     for changes in ({"roles": None}, {"board": "其他板子"}, {"roles": seed["roles"][:-1] + ["女巫"]},
+                    {"election": 0}, {"players": seed["players"][:7], "roles": seed["roles"][:7]},
                     {"round_id": ""}, {"judge": seed["players"][0]}):
         page = load({**seed, **changes})
         assert "电子牌信息不完整" in page.locator("#judge-app").inner_text()
         assert not page.locator('[data-do="start"]').count()
 
+    small = {**seed, "board": board_name(9), "players": seed["players"][:9], "roles": roles_for(9),
+             "election": False}
+    page = load(small)
+    assert page.locator(".stage .seat").count() == 9
+    assert not page.locator("[data-config]").count()
+    play(page, "start")
+    assert "狼人请睁眼" in page.locator("#page").inner_text()
+    play(page, 8, "next", "next", 1, "next", "next")
+    assert "8号出局" in page.locator("#page").inner_text()
+    play(page, "next", "end", ("winner", "好人"), "finish")
+    result = parse_report(host.evaluate("window.result").encode())
+    assert result["election"] is False and result["board"] == board_name(9)
+    snapshot = host.evaluate("sent.at(-1)")
+    page = load({**small, "election": True}, snapshot)
+    assert "无法读取草稿" in page.locator("#notice").inner_text()
     page = load(seed)
     assert "电子牌已发出" in page.locator("#page").inner_text()
     assert not page.locator('[data-do="swap"]').count()
@@ -283,7 +364,7 @@ def main():
         requests = []
         try:
             for width, exercise in ((320, stage_layout), (390, stage_layout), (1024, stage_layout), (320, standalone), (320, ballot_recovery), (390, event_copy),
-                                    (320, digital_frame)):
+                                    (320, smaller_boards), (320, digital_frame)):
                 page = browser.new_page(
                     viewport={"width": width, "height": 816}, is_mobile=True, has_touch=True, offline=True
                 )
