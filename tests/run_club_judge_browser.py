@@ -147,7 +147,9 @@ def event_copy(page: Page, directory: Path):
     play(page, "keepVote", ("voter", 5), "tally")
     assert "PK" in page.locator("#page").inner_text()
     assert draft(page)["state"]["votes"] == {}
+    assert page.locator('[data-do="raceBoom"]').count() == 1
     play(page, ("target", 3), ("voter", 2), ("target", 4), ("voter", 2), "changeVote")
+    assert not page.locator('[data-do="raceBoom"]').count()
     assert draft(page)["state"]["votes"] == {"2": 4}
     assert "4号 1票（2）" in page.locator("#page").inner_text()
     play(page, "tally", "next")
@@ -184,6 +186,7 @@ def smaller_boards(page: Page):
         deck = roles_for(count)
         wolves = deck.count("狼人")
         page.locator('[data-config="size"]').select_option(str(count))
+        assert ("无警长" in page.locator("#page").inner_text()) == (count < 10)
         page.locator('[data-config="election"]').select_option("no" if count == 10 else "yes")
         assert page.locator("[data-player]").count() == count
         play(page, "start")
@@ -240,6 +243,17 @@ def smaller_boards(page: Page):
         assert report.get("election", True) == (count != 10)
         assert sorted(p["role"] for p in report["players"]) == sorted(deck)
         play(page, "clear", "confirmClear")
+
+    # An unpublished night victim can also explode before the announcement.
+    page.locator('[data-config="size"]').select_option("8")
+    page.locator('[data-config="election"]').select_option("yes")
+    play(page, "start", 1, 2, "identify", 1, "next", 5, "identify", "next",
+         6, "identify", 1, "next", 7, "identify", "next", "raceBoom", 1, "applyDay", "next")
+    assert "1号出局" in page.locator("#page .banner h2").inner_text()
+    assert draft(page)["state"]["dead"] == [1]
+    play(page, "next")
+    assert draft(page)["state"]["day"] == 2  # No duplicate last words.
+    assert any("天亮，1号出局" in line for line in draft(page)["state"]["timeline"])
 
 
 def digital_frame(host: Page):

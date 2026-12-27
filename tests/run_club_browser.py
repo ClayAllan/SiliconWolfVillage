@@ -65,7 +65,7 @@ def exercise(page, url, folder):
                 click("按此配置重开示例")
                 check("8 / 9 人已看牌")
                 click("快速体验")
-                expect(page.locator("button.ct-seat")).to_have_count(9)
+                expect(page.locator(".ct-seat")).to_have_count(9)
                 expect(page.locator(".st-key-club_fast input")).to_be_checked()
                 shot("modes-small")
     page.set_viewport_size({"width": 390, "height": 844})

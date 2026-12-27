@@ -430,9 +430,10 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     const controls = lockedRoster ? "" :
       '<div class="row between band"><label>玩家人数<select data-config="size">' +
       sizes.map(n => '<option value="' + n + '"' + (n === count ? " selected" : "") + '>' + n + ' 人</option>').join("") +
-      '</select></label><label>警长竞选<select data-config="election"><option value="yes"' +
-      (hasBadge ? " selected" : "") + '>开启</option><option value="no"' +
-      (!hasBadge ? " selected" : "") + '>关闭</option></select></label></div>';
+      '</select></label><label>警长竞选<select data-config="election"><option value="auto"' +
+      (!state.fixedElection ? " selected" : "") + '>随人数</option><option value="yes"' +
+      (state.fixedElection && hasBadge ? " selected" : "") + '>开启</option><option value="no"' +
+      (state.fixedElection && !hasBadge ? " selected" : "") + '>关闭</option></select></label></div>';
     const rules = '<details><summary>活动编号与规则</summary><label>活动编号<input data-field="event_id" maxlength="16" value="' +
       escape(state.event_id) + '"' + (eventId ? " readonly" : "") + "></label>" +
       caption(wolves + " 狼、" + (count-wolves-roles.length+1) + " 民，预言家、女巫、猎人" +
@@ -615,7 +616,13 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 
   // Do not leak the night result through seat styles or voting eligibility.
   function electorate(s) {
-    return seats.filter(i => !s.dead.includes(i) || s.night.victims.includes(i));
+    return seats.filter(i => i !== s.exploded && (!s.dead.includes(i) || s.night.victims.includes(i)));
+  }
+
+  function firstSpeakers() {
+    // A wolf may have died last night and also exploded before the
+    // announcement. Report both events, but give that seat only one speech.
+    return state.night.victims.filter(i => i !== state.exploded);
   }
 
   function announce() {
@@ -666,7 +673,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       '<div class="banner"><div class="eyebrow">公开播报</div><h2>' +
       (victims.length ? seatList(victims) + "出局" : "昨夜是平安夜") + "</h2></div>" +
       (gun ? caption("法官提示：猎人被毒，无法开枪。") : "") +
-      (state.exploded ? caption("处理出局技能" + (state.day === 1 ? "和首夜遗言" : "") + "后入夜。") :
+      (state.exploded ? caption("处理出局技能" + (state.day === 1 && firstSpeakers().length ? "和首夜遗言" : "") + "后入夜。") :
         state.day === 1 && state.election !== false && !hint() ? caption("已处理警长竞选，再向全桌宣读结果。") : "") +
       row(next("已公布死讯，继续"));
   }
@@ -836,7 +843,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
         "voter", election) +
       panel('<strong class="gold">' + result + "</strong>" + detail.map(caption).join("")) +
       row(button("undo","返回"),button("tally",submit,"primary")) +
-      (election ? button("raceBoom","竞选自爆","warn full") : "");
+      (election && state.pk && !total ? button("raceBoom","PK 发言时自爆","warn full") : "");
   }
 
   function commitVote() {
@@ -860,7 +867,6 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
     state.raceBoom = false;
     // A wolf who was also the night's victim leaves only once.
     if (!state.dead.includes(wolf)) state.dead.push(wolf);
-    state.night.victims = state.night.victims.filter(i => i !== wolf);
     state.reelect = wolfCount(seats.length) === 4 && !state.reelect;
     log(label(wolf) + "竞选自爆，" + (state.reelect ? "次日重新竞选" :
       (wolfCount(seats.length) === 4 ? "双爆吞警徽" : "单爆吞警徽")));
@@ -869,7 +875,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
 
   function words() {
     const boom = state.phase === "wolfWords";
-    const speakers = boom ? [state.exploded] : state.night.victims;
+    const speakers = boom ? [state.exploded] : firstSpeakers();
     return heading(boom ? "自爆狼人遗言" : "首夜出局者遗言",
       seatList(speakers) + "请发言。" + (boom ? "遗言结束后立即宣读昨夜死讯。" : "遗言结束后入夜。")) +
       timer() + next(boom ? "遗言结束，公布昨夜死讯" : "遗言结束，入夜");
@@ -1027,10 +1033,10 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       log(label(state.exploded) + "自爆遗言结束");
       announce();
     } else if (state.phase === "morning") {
-      if (state.exploded && state.day === 1 && state.night.victims.length) state.pending.push("firstWords");
+      if (state.exploded && state.day === 1 && firstSpeakers().length) state.pending.push("firstWords");
       resolve(state.exploded ? "night" : "discussion");
     } else if (state.phase === "firstWords") {
-      log(seatList(state.night.victims) + "首夜遗言结束");
+      log(seatList(firstSpeakers()) + "首夜遗言结束");
       resolve("night");
     } else if (state.phase === "shot" || state.phase === "badge") {
       const target = state.selected[0] || 0;
@@ -1232,6 +1238,8 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       }
       case "raceBoom":
       case "explode":
+        if (key === "raceBoom" && state.phase !== "election" &&
+            !(state.phase === "ballot" && state.poll === "election" && state.pk && !Object.keys(state.votes).length)) return;
         act(() => {
           state.raceBoom = key === "raceBoom";
           go("explode");
@@ -1301,13 +1309,18 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       const n = num(event.target.value);
       if (!sizes.includes(n)) return;
       provision(n);
+      if (!state.fixedElection) state.election = n >= 10;
       state.names = seats.map(i => state.names[i-1] ?? (pad(i) + "号"));
       // Board changes happen before the first deal. Prior swaps belong to a different roster.
       history = [];
       swap = 0;
     } else if (field === "election") {
-      state.election = event.target.value === "yes";
-      for (const previous of history) previous.election = state.election;
+      state.fixedElection = event.target.value !== "auto";
+      state.election = state.fixedElection ? event.target.value === "yes" : seats.length >= 10;
+      for (const previous of history) {
+        previous.fixedElection = state.fixedElection;
+        previous.election = state.election;
+      }
     } else return;
     save();
     draw();
