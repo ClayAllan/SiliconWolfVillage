@@ -156,7 +156,10 @@ def validate(data):
     _require(len(organizers) == len(set(organizers)) and set(organizers) <= members.keys())
     for eid, event in events.items():
         _require(isinstance(eid, str) and re.fullmatch("[a-f0-9]{16}", eid) and isinstance(event, dict))
-        _require(set(event) == {"when", "place", "queue", "maybe", "judge", "roster", "status"})
+        fields = {"when", "place", "queue", "maybe", "judge", "roster", "status"}
+        _require(set(event) in (fields, fields | {"creator"}))
+        if "creator" in event:
+            _require(validate_name(event["creator"]) in members and event["status"] not in CLOSED)
         _details(event["when"], event["place"])
         queue, maybe, roster = (_names(event[x]) for x in ("queue", "maybe", "roster"))
         judge = event["judge"]
@@ -171,6 +174,11 @@ def validate(data):
         if eid in reports:
             _match(validate_report(reports[eid]), eid, event)
     return data
+
+
+def _event_view(event):
+    # Creator identity is private authorization metadata, not part of the attendance record.
+    return {k: copy.deepcopy(v) for k, v in event.items() if k != "creator"}
 
 
 def signup_status(event, name):
@@ -245,14 +253,15 @@ class Club:
             "members": sorted(data["members"]),
             "organizers": sorted(data.get("organizers", [])) if not who.name else [],
             "can_organize": not who.name or who.name in data.get("organizers", []),
-            "events": copy.deepcopy(data["events"]),
+            "created_events": [eid for eid, e in data["events"].items() if e.get("creator") == who.name],
+            "events": {eid: _event_view(e) for eid, e in data["events"].items()},
             "reports": copy.deepcopy(data["reports"]),
         }
 
-    def _write(self, who, operation):
+    def _write(self, who, operation, *, registration=False):
         def transaction(data):
             validate(data)
-            if who is not None:
+            if not registration:
                 self._check(data, who)
             result = operation(data)
             validate(data)
@@ -271,7 +280,7 @@ class Club:
             _require(len(data["members"]) < 200, "成员人数已满。")
             data["members"][name] = record
 
-        self._write(None, add)
+        self._write(None, add, registration=True)
         _clear_attempts(self.store.login_scope, name)
         return who
 
@@ -303,7 +312,7 @@ class Club:
         _clear_attempts(self.store.login_scope, name)
 
     def set_organizer(self, who, name, enabled):
-        """Membership alone never grants event administration or access to owner actions."""
+        """Grant or revoke management of other members' events and locked tables."""
         self._owner(who.key)
         _require(not who.name and type(enabled) is bool, "请使用群主管理身份。")
         validate_name(name)
@@ -318,12 +327,14 @@ class Club:
 
         self._write(who, change)
 
-    def _organizer(self, data, who):
-        # Inside each SHA retry: revocation also applies to an already open tab.
+    def _organizer(self, data, who, event=None):
+        # Recheck ownership, status and delegation against the latest snapshot on every retry.
         if not who.name:
             self._owner(who.key)
+        elif event and event["status"] == "报名中" and event.get("creator") == who.name:
+            return
         elif who.name not in data.get("organizers", []):
-            raise PermissionError("你没有活动代管权限，请刷新或联系群主。")
+            raise PermissionError("你只能调整自己发起且仍在报名的活动。请刷新或联系群主、代管员。")
 
     @staticmethod
     def _available(data, when, place, exclude=None):
@@ -343,12 +354,13 @@ class Club:
         eid = secrets.token_hex(8)
 
         def add(data):
-            self._organizer(data, who)
             _require(eid not in data["events"], "请刷新后重新创建。")
             self._available(data, when, place)
             data["events"][eid] = dict(
                 when=when, place=place, status="报名中", queue=[], maybe=[], judge=None, roster=[]
             )
+            if who.name:
+                data["events"][eid]["creator"] = who.name
 
         self._write(who, add)
         return eid
@@ -391,7 +403,7 @@ class Club:
         _details(when, place)
 
         def apply(data, e):
-            self._organizer(data, who)
+            self._organizer(data, who, e)
             _require(e["status"] == "报名中", "只能修改仍在报名的活动。")
             _require((e["when"], e["place"]) == previous, "时间或地点已被修改，请刷新后再试。")
             self._available(data, when, place, eid)
@@ -401,13 +413,13 @@ class Club:
 
     def manage(self, who, eid, action, *, previous=None):
         def apply(data, e):
-            self._organizer(data, who)
+            self._organizer(data, who, e if action in ("取消活动", "解除法官") else None)
+            _require(previous is None or previous == _event_view(e), "名单已变化，请刷新后重新核对。")
             if action == "重新开放" and e["status"] == "进行中":
-                # A conflicting write may have already locked a replacement roster.
-                _require(previous is None or previous == e, "名单已变化，请刷新后重新核对。")
                 e.update(roster=[], status="报名中")
             elif action == "取消活动" and e["status"] == "报名中":
                 e["status"] = "已取消"
+                e.pop("creator", None)
             elif action == "解除法官" and e["status"] == "报名中":
                 e["judge"] = None
             else:
@@ -438,5 +450,6 @@ class Club:
             _require(e["status"] == "进行中", "本局未锁定或已有不同战报，禁止覆盖。")
             data["reports"][eid] = clean
             e["status"] = "已归档"
+            e.pop("creator", None)
 
         self._event(who, eid, apply)

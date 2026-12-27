@@ -228,7 +228,8 @@ def _choose(data, statuses, key):
 
     def label(eid):
         e = data["events"][eid]
-        return f'{e["when"]} · {e["place"]} · {e["status"]}'
+        mine = "我发起的 · " if eid in data["created_events"] else ""
+        return f'{mine}{e["when"]} · {e["place"]} · {e["status"]}'
 
     # A widget is removed when navigating away. Remember the event, not its list index.
     ss = st.session_state
@@ -245,7 +246,8 @@ def _choose(data, statuses, key):
 def _delegation(club, who, data):
     with st.expander("活动代管 · 授权与撤销"):
         st.caption(
-            "代管员可发布活动、调整报名中的时间地点、解除法官、取消活动，也可重新开放未归档的锁定名单。不能转授权、重置成员密码或代传战报。"
+            "成员都能发起活动。代管员可调整所有报名中的活动，也能重新开放未归档的锁定名单。"
+            "撤销代管后，成员仍可管理自己发起且仍在报名的活动。"
         )
         organizers = data["organizers"]
         if organizers:
@@ -271,14 +273,15 @@ def _delegation(club, who, data):
                 _notice(f"已撤销 {target} 的代管权限，成员身份和既有活动保留。")
 
 
-def _publish(club, who, data):
-    with st.expander(
-        "发布新活动", expanded=not any(e["status"] in ("报名中", "进行中") for e in data["events"].values())
-    ):
+def _publish(club, who, *, expanded=False):
+    with st.expander("发布新活动", expanded=expanded):
+        if who.name:
+            st.caption("发起活动不占名额。想上桌或当法官，发布后再报名。名单锁定后，只有群主或代管员能重新开放。")
         with st.form("club_create", clear_on_submit=True):
             day = st.date_input("日期（北京时间）", _next_day())
             hour = st.time_input("开场时间", time(18, 30))
             place = st.text_input("集合地点", placeholder="桌游社或群内约定地点", max_chars=48)
+            st.caption("时间和地点全群可见，请勿填写私人住址或联系方式。")
             if st.form_submit_button("发布活动", type="primary", width="stretch"):
                 eid = club.create(who, f"{day} {hour:%H:%M}", place.strip())
                 st.session_state.club_focus = eid
@@ -405,9 +408,8 @@ def _meet(club, who, data, demo):
     eid = _choose(data, ["报名中", "进行中"], "meet")
     if not eid:
         ss.pop("club_hosting", None)
-        st.info("还没有可报名的活动。群主或代管员发布后，回来刷新就能看到。")
-        if data["can_organize"]:
-            _publish(club, who, data)
+        st.info("还没有活动。选好时间和地点，约大家来玩一局吧。")
+        _publish(club, who, expanded=True)
         return
     e = data["events"][eid]
     q, active = e["queue"], e["status"] == "进行中"
@@ -420,8 +422,14 @@ def _meet(club, who, data, demo):
         _judge(club, who, eid, e)
         return
     ss.pop("club_hosting", None)
+    _publish(club, who)
+    mine = eid in data["created_events"]
     tag = "名单已锁定" if active else "报名中"
+    if mine:
+        tag = "我发起的　/　" + tag
     _banner(_when(e), e["place"], f"{tag}　/　12 人预女猎守")
+    if not active and (data["can_organize"] or mine):
+        _manage_event(club, who, eid, e)
     with st.container(border=True, key="club_signup_card"):
         count = len(players)
         vacancy = "已到场" if active else ("已满员" if count == 12 else f"还差 {12-count} 人")
@@ -446,6 +454,8 @@ def _meet(club, who, data, demo):
             st.caption("本局名单已锁定。保存战报后可在「复盘」查看本局。")
         elif owner:
             st.caption("使用管理身份可以组织活动。自己要参加时，请用成员账号登录。")
+    if active and data["can_organize"]:
+        _manage_event(club, who, eid, e)
     st.html('<div class="c-meta"><b>' + ("到场名单" if active else "报名名单") + "</b></div>")
     _roster(players, who.name)
     if not active:
@@ -457,9 +467,6 @@ def _meet(club, who, data, demo):
                 club.signup(ss.club_demo[1]["青禾"], eid, "取消报名")
                 _notice("已模拟退出，候补按顺序递补。")
         _share(e, demo)
-    if data["can_organize"]:
-        _manage_event(club, who, eid, e)
-        _publish(club, who, data)
 
 
 def _manage_event(club, who, eid, e):
@@ -495,7 +502,7 @@ def _manage_event(club, who, eid, e):
                     st.caption("将解除当前法官，请新法官回到本场点击「我来当法官」。")
                 if st.checkbox(f"确认{operation}", key=op_key + operation):
                     if st.button("确认调整", key=op_key + "_apply_" + operation):
-                        club.manage(who, eid, "解除法官" if operation == "更换法官" else operation)
+                        club.manage(who, eid, "解除法官" if operation == "更换法官" else operation, previous=e)
                         _notice("法官席位已开放，请新法官报名。" if operation == "更换法官" else "活动已取消。")
 
 

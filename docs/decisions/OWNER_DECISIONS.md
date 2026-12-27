@@ -137,6 +137,14 @@
 - **Scope:** Supersedes DEC-012 for newly issued member credentials only. No change to Owner or group keys, organizer authority, remote rooms or game saves.
 - **Evidence:** Direct Owner request in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) member login follow-up.
 
+### DEC-015 — Member-created club events
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Any signed-in member may publish a club event. While registration is open, its creator may change its time and place, release the judge seat for a replacement or cancel that event.
+- **Scope:** The Owner and designated organizers retain management of all events and exclusive reopening authority under DEC-013. No additional judge, archive, delegation or account privileges. Supersedes the restriction of publishing and open-event adjustments to organizers under DEC-010 only for members' own events.
+- **Evidence:** Direct Owner request and explicit selection of the pre-lock scope in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:
