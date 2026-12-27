@@ -27,7 +27,7 @@ class VoiceTests(unittest.TestCase):
             before = projected(None)
             self.assertEqual([c for line in before["lines"] for c in line["clips"]], expected)
             self.assertTrue(before["night"])
-            self.assertEqual(set(before), {"turn", "lines", "warning", "night", "paused"})
+            self.assertEqual(set(before), {"turn", "overdue", "lines", "warning", "night", "paused"})
             for seat in range(1, 13):
                 self.assertEqual(projected(seat), before)
                 if action and any(item["action"] == action for item in game.view(seat, now)["actions"]):
@@ -36,6 +36,15 @@ class VoiceTests(unittest.TestCase):
             now += 30
             self.assertTrue(game.tick(now))
         self.assertEqual([line["clips"] for line in projected(None)["lines"]], [["dawn"], ["join"]])
+
+    def test_overdue_uses_only_the_public_window(self):
+        for remaining, elapsed, expected in ((1, 119, False), (0, 120, True),
+                                             (None, 59, False), (None, 60, True)):
+            public = cue("公开。", remaining=remaining, elapsed=elapsed)
+            self.assertEqual(public["overdue"], expected)
+            self.assertEqual(public, cue("公开。", remaining=remaining, elapsed=elapsed,
+                                         actions=[{"action": "vote"}], role="狼人", alive=False))
+        self.assertFalse(cue("公开。")["overdue"])
 
     def test_dynamic_announcements_keep_order_and_skip_private_information(self):
         payload = cue("1号当选警长，放逐票计一票半。昨夜出局的是3号、11号。请出局玩家查看手机，其他玩家稍候。",

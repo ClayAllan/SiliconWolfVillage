@@ -93,7 +93,11 @@ def public_cue(view):
             line = prompt[:prompt.index("。") + 1] if "。" in prompt else prompt
         lines.append({"text": line, "clips": _clips(line)})
         prompt = prompt[len(line):]
+    remaining = game.get("remaining")
     return {
+        "overdue": stage == "playing" and (
+            remaining == 0 or (remaining is None and game.get("elapsed", 0) >= 60)
+        ),
         "turn": game["turn"] if stage == "playing" else stage,
         "lines": lines,
         "paused": view["paused"],
@@ -116,4 +120,10 @@ def sound_bank():
         url = runtime.get_instance().media_file_mgr.add(data, "audio/mpeg", "club-host")
     except (AttributeError, OSError, RuntimeError, ValueError):
         return {"url": "", "clips": {}}
-    return {"url": url, "clips": clips}
+    try:
+        reminder = runtime.get_instance().media_file_mgr.add(
+            (_ASSETS / "reminder.mp3").read_bytes(), "audio/mpeg", "club-reminder"
+        )
+    except (AttributeError, OSError, RuntimeError, ValueError):
+        reminder = ""
+    return {"url": url, "clips": clips, "reminderUrl": reminder}

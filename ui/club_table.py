@@ -3,7 +3,6 @@
 from collections.abc import Mapping
 from functools import lru_cache
 from hashlib import sha256
-from html import escape
 import json
 from pathlib import Path
 
@@ -30,8 +29,8 @@ def _widget(name):
     return components.component(
         "club_" + name,
         html='<div class="table-widget"></div>',
-        css=(stylesheet() + _seats_css() if name == "hand" else "")
-        + (ASSETS / "widgets.css").read_text(encoding="utf-8"),
+        css=(ASSETS / "widgets.css").read_text(encoding="utf-8")
+        + (stylesheet() + _seats_css() if name == "hand" else (ASSETS / "voice.css").read_text(encoding="utf-8")),
         js=(ASSETS / (name + ".js")).read_text(encoding="utf-8"),
     )
 
@@ -42,24 +41,8 @@ def _seats_css():
 
 
 @lru_cache(maxsize=1)
-def _style():
-    return "<style>" + _seats_css() + (ASSETS / "table.css").read_text(encoding="utf-8") + "</style>"
-
-
-def _banner(title, prompt, *, night=False, remaining=None, badge="", minimum=False):
-    clock = ""
-    if remaining is not None:
-        minutes, seconds = divmod(max(0, int(remaining)), 60)
-        if not remaining:
-            clock = '<small>等待操作</small>'
-        else:
-            label = '<small>最短等待 </small>' if minimum else ""
-            clock = f'<time>{label}{minutes:02d}:{seconds:02d}</time>'
-    st.html(
-        f'<section class="ct-phase {"night" if night else ""}">'
-        f'<div><small>{escape(badge)}</small>{clock}</div>'
-        f'<b>{escape(title)}</b><p>{escape(prompt)}</p></section>'
-    )
+def table_style():
+    return "<style>" + (ASSETS / "table.css").read_text(encoding="utf-8") + "</style>"
 
 
 def _seat_rows(view):
@@ -77,8 +60,8 @@ def _seat_rows(view):
         elif game:
             if n not in game["alive"]:
                 status, cls = "已出局", "out"
-            elif n == game.get("speaker"):
-                status, cls = "发言中", "speaking"
+            if n == game.get("speaker"):
+                status, cls = "发言中", (cls + " speaking").strip()
             if n == game.get("sheriff"):
                 status = "警长 " + status
         if n == view.get("seat"):
@@ -87,89 +70,94 @@ def _seat_rows(view):
     return seats
 
 
-def _seat_grid(view):
-    seats = [
-        f'<div class="ct-seat {s["style"]}"><div class="ct-avatar" data-n="{s["n"]}">'
-        f'<small>{s["n"]}</small></div><b>{escape(s["name"])}</b>'
-        f'<span>{escape(s["status"])}</span></div>'
-        for s in _seat_rows(view)
-    ]
-    st.html('<div class="ct-seats">' + "".join(seats) + "</div>")
+def _stage(view, public):
+    """Build the shared centre of the board exclusively from public state."""
+    game = view.get("game") or {}
+    auto = view["mode"] == "auto"
+    stage = "paused" if view.get("paused") else view["stage"]
+    badge = "公共主持屏" if public else "自动法官" if auto else "真人法官"
+    if stage == "seating":
+        title = f'{len(view["ready"])} / 12 人就绪'
+        prompt = "全员就绪后自动发牌"
+    elif stage == "cards":
+        title = f'{len(view["read"])} / 12 人已看牌'
+        prompt = "全员确认后自动入夜" if auto else "确认后请听法官口令"
+    elif stage == "judge":
+        title, prompt = "已发牌", "请听现场法官口令"
+    elif stage == "playing":
+        title, prompt = game["title"], game["prompt"]
+    elif stage == "paused":
+        title, prompt = "已暂停", "等待组织者继续对局"
+    else:
+        title = game["winner"] + "获胜" if game.get("winner") else "本局结束"
+        prompt = "战报已保存" if view.get("archived") else "等待保存战报"
+    return dict(
+        stage=stage, title=title, prompt=prompt, badge=badge,
+        night=stage in ("cards", "judge", "paused") or bool(game.get("night")),
+        phase=game.get("phase", stage) if stage == "playing" else stage,
+        remaining=game.get("remaining") if stage == "playing" else None,
+        records=game.get("public", []) if stage in ("playing", "ended") else [],
+        speaker=game.get("speaker") if stage == "playing" else None,
+    )
 
 
-def _seating(view, key, submit, can_sit):
-    seat = view["seat"]
-    ready = seat in view["ready"]
-    if not can_sit or ready:
-        _seat_grid(view)
-        if can_sit:
-            st.caption(f"你在 {seat:02d} 号。发牌前可取消就绪，再选择其他空位。")
-            if st.button("取消就绪", key=key + "_unready", width="stretch"):
-                submit("unready")
-        return
-
-    with st.container(horizontal=True, gap="small", key="club_table_grid"):
-        for number, name in enumerate(view["seats"], 1):
-            label = f"{number:02d} 号"
-            if name:
-                label += " · " + ("我" if number == seat else name)
-            if st.button(
-                label, key=f"{key}_seat_{number}", width="stretch", disabled=bool(name),
-                type="primary" if number == seat else "secondary",
-            ):
-                submit("seat", number)
-    if seat:
-        st.caption(f"已选 {seat:02d} 号。可直接点其他空位换座，确认前请核对桌上的号码。")
-        if st.button("确认座位", key=key + "_ready", type="primary", width="stretch"):
-            submit("ready")
-
-
-def _hand(view, key, submit):
-    """Public seats plus the current player's face, history and legal moves."""
-    seat, game = view["seat"], view["game"] or {}
-    if not seat or not view.get("role"):
-        return
-    confirm = view["stage"] == "cards" and seat not in view["read"]
+def _hand(view, key, submit, public, can_sit, demo):
+    """One widget for the board. No private card or action on a public display."""
+    stage = _stage(view, public)
+    seat = None if public else view["seat"]
+    role = view.get("role") if seat and stage["stage"] in ("playing", "cards", "judge") else None
+    confirm = bool(role and stage["stage"] == "cards" and seat not in view["read"])
+    game = view["game"] if role and stage["stage"] == "playing" else {}
     actions = game.get("actions", [])
+    sitting = not public and can_sit and stage["stage"] == "seating"
+    ready = sitting and seat in view["ready"]
+    controller = not public and view["controller"] and stage["stage"] in ("playing", "paused")
     result = _widget("hand")(
         key=key + "_hand",
         data={
-            "seat": seat, "scope": key, "face": face_html(view["role"], seat),
-            "back": face_html("未知", seat), "confirm": confirm,
-            "playing": view["stage"] == "playing", "night": bool(game.get("night")),
+            **stage, "seat": seat, "scope": key, "demo": demo and not public,
+            "face": face_html(role, seat) if role else "",
+            "back": face_html("未知", seat) if role else "", "confirm": confirm,
+            "playing": bool(game), "controller": controller, "public": public,
             "private": game.get("private", []), "actions": actions,
-            "seats": _seat_rows(view) if view["stage"] == "playing" else [],
-            "submitted": bool(game.get("submitted")),
+            "notes": game.get("notes", []), "marks": game.get("marks", {}),
+            "seats": [] if view.get("archived") else _seat_rows(view),
+            "submitted": bool(game.get("submitted")), "canSit": sitting, "ready": ready,
+            "automatic": view["mode"] == "auto",
         },
         on_move_change=lambda: None,
     )
-    # Recheck the current projection before forwarding any untrusted component value.
     move = result.move
-    if move is None:
+    if public or move is None:
         return
-    if confirm and move == {"action": "read", "value": None}:
-        submit("read")
-        return
-    # Streamlit wraps JSON objects in an AttributeDictionary.
+    # Browser input is not an authorization boundary. Revalidate the latest
+    # projection here and recheck permissions and the table token under lock.
     if isinstance(move, Mapping) and set(move) == {"action", "value"}:
+        action, value = move["action"], move["value"]
+        if sitting and not ready and action == "seat" and type(value) is int and 1 <= value <= 12:
+            if not view["seats"][value - 1]:
+                submit("seat", value)
+                return
+        if value is None:
+            if confirm and action == "read":
+                submit("read")
+                return
+            if sitting and seat and action == ("unready" if ready else "ready"):
+                submit(action)
+                return
+            if controller and action == ("resume" if view["paused"] else "pause"):
+                submit(action)
+                return
         for spec in actions:
-            if spec["action"] != move["action"]:
+            if spec["action"] != action:
                 continue
-            value = move["value"]
             valid = value is None
             if spec["choices"]:
                 valid = type(value) is int and any(value == c["value"] for c in spec["choices"])
             if valid:
-                submit("game:" + spec["action"], value)
+                submit("game:" + action, value)
                 return
     st.warning("操作已变化，请重新核对本轮提示。")
-
-
-def _public_record(game):
-    records = game.get("public", [])
-    if records:
-        with st.expander("公开记录"):
-            st.html('<div class="c-steps">' + "".join(f"<div>{escape(t)}</div>" for t in records) + "</div>")
 
 
 def _sync_voice():
@@ -226,65 +214,23 @@ def render_table(club, who, eid, event, demo, public=False):
             status.warning("战报未保存，请稍后重试。" if action == "archive" else str(exc))
         except ClubStoreError:
             status.warning("操作未确认，请先核对最新进度。")
-        else:
-            status.success("已提交")
 
-    st.html(_style())
-    badge = "公共主持屏" if public else ("自动法官" if auto else "真人法官")
+    st.html(table_style())
+    sample = demo and isinstance(club.store, MemoryStore)
+    if stage == "judge" and not public and who.name == event["judge"]:
+        st.info("全部玩家已确认身份。点击顶部的「刷新」进入法官台。")
+        return
+    _hand(view, key, submit, public, who.name in event["roster"], sample)
     if auto:
-        _voice(view, eid, round_id, public, demo and isinstance(club.store, MemoryStore))
-    if view.get("paused"):
-        _banner("已暂停", "请等待组织者恢复对局。", night=True, badge=badge)
-    elif stage == "seating":
-        _banner(
-            f'{len(view["ready"])} / 12 人就绪',
-            "请按现场座次入座，全部确认后自动发牌。", badge=badge,
-        )
-        _seating(view, key, submit, not public and who.name in event["roster"])
-    elif stage == "cards":
-        _banner(
-            f'{len(view["read"])} / 12 人已看牌',
-            "全员确认后自动入夜。" if auto else "确认后请听法官口令。",
-            night=True, badge=badge,
-        )
-        if not public:
-            _hand(view, key, submit)
-        _seat_grid(view)
-    elif stage == "judge":
-        if not public and who.name == event["judge"]:
-            st.info("全部玩家已确认身份。点击页面顶部的「刷新」进入法官台。")
-        else:
-            _banner("已发牌", "请听现场法官口令。", night=True, badge=badge)
-            if not public:
-                _hand(view, key, submit)
-            _seat_grid(view)
-    elif stage == "playing" and game:
-        _banner(
-            game["title"], game["prompt"], night=game["night"], remaining=game.get("remaining"),
-            minimum=game["night"] or game["phase"] == "death",
-            badge=badge if public or game.get("remaining") is None else "",
-        )
-        if not public:
-            _hand(view, key, submit)
-        if public or not (view["seat"] and view.get("role")):
-            _seat_grid(view)
-    elif stage == "ended":
-        winner = (game or {}).get("winner")
-        _banner(
-            winner + "获胜" if winner else "本局结束",
-            "已归档，回到「复盘」查看完整记录。" if view.get("archived") else "正在等待保存战报。",
-            badge=badge + "　·　终局",
-        )
-        if not view.get("archived") and not public and view.get("error"):
+        _voice(view, eid, round_id, public, sample)
+    if stage == "ended" and not public:
+        if view.get("archived"):
+            if st.button("揭晓身份与战报", key=room + "_recap", width="stretch"):
+                st.session_state.pop("club_hosting", None)
+                st.session_state.club_last_recap = eid
+                st.session_state["club_menu" if who.name else "club_owner_menu"] = "复盘"
+                st.rerun()
+        elif view.get("error"):
             st.warning("战报尚未归档，请核对网络后重试。")
             if st.button("重试保存战报", key=key + "_archive", width="stretch"):
                 submit("archive")
-
-    if not public and auto and view["controller"] and stage == "playing":
-        paused = view["paused"]
-        if st.button("继续对局" if paused else "暂停对局", key=key + "_pause", width="stretch"):
-            submit("resume" if paused else "pause")
-    if game and stage in ("playing", "ended") and not view["paused"]:
-        if stage == "ended" and not view.get("archived"):
-            _seat_grid(view)
-        _public_record(game)

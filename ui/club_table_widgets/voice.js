@@ -14,17 +14,21 @@ export default function ({parentElement, data, setTriggerValue}) {
 
 function mount(root) {
   root.innerHTML = `
-    <div class="broadcast">
-      <div class="row">
-        <button type="button" class="primary">开启语音</button>
-        <button type="button">重播口令</button>
+    <details class="voice-panel">
+      <summary>声音 · 关闭</summary>
+      <div class="broadcast">
+        <div class="row">
+          <button type="button" class="primary">开启语音</button>
+          <button type="button">重播口令</button>
+        </div>
+        <div class="mix">
+          <button type="button" class="listen">试听</button>
+          <label><input type="checkbox" checked>氛围音效</label>
+        </div>
+        <div class="hint" role="status"></div>
       </div>
-      <div class="mix">
-        <button type="button" class="listen">试听</button>
-        <label><input type="checkbox" checked>氛围音效</label>
-      </div>
-      <div class="hint" role="status"></div>
-    </div>`;
+    </details>`;
+  const summary = root.querySelector("summary");
   const [toggle, replay, test] = root.querySelectorAll("button");
   const effects = root.querySelector("input");
   const hint = root.querySelector(".hint");
@@ -33,13 +37,15 @@ function mount(root) {
   const sources = new Set();
   const accents = new Set();
   let data, ctx, bank, loading, bed, spoken, lock, lockPending;
-  let syncing = false, trigger;
+  let syncing = false, trigger, reminderBank, reminded = false;
   let enabled = false, disposed = false, generation = 0, warned = false, problem = "";
   const active = () => enabled && !syncing && !data.paused && !document.hidden && !disposed;
   const fx = () => effects.checked && !!bank;
   const valid = token => !disposed && token === generation && !document.hidden && !data.paused;
 
   function refresh() {
+    summary.textContent = "声音 · " + (problem ? "查看提示" : !enabled ? "关闭" :
+      syncing ? "同步中" : data.paused ? "暂停" : "开启");
     toggle.textContent = enabled ? "关闭语音" : "开启语音";
     toggle.setAttribute("aria-pressed", String(enabled));
     toggle.disabled = !enabled && (syncing || data.paused);
@@ -97,15 +103,21 @@ function mount(root) {
     if (loading) return loading;
     const controller = new AbortController();
     let timeout;
-    async function load() {
-      ctx ??= new (window.AudioContext || window.webkitAudioContext)();
-      if (ctx.state !== "running") await ctx.resume();
-      if (bank) return bank;
-      const url = new URL(data.url.replace(/^\/media\//, "./media/"), document.baseURI);
+    async function decode(path) {
+      const url = new URL(path.replace(/^\/media\//, "./media/"), document.baseURI);
       if (url.origin !== location.origin) throw Error();
       const response = await fetch(url, {mode:"same-origin", signal:controller.signal});
       if (!response.ok) throw Error();
       return ctx.decodeAudioData(await response.arrayBuffer());
+    }
+    async function load() {
+      ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state !== "running") await ctx.resume();
+      if (bank) return bank;
+      if (data.reminderUrl && !reminderBank) {
+        decode(data.reminderUrl).then(buffer => { reminderBank = buffer; }).catch(() => {});
+      }
+      return decode(data.url);
     }
     try {
       loading = Promise.race([load(), new Promise((_, reject) => {
@@ -116,9 +128,10 @@ function mount(root) {
     } finally { clearTimeout(timeout); loading = null; refresh(); }
   }
   function sound(id, time, volume = 1, loop = false) {
-    const [offset, length] = data.clips[id];
+    const reminder = id === "reminder";
+    const [offset, length] = reminder ? [0, reminderBank.duration] : data.clips[id];
     const source = ctx.createBufferSource(), gain = ctx.createGain();
-    source.buffer = bank;
+    source.buffer = reminder ? reminderBank : bank;
     source.connect(gain).connect(ctx.destination);
     gain.gain.setValueAtTime(volume, time);
     if (loop) {
@@ -172,6 +185,7 @@ function mount(root) {
     problem = "";
     const preview = kind === "preview";
     const lines = preview ? [{text:"语音试听，请确认大家都能听清。", clips:["preview"]}] :
+      kind === "reminder" ? [{text:"请按口令完成操作。", clips:reminderBank ? ["reminder"] : []}] :
       kind === "clock" ? [{text:"发言还剩十秒。", clips:["clock"]}] : data.lines;
     await prepare();
     if (!valid(token)) return;
@@ -184,7 +198,7 @@ function mount(root) {
       let t = ctx.currentTime + .04;
       for (const line of lines) {
         let ids = line.clips;
-        if (!ids.length || ids.some(id => !data.clips[id])) {
+        if (!ids.length || ids.some(id => id === "reminder" ? !reminderBank : !data.clips[id])) {
           if (local()) {
             stop(false);
             fallback(lines.map(l => l.text).join(""));
@@ -236,13 +250,16 @@ function mount(root) {
     const resumed = syncing && data && next.sync !== data.sync;
     if (resumed) syncing = false;
     const change = resumed || !data || next.turn !== data.turn || next.paused !== data.paused;
-    if (!data || data.turn !== next.turn) warned = false;
+    if (!data || data.turn !== next.turn) warned = reminded = false;
     data = next;
     if (data.turn === "ended") release();
     if (change) {
       if (!active()) stop();
       else { keepAwake(); play(); }
-    } else if (active() && data.warning && !warned) {
+    } else if (active() && data.overdue && !reminded && !loading && !sources.size && !spoken) {
+      reminded = true;
+      play("reminder");
+    } else if (active() && !data.overdue && data.warning && !warned) {
       warned = true;
       play("clock");
     }

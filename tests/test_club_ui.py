@@ -93,6 +93,12 @@ class ClubUITest(TestCase):
         table_action(club, options[1], eid, rid, view["token"], "read")
         self.assertEqual(_next_example_seat(club, options, eid), 4)
         self.assertFalse(table_view(club, options[4], eid, rid)["game"]["submitted"])
+        # A tick can archive the round midway through inspecting the seats.
+        archived = dict(stage="ended", game={"winner": "好人", "actions": []})
+        with patch("ui.club_ui.table_view", side_effect=[
+            dict(stage="playing", paused=False, game={"actions": [], "phase": "hunter"}), archived,
+        ]):
+            self.assertIsNone(_next_example_seat(club, options, eid))
         with patch.object(club, "store", object()), self.assertRaises(PermissionError):
             _next_example_seat(club, options, eid)
 

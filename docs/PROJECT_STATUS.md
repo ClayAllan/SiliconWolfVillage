@@ -2,12 +2,13 @@
 
 > Snapshot date: 2026-12-27 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `bd609737cade8fa36a6667c68e06462af57da993`
+> Main SHA at snapshot: `faeb1cac8fd84a2584b181ce5a41d086f9b80743`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
 
+- [#117](https://github.com/ClayAllan/SiliconWolfVillage/pull/117) put actions on numbered portraits. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52147878150), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52148115613) and [hosted checks](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8126749471) passed without a reboot.
 - [#116](https://github.com/ClayAllan/SiliconWolfVillage/pull/116) shipped opt-in automatic referee audio. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52126376048), [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52126582466) and [hosted audio retest](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8123450645) passed after the authorized reboot.
 - [#115](https://github.com/ClayAllan/SiliconWolfVillage/pull/115) unified club and lobby examples. [Hosted retest](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8119868035) covered both modes without a reboot.
 - [#114](https://github.com/ClayAllan/SiliconWolfVillage/pull/114) added electronic human and automatic hosting. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52100441856), [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52100653864) and [hosted demo after authorized reboot](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8119116641) passed. Check the actual club page separately from the lobby marker.
@@ -110,7 +111,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 5. Next actions
 
-1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). Automatic referee audio uses one opted-in organizer phone or public display. The next UI change puts registration first and moves actions onto seat portraits. Check the hosted example separately from the lobby marker, including selection, confirmation, public display and audio. Real phones, WeChat, screen wake and table audibility still need group feedback. Keep #103 separate.
+1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). Automatic referee audio uses one opted-in organizer phone or public display. DEC-017 covers the two-column seat layout, automatic prompts, opt-in privacy mode and anonymous reminders. Check the hosted example separately from the lobby marker, including selection, confirmation, public display and audio. Real phones, WeChat, screen wake and table audibility still need group feedback. Keep #103 separate.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.

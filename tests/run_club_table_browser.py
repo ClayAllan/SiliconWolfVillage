@@ -135,6 +135,7 @@ def exercise(browser, url):
         phase(page, "9 / 12 人就绪")
     phase(public, "公共主持屏")
     expect(button(member, "开启语音")).to_have_count(0)
+    creator.get_by_text("声音 · 关闭", exact=True).click()
     expect(button(creator, "开启语音")).to_be_visible()
     assert not creator.evaluate("window.played.length")
     button(creator, "试听").click()
@@ -170,12 +171,16 @@ def exercise(browser, url):
     helper.get_by_text("模拟看牌完成", exact=True).wait_for()
     button(guard, "已记住身份").click()
     phase(public, "11 / 12 人已看牌")
+    if not creator.get_by_label("氛围音效").is_visible():
+        creator.get_by_text("声音 · 关闭", exact=True).click()
     creator.get_by_label("氛围音效").uncheck()
     button(creator, "开启语音").click()
     plays(creator, "cards")
+    phase(wolf, "11 / 12 人已看牌", timeout=20000)
     button(wolf, "已记住身份").click()
     for page in (guard, wolf, public):
         phase(page, "第1夜 · 守卫")
+    public.get_by_text("声音 · 关闭", exact=True).click()
     expect(button(public, "开启语音")).to_be_visible()
     plays(creator, "dark")
     plays(creator, "guard")
@@ -186,6 +191,7 @@ def exercise(browser, url):
     expect(button(public, "本席操作")).to_have_count(0)
     for page in (member, public):
         expect(button(page, "暂停对局")).to_have_count(0)
+    button(creator, "设置").click()
     button(creator, "暂停对局").click()
     expect(button(creator, "重播口令")).to_be_disabled()
     for page in (member, public):
@@ -194,7 +200,21 @@ def exercise(browser, url):
     button(creator, "继续对局").click()
     for page in (guard, wolf, public):
         phase(page, "第1夜 · 守卫")
+    expect(button(guard, "空守")).to_be_visible()
+    expect(button(wolf, "空守")).to_have_count(0)
+    # Let the public minimum elapse. Only the anonymous recording should start,
+    # exactly once. No timeout is allowed to replace a human choice.
+    creator.wait_for_function("window.played.includes(0)", timeout=26500)
+    phase(public, "等待操作")
+    button(guard, "设置").click()
+    guard.get_by_label("隐私保护模式").click()
+    button(guard, "设置").click()
+    expect(guard.get_by_label("隐私保护模式")).to_be_checked()
+    button(guard, "关闭").click()
+    expect(button(guard, "空守")).to_have_count(0)
     button(guard, "本席操作").click()
+    expect(button(guard, "空守")).to_be_visible()
+    assert creator.evaluate("window.played.filter(v => v === 0).length") == 1
     button(guard, "空守").click()
     button(guard, "确认守护").click()
     phase(public, "第1夜 · 狼人", timeout=25000)
@@ -214,9 +234,15 @@ def exercise(browser, url):
     creator.wait_for_function("offset => window.played.filter(n => n === offset).length === 2",
                               arg=offsets["wolf"][0], timeout=12000)
     button(creator, "关闭语音").click()
-    button(wolf, "本席操作").click()
+    if not button(wolf, "确认最终刀票").is_visible():
+        button(wolf, "本席操作").click()
     wolf.get_by_text("狼队行动席位", exact=False).wait_for()
     expect(button(wolf, "确认最终刀票")).to_be_disabled()
+    expect(wolf.locator(".mark")).to_have_count(3)
+    expect(public.locator(".mark")).to_have_count(0)
+    button(guard, "设置").click()
+    expect(guard.get_by_label("隐私保护模式")).to_be_checked()
+    button(guard, "关闭").click()
     for page in (guard, wolf, public, helper):
         expect(page.locator("[data-testid=stException]")).to_have_count(0)
         assert page.locator("[data-testid=stMain]").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
@@ -241,23 +267,27 @@ def exercise_board(browser):
     def action(kind, label, *choices):
         return dict(action=kind, label=label, choices=[dict(value=n, label=text) for n, text in choices])
 
-    def show(*actions, night=True):
+    def show(*actions, night=True, **attrs):
+        phase = actions[0]["action"] if actions else "idle"
         projection = dict(
-            seat=1, playing=True, night=night, back="<img>", actions=actions, scope=actions[0]["action"],
+            stage="playing", automatic=True, phase=phase, seat=1, playing=True,
+            night=night, back="<img>", actions=actions, scope=phase,
             private=["仅自己可见"], seats=[
                 dict(n=n, name="<i>甲</i>" if n == 1 else f"玩家{n}", status="", style="")
                 for n in range(1, 13)
             ],
         )
+        projection.update(attrs)
         page.evaluate("""data => {
             window.cleanup?.();
-            window.moves = [];
+            window.moves ??= [];
             window.cleanup = mount({data, parentElement:document.body,
                 setTriggerValue: (key, value) => moves.push(value)});
         }""", projection)
 
     def move(kind, value):
         assert page.evaluate("moves") == [dict(action=kind, value=value)]
+        page.evaluate("moves = []")
 
     buttons = page.locator("button.ct-seat")
 
@@ -268,6 +298,12 @@ def exercise_board(browser):
     show(ballot, night=False)
     expect(buttons).to_have_count(12)
     expect(seat(1)).to_be_disabled()
+    boxes = [seat(n).bounding_box() for n in range(1, 13)]
+    for i in range(6):
+        assert boxes[i]["x"] < boxes[11-i]["x"]
+        assert abs(boxes[i]["y"] - boxes[11-i]["y"]) < 1
+        if i:
+            assert boxes[i-1]["y"] < boxes[i]["y"]
     expect(seat(1)).to_have_text("1<i>甲</i>")
     seat(3).tap()
     private = page.get_by_text("仅自己可见")
@@ -281,10 +317,13 @@ def exercise_board(browser):
     assert not page.evaluate("moves")
     page.evaluate("window.dispatchEvent(new Event('blur'))")
     expect(page.get_by_text("仅自己可见")).to_have_count(0)
-    expect(seat(8)).to_have_attribute("aria-pressed", "false")
+    expect(buttons).to_have_count(0)
     button(page, "本席操作").tap()
     expect(private).to_be_visible()
     button(page, "隐藏本席操作").tap()
+    expect(private).to_have_count(0)
+    show(action("speak", "结束发言"), night=False)
+    show(ballot, night=False)
     seat(3).tap()
     expect(private).to_have_count(0)
     button(page, "确认投票").tap()
@@ -293,8 +332,8 @@ def exercise_board(browser):
 
     show(action("antidote", "使用解药", (2, "救2号")), action("poison", "使用毒药", (3, "3号")),
          action("skip", "今晚不用药"))
-    expect(buttons).to_have_count(0)
-    button(page, "本席操作").tap()
+    expect(buttons).to_have_count(12)
+    expect(private).to_have_count(0)
     expect(seat(3)).to_be_disabled()
     seat(2).tap()
     button(page, "毒药").tap()
@@ -307,7 +346,6 @@ def exercise_board(browser):
     for kind, label, final in (("shoot", "确认猎人行动", "确认向 2 号开枪"),
                                ("transfer", "处理警徽", "确认将警徽交给 2 号")):
         show(action(kind, label, (2, "2号")))
-        button(page, "本席操作").tap()
         seat(2).tap()
         button(page, label).tap()
         assert not page.evaluate("moves")
@@ -317,6 +355,8 @@ def exercise_board(browser):
         move(kind, 2)
 
     show(action("join", "确认上警选择", (1, "上警"), (0, "不上警")), action("explode", "自爆"), night=False)
+    expect(button(page, "上警")).to_be_visible()
+    expect(button(page, "自爆")).to_have_count(0)
     button(page, "本席操作").tap()
     expect(buttons).to_have_count(0)
     button(page, "上警").tap()
@@ -325,6 +365,30 @@ def exercise_board(browser):
     button(page, "取消").tap()
     button(page, "确认上警选择").tap()
     move("join", 1)
+    show(phase="seer", scope="checked", submitted=True, notes=["本轮查验结果"], marks={"3": "好人"})
+    expect(page.locator(".vision")).to_have_text("本轮查验结果")
+    expect(page.locator(".mark")).to_have_count(0)
+    expect(private).to_have_count(0)
+    show(action("seer", "确认查验", (2, "2号")), scope="next-seer", marks={"3": "好人"})
+    expect(button(page, "确认查验")).to_be_visible()
+    expect(page.locator(".mark")).to_have_count(0)
+    button(page, "本席操作").tap()
+    expect(page.locator(".mark")).to_have_text("好人")
+    button(page, "隐藏本席操作").tap()
+    expect(page.locator(".mark")).to_have_count(0)
+    show(phase="hunter", scope="hunter", notes=["开枪状态"])
+    expect(page.get_by_text("开枪状态")).to_be_visible()
+    expect(page.locator(".mark")).to_have_count(0)
+    button(page, "设置").tap()
+    page.get_by_label("隐私保护模式").tap()
+    show(phase="hunter", scope="another-night", notes=["开枪状态"])
+    expect(page.get_by_text("开枪状态")).to_have_count(0)
+    expect(private).to_have_count(0)
+    show(ballot, night=False)
+    expect(buttons).to_have_count(0)
+    button(page, "本席操作").tap()
+    expect(buttons).to_have_count(12)
+    assert not page.evaluate("moves")
     page.close()
     print("PASS avatar selection, privacy reset, potion modes, secondary confirmations and non-seat choices")
 
