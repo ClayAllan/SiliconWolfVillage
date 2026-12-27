@@ -102,6 +102,11 @@
  .st-key-club_actions>div{flex-basis:40%!important}
 }
 
+@media(max-width:360px) {
+ [data-testid="stMainBlockContainer"]:has(.ct-phase) [data-testid="stVerticalBlock"] {gap:5px}
+ [data-testid="stMainBlockContainer"]:has(.ct-phase) .c-head {padding-bottom:4px}
+ [data-testid="stToast"] {max-width:calc(100vw - 32px)}
+}
 .c-table{width:100%;border-collapse:collapse;font-size:14px;color:var(--ink)}
 .c-table td,.c-table th{padding:10px;border-bottom:1px solid var(--hair);text-align:right;font-variant-numeric:tabular-nums}
 .c-table th{color:var(--gold);background:var(--surface)}

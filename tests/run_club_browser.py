@@ -254,6 +254,7 @@ def exercise(page, url, folder):
             expect(seats.nth(5)).to_have_attribute("aria-pressed", "false")
             expect(seats.nth(8)).to_have_attribute("aria-pressed", "true")
             check("已选 9 号")
+            notice.wait_for(state="hidden")
             shot("club-pick")
             page.set_viewport_size({"width": 320, "height": 760})
             shot("club-pick-small")

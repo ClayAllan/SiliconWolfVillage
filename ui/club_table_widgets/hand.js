@@ -116,6 +116,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     state.open = false;
     state.choices.clear();
     state.mode = null;
+    state.quickVote = false;
     if (!data.playing) return;
     panel.replaceChildren();
     panel.hidden = true;
@@ -130,6 +131,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     // expose private history automatically, including during death resolution.
     paintSeats(ballot, n => {
       if (pending || document.hidden) return;
+      state.quickVote = true;
       state.choices.set("vote", n);
       open();
     });
@@ -216,7 +218,7 @@ export default function ({parentElement, data, setTriggerValue}) {
   function open() {
     if (document.hidden || pending) return;
     state.open = true;
-    peek.textContent = "隐藏本席操作";
+    peek.textContent = state.quickVote ? "取消选择" : "隐藏本席操作";
     peek.className = "";
     peek.setAttribute("aria-expanded", "true");
     panel.hidden = false;
@@ -225,7 +227,8 @@ export default function ({parentElement, data, setTriggerValue}) {
     paintSeats();
     instruction.textContent = data.submitted ? "本轮已提交" :
       data.actions.length ? "" : "当前无需操作，请听口令";
-    if (data.private.length) {
+    // A ballot tap is not consent to display a previous night result.
+    if (!state.quickVote && data.private.length) {
       history.append(node("div", "", data.private.at(-1)));
       if (data.private.length > 1) {
         const details = node("details", "");
@@ -237,7 +240,8 @@ export default function ({parentElement, data, setTriggerValue}) {
     const intent = data.actions.find(s => s.action === "intent");
     const wolf = data.actions.find(s => s.action === "wolf");
     const shared = intent && wolf && JSON.stringify(intent.choices) === JSON.stringify(wolf.choices);
-    const modes = data.actions.filter(s => targeted.has(s.action) && !(shared && s === intent));
+    const visible = state.quickVote ? [ballot] : data.actions;
+    const modes = visible.filter(s => targeted.has(s.action) && !(shared && s === intent));
     const current = modes.find(s => s.action === state.mode) || modes[0];
     if (modes.length > 1) {
       const tabs = node("div", "row modes");
@@ -252,7 +256,7 @@ export default function ({parentElement, data, setTriggerValue}) {
       }
       history.append(tabs);
     }
-    for (const spec of data.actions) {
+    for (const spec of visible) {
       if (targeted.has(spec.action) && spec !== current) continue;
       panel.append(actionPanel(spec, shared && spec === wolf && intent));
     }

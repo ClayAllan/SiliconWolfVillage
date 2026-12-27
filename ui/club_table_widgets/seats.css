@@ -46,3 +46,6 @@
     .ct-seats {gap:4px;padding:3px}
     .ct-seat b {font-size:13px}
 }
+@media(max-width:360px) {
+    .table-widget .ct-seats button.ct-seat,.table-widget .ct-seats div.ct-seat {padding-block:3px}
+}

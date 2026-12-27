@@ -264,19 +264,31 @@ def exercise_board(browser):
     def seat(n):
         return buttons.nth(n - 1)
 
-    show(action("vote", "确认投票", (3, "3号"), (8, "8号"), (0, "弃票")), night=False)
+    ballot = action("vote", "确认投票", (3, "3号"), (8, "8号"), (0, "弃票"))
+    show(ballot, night=False)
     expect(buttons).to_have_count(12)
     expect(seat(1)).to_be_disabled()
     expect(seat(1)).to_have_text("1<i>甲</i>")
     seat(3).tap()
+    private = page.get_by_text("仅自己可见")
+    expect(private).to_have_count(0)
     seat(8).tap()
+    expect(private).to_have_count(0)
+    show(ballot, night=False)  # Same turn, fresh projection.
+    expect(private).to_have_count(0)
+    expect(seat(8)).to_have_attribute("aria-pressed", "true")
     expect(seat(3)).to_have_attribute("aria-pressed", "false")
     assert not page.evaluate("moves")
     page.evaluate("window.dispatchEvent(new Event('blur'))")
     expect(page.get_by_text("仅自己可见")).to_have_count(0)
     expect(seat(8)).to_have_attribute("aria-pressed", "false")
+    button(page, "本席操作").tap()
+    expect(private).to_be_visible()
+    button(page, "隐藏本席操作").tap()
     seat(3).tap()
+    expect(private).to_have_count(0)
     button(page, "确认投票").tap()
+    expect(private).to_have_count(0)
     move("vote", 3)
 
     show(action("antidote", "使用解药", (2, "救2号")), action("poison", "使用毒药", (3, "3号")),
