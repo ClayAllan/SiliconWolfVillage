@@ -121,7 +121,7 @@ export default function ({parentElement, data, setTriggerValue}) {
       const portrait = node("div", "ct-avatar");
       portrait.dataset.n = n;
       portrait.append(node("small", "", n));
-      const mark = state.open && (state.manual || data.phase === "wolf" || data.phase === "seer") && data.marks?.[n];
+      const mark = state.open && (state.manual || data.phase === "wolf") && data.marks?.[n];
       if (status.includes("警长")) portrait.append(node("i", "sheriff", "警"));
       if (mark) portrait.append(node("i", "mark", mark));
       if (["已就绪","已阅"].includes(status)) portrait.append(node("i", "ready", "✓"));

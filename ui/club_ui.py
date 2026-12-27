@@ -113,12 +113,14 @@ def _next_example_seat(club, options, eid):
         return None
     for label, person in options.items():
         view = table_view(club, person, eid, rid)
+        if view["stage"] == "ended":
+            return None  # Polling a simulated seat can finish and archive the round.
         if view["paused"]:
             return next(iter(options))  # the simulated organizer can resume
         if view["stage"] == "cards" and view["seat"] not in view["read"]:
             return label
         game = view["game"]
-        if game and game["phase"] in ("witch", "hunter") and game.get("notes") and not game["submitted"]:
+        if game and game.get("phase") in ("witch", "hunter") and game.get("notes") and not game["submitted"]:
             return label
         if game and any(a["action"] != "explode" for a in game["actions"]):
             return label

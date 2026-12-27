@@ -111,7 +111,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 5. Next actions
 
-1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). Automatic referee audio uses one opted-in organizer phone or public display. DEC-017 covers the clockwise two-column layout, automatic prompts, opt-in privacy mode and anonymous reminders. Check the hosted example separately from the lobby marker, including selection, confirmation, public display and audio. Real phones, WeChat, screen wake and table audibility still need group feedback. Keep #103 separate.
+1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). Automatic referee audio uses one opted-in organizer phone or public display. DEC-017 covers the two-column seat layout, automatic prompts, opt-in privacy mode and anonymous reminders. Check the hosted example separately from the lobby marker, including selection, confirmation, public display and audio. Real phones, WeChat, screen wake and table audibility still need group feedback. Keep #103 separate.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.

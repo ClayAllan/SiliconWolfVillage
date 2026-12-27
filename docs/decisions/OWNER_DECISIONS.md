@@ -159,7 +159,7 @@
 
 - **State:** APPROVED
 - **Recorded:** 2026-12-27 UTC
-- **Owner decision:** Adopt two clockwise columns of six players, with instructions and controls in the middle, across in-person modes and examples. During automatic play, show the acting player's own options by default. Offer a privacy mode that requires an explicit tap. Nearby players could otherwise notice a screen change.
+- **Owner decision:** Adopt two columns of six players (1–6 down the left and 7–12 up the right), with instructions and controls in the middle, across in-person modes and examples. During automatic play, show the acting player's own options by default. Offer a privacy mode that requires an explicit tap. Nearby players could otherwise notice a screen change.
 - **Timing:** Give an anonymous voice reminder when waiting for an overdue action. Continue waiting for the player's explicit choice. No automatic votes, passes, actions or changes to minimum waits.
 - **Scope:** Presentation within DEC-016. No new access to other players' data, public-screen disclosures, retention or rules. Earlier private messages remain opt-in. The 60-second reminder for untimed choices is an implementation setting.
 - **Evidence:** Direct Owner approval of all three proposed directions and the three-mode/example update for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
