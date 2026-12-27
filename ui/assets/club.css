@@ -36,6 +36,8 @@
 .st-key-club_auth [role="radiogroup"] label p{font-size:14px}
 .st-key-club_menu button,.st-key-club_owner_menu button{min-height:40px}
 .st-key-club_owner_menu button p{font-size:14px;white-space:nowrap}
+.st-key-club_sample_mode button{min-height:42px;padding-inline:5px}
+.st-key-club_sample_mode button p{font-size:clamp(12px,3.5vw,15px);white-space:nowrap}
 .st-key-club_actions{gap:9px!important}
 .st-key-club_actions>div{flex:1 1 115px!important;min-width:0}
 .st-key-club_actions button p{font-size:14px}

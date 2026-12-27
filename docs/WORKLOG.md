@@ -207,6 +207,11 @@
 - [#113](https://github.com/ClayAllan/SiliconWolfVillage/pull/113) merged reviewed `11f825c5062efe853ce00e69894a6f7e092b0ae0` ([PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52094221816), 466 tests per version, [preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52094221782)) as `3ec9856bb5231f09214fc9a9855076ec0c629aac` ([main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52094671994), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52094871577)). [Hosted demo](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8118078178) verified ownership labels in both directions.
 - DEC-016 retains paper play and adds two electronic modes on this base. Synthetic coverage includes simultaneous seat selection, private views, full rounds, exile PK, reconnect, missing process state, judge-only drafts and terminal write retry. See the linked issue for exact release checks. Hosted demo and real group-device acceptance are distinct.
 
+### 2026-12-27 · Hosting examples ([#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104))
+
+- [#114](https://github.com/ClayAllan/SiliconWolfVillage/pull/114) merged reviewed `a81d4765c6dd4cd90c6a5754401cc10c600481dc` as `c6c9f1ce25a245b2e054e00f7eb95f0c4865454a`. [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52099544884) and [main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52100441856) passed 489 per version. [Preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52099544876), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52100653864) and [both hosted synthetic tables](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8119116641) verified, the latter after a separate Owner-approved reboot.
+- Add a mode switcher to the club example and let the lobby preview open either electronic example. Reuse the isolated synthetic tables. See #104 for release evidence. No changes to real accounts, game rules or persistent data.
+
 ## Append new entries
 
 For each meaningful milestone, record:

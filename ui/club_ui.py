@@ -25,18 +25,19 @@ def _next_day():
     return today + timedelta(days=(5 - today.weekday()) % 7 or 7)
 
 
-def _demo():
-    """One disposable club per Streamlit session, isolated even from other demos."""
+def _demo(mode):
+    """One disposable club per mode and session. Never access configured storage."""
     owner = Identity("", secrets.token_urlsafe(32))
     names = "青禾 南风 栗子 小满 墨墨 年糕 松子 阿七 橘子 初九 小舟 阿白 阿岚 我".split()
     people = [Identity(n, secrets.token_urlsafe(32)) for n in names]
     seed = empty_club()
     seed["members"] = {p.name: sha256(p.key.encode()).hexdigest() for p in people}
     club = Club(MemoryStore(seed), secrets.token_urlsafe(32), owner.key)
-    eid = club.create(owner, f"{_next_day()} 18:30", "青松桌游社 · 二号厅")
-    for p in people[:12]:
-        club.signup(p, eid, "确定参加")
-    club.signup(people[12], eid, "担任法官")
+    if mode == "paper":
+        eid = club.create(owner, f"{_next_day()} 18:30", "青松桌游社 · 二号厅")
+        for p in people[:12]:
+            club.signup(p, eid, "确定参加")
+        club.signup(people[12], eid, "担任法官")
     earlier = club.create(owner, f"{_next_day()-timedelta(days=7)} 18:30", "青松桌游社")
     for p in people[1:13]:
         club.signup(p, earlier, "确定参加")
@@ -61,14 +62,15 @@ def _demo():
             ],
         ),
     )
-    return club, {"玩家": people[-1], "法官": people[12], "群主": owner, "青禾": people[0],
-                  "席位": [people[-1], *people[:11]]}
+    actors = {"玩家": people[-1], "法官": people[12], "群主": owner,
+              "青禾": people[0], "席位": [people[-1], *people[:11]]}
+    if mode != "paper":
+        eid = _deal_example(club, actors, mode)
+    return club, actors, eid
 
 
-def _try_table(mode):
-    """Start a disposable, already-seated example without using configured storage."""
-    ss = st.session_state
-    club, people = _demo()
+def _deal_example(club, people, mode):
+    """Leave only the first viewer to acknowledge the deal."""
     seats = people["席位"]
     eid = club.create(seats[0], f"{_next_day()} 19:00", "电子牌体验桌", mode=mode)
     for person in seats:
@@ -88,10 +90,86 @@ def _try_table(mode):
         act(person, "ready")
     for person in seats[1:]:
         act(person, "read")
-    ss.club_demo = club, people
-    ss.club_trial = mode
-    ss.club_last_meet = ss.club_hosting = eid
+    return eid
+
+
+def open_example(mode, *, from_preview=False):
+    """Entry from the club login page or the zero-API lobby preview."""
+    ss = st.session_state
+    ss.club_examples = {}
+    ss.club_example_start = mode
+    if from_preview:
+        ss.club_return_chapter = ss.get("v_chapter") or "白天讨论"
+        st.query_params.from_dict({"play": "club"})
     st.rerun()
+
+
+def _next_example_seat(club, options, eid):
+    """Guide one person through a synthetic game without playing on their behalf."""
+    if not isinstance(club.store, MemoryStore):
+        raise PermissionError("仅限示例。")
+    rid = club.store.read()["events"][eid].get("round_id")
+    if not rid:
+        return None
+    for label, person in options.items():
+        view = table_view(club, person, eid, rid)
+        if view["paused"]:
+            return next(iter(options))  # the simulated organizer can resume
+        if view["stage"] == "cards" and view["seat"] not in view["read"]:
+            return label
+        game = view["game"]
+        if game and any(a["action"] != "explode" for a in game["actions"]):
+            return label
+    return None
+
+
+def _example():
+    ss = st.session_state
+    labels = {"paper": "实体牌·真人", "digital": "电子牌·真人", "auto": "电子牌·自动"}
+    mode = st.segmented_control(
+        "主持示例", list(labels), format_func=labels.get, default=ss.club_example_start,
+        key="club_sample_mode", required=True, width="stretch", label_visibility="collapsed",
+    )
+    if mode not in ss.club_examples:
+        ss.club_examples[mode] = _demo(mode)
+    club, people, eid = ss.club_examples[mode]
+    if ss.get("club_active_example") != mode:
+        # Do not carry a judge perspective, menu tab or pending confirmation
+        # into a different example. Its underlying table stays in memory.
+        for key in ("club_menu", "club_owner_menu", "club_trial_seat", "club_perspective",
+                    "club_hosting", "club_notice", "club_last_recap"):
+            ss.pop(key, None)
+        ss.club_active_example = mode
+        ss.club_last_meet = eid
+        if mode != "paper":
+            ss.club_hosting = eid
+
+    if mode == "paper":
+        st.caption("切换玩家、法官和群主，体验报名与记票。")
+        perspective = st.radio(
+            "模拟身份", ["玩家", "法官", "群主"], horizontal=True, key="club_perspective",
+            on_change=lambda: ss.pop("club_hosting", None), label_visibility="collapsed",
+        )
+        who = people[perspective]
+    else:
+        options = {f"{i:02} 号 · {p.name}": p for i, p in enumerate(people["席位"], 1)}
+        views = list(options)
+        if mode == "digital":
+            options["真人法官"] = people["法官"]
+            views.insert(1, "真人法官")
+            st.caption("先用 01 号确认身份，再切到「真人法官」主持。")
+        else:
+            st.caption("确认身份后进入首夜。跟随口令，在「本席操作」中提交。")
+            if ss.get("club_hosting") == eid and st.button("切到待操作座位", width="stretch"):
+                pending = _next_example_seat(club, options, eid)
+                if pending:
+                    ss.club_trial_seat = pending
+                    ss.club_notice = f"当前模拟座位为 {pending}，请按口令操作。"
+                else:
+                    st.caption("目前无人需要操作，请留意倒计时或终局提示。")
+        role = st.selectbox("切换模拟视角", views, key="club_trial_seat")
+        who = options[role]
+    _inside(club, who, True)
 
 
 def _configured():
@@ -106,9 +184,13 @@ def _configured():
 
 
 def _reset():
+    chapter = st.session_state.get("club_return_chapter")
     for key in list(st.session_state):
         if key.startswith("club_"):
             del st.session_state[key]
+    if chapter and st.session_state.get("preview_mode"):
+        st.session_state["_v_return_chapter"] = chapter
+        st.query_params.clear()
 
 
 def _notice(text):
@@ -216,14 +298,14 @@ def _entry(club):
                         st.success("空数据文件已创建，请登录群主管理。")
     with st.container(key="club_entry"):
         if st.button("查看示例", width="stretch", type="primary" if club is None else "secondary"):
-            ss.club_demo = _demo()
-            st.rerun()
+            open_example("paper")
+        st.caption("无需登录，体验实体牌、电子牌真人法官和自动法官。")
     with st.expander("体验电子牌桌"):
         st.caption("12 个模拟座位，任选一个视角体验。无需注册，不影响正式活动。")
         if st.button("体验自动法官", width="stretch"):
-            _try_table("auto")
+            open_example("auto")
         if st.button("体验电子牌真人法官", width="stretch"):
-            _try_table("digital")
+            open_example("digital")
     _blank_judge()
 
 
@@ -538,7 +620,7 @@ def _meet(club, who, data, demo):
             st.html(_line("轮值建议", "、".join(options[:3]) + " · 主持次数少、距离上次较久者优先，自愿报名。"))
         if demo and who.name == "我" and who.name in q[12:] and "青禾" in q:
             if st.button("模拟青禾临时退出", key="club_drop"):
-                club.signup(ss.club_demo[1]["青禾"], eid, "取消报名")
+                club.signup(ss.club_examples[ss.club_active_example][1]["青禾"], eid, "取消报名")
                 _notice("已模拟退出，候补按顺序递补。")
         _share(e, demo)
 
@@ -835,31 +917,11 @@ def render_club():
     try:
         if "club_public_screen" in ss:
             eid, rid, who, demo = ss.club_public_screen
-            club = ss.club_demo[0] if demo else _configured()
+            club = ss.club_examples[ss.club_active_example][0] if demo else _configured()
             _public_table(club, who, eid, rid, demo)
             return
-        if "club_demo" in ss:
-            club, people = ss.club_demo
-            if "club_trial" in ss:
-                options = {f"{i:02} 号 · {p.name}": p for i, p in enumerate(people["席位"], 1)}
-                labels = list(options)
-                if ss.club_trial == "digital":
-                    # Put the judge next to the first seat on a short phone screen.
-                    options["真人法官"] = people["法官"]
-                    labels.insert(1, "真人法官")
-                st.caption("模拟牌桌 · 可切换座位。正式局只能操作本人座位。")
-                role = st.selectbox("切换模拟视角", labels, key="club_trial_seat")
-                _inside(club, options[role], True)
-                return
-            perspective = st.radio(
-                "模拟身份",
-                ["玩家", "法官", "群主"],
-                horizontal=True,
-                key="club_perspective",
-                on_change=lambda: ss.pop("club_hosting", None),
-                label_visibility="collapsed",
-            )
-            _inside(club, people[perspective], True)
+        if "club_examples" in ss:
+            _example()
         else:
             club = _configured()
             if club is None or "club_identity" not in ss:

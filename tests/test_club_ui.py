@@ -24,6 +24,74 @@ class ClubUITest(TestCase):
         next(x for x in app.button if x.label == button).click().run()
         self.assertFalse(app.exception)
 
+    # Streamlit AppTest does not host v2 components. The Chrome suite uses the real hand.
+    @patch("ui.club_table._hand", new=lambda *args: None)
+    def test_examples_switch_while_retaining_isolated_tables(self):
+        with patch("ui.club_ui._configured", return_value=None):
+            app = self.start()
+            self.click(app, "查看示例")
+            self.click(app, "加入候补")
+            self.assertEqual(app.session_state["club_active_example"], "paper")
+            app.segmented_control(key="club_menu").set_value("战绩").run()
+            for mode in ("digital", "auto", "paper", "digital"):
+                app.segmented_control(key="club_sample_mode").set_value(mode).run()
+                self.assertFalse(app.exception)
+                self.assertFalse(app.error)
+                self.assertEqual(app.session_state["club_active_example"], mode)
+                self.assertEqual(app.segmented_control(key="club_menu").value, "约局")
+                if mode == "paper":
+                    self.assertIn("模拟青禾临时退出", [b.label for b in app.button])
+                else:
+                    selector = app.selectbox(key="club_trial_seat")
+                    self.assertEqual("真人法官" in selector.options, mode == "digital")
+                    self.assertEqual(selector.value, "01 号 · 我")
+                    _, _, eid = app.session_state["club_examples"][mode]
+                    self.assertEqual(app.session_state["club_hosting"], eid)
+                    if mode == "digital":
+                        app.selectbox(key="club_trial_seat").select("真人法官").run()
+            samples = app.session_state["club_examples"]
+            self.assertEqual(len({id(c.store) for c, _, _ in samples.values()}), 3)
+            self.assertEqual(samples["paper"][0].store.read()["events"][samples["paper"][2]]["queue"][-1], "我")
+            self.click(app, "退出体验")
+            self.assertNotIn("club_examples", app.session_state)
+            self.assertIn("查看示例", [b.label for b in app.button])
+
+    @patch("ui.club_table._hand", new=lambda *args: None)
+    def test_lobby_preview_stays_offline_and_returns_to_selected_chapter(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp, patch("ui.club_ui._configured", side_effect=AssertionError), \
+                patch("storage.session_storage.storage_paths", return_value=(tmp, tmp)):
+            app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=25).run()
+            self.click(app, "查看示例 · 零 API")
+            app.segmented_control(key="v_chapter").set_value("终局复盘").run()
+            for mode in ("auto", "digital"):
+                app.button(key="v_example_" + mode).click().run()
+                self.assertFalse(app.exception)
+                self.assertEqual(app.session_state["club_active_example"], mode)
+                self.assertIsNone(app.session_state["game_service"])
+                self.assertEqual(app.query_params["play"], ["club"])
+                self.click(app, "退出体验")
+                self.assertNotIn("play", app.query_params)
+                self.assertNotIn("club_examples", app.session_state)
+                self.assertEqual(app.segmented_control(key="v_chapter").value, "终局复盘")
+
+    def test_automatic_example_guides_only_synthetic_seats_without_submitting(self):
+        from service.club_table import table_action, table_view
+        from ui.club_ui import _demo, _next_example_seat
+
+        roles = "平民 狼人 平民 守卫 狼人 预言家 女巫 猎人 平民 狼人 狼人 平民".split()
+        with patch("service.club_table._deal", return_value=roles):
+            club, people, eid = _demo("auto")
+        options = dict(enumerate(people["席位"], 1))
+        rid = club.store.read()["events"][eid]["round_id"]
+        self.assertEqual(_next_example_seat(club, options, eid), 1)
+        view = table_view(club, options[1], eid, rid)
+        table_action(club, options[1], eid, rid, view["token"], "read")
+        self.assertEqual(_next_example_seat(club, options, eid), 4)
+        self.assertFalse(table_view(club, options[4], eid, rid)["game"]["submitted"])
+        with patch.object(club, "store", object()), self.assertRaises(PermissionError):
+            _next_example_seat(club, options, eid)
+
     def test_offline_file_includes_seed_and_no_server_credentials(self):
         html = judge_html({"players": ["</script><img>"], "event_id": "0" * 16})
         self.assertIn("window.clubImage", html)
