@@ -217,6 +217,11 @@
 - [#115](https://github.com/ClayAllan/SiliconWolfVillage/pull/115) merged independently reviewed `252657f781bebfd185fd9dc877b5967dcc3813d4` as `c1f94f543861bdadfa77ea41177e99cc668acc61`. [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52105102540) ran 492 cases per version. [Main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52105424559), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52105643318) and [hosted examples](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8119868035) passed.
 - Add opt-in public announcements to the organizer’s own automatic table, its demo and the existing public display. The bundled Mandarin cues and effects were produced with Sound and edited locally. Only the public script and public timer drive playback. No changes to roles, game timing, rules, credentials or persisted data. See #104 for exact release evidence and remaining group-device checks.
 
+### 2026-12-27 UTC — Club seating and registration ([#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104))
+
+- Verified main `bd609737cade8fa36a6667c68e06462af57da993` after [#116](https://github.com/ClayAllan/SiliconWolfVillage/pull/116). Reviewed head `822200a707e10362c6f21c933a351b553cf7f71c` passed [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52125875794) with 496 tests per interpreter. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52126376048), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52126582466) and [hosted audio](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8123450645) passed.
+- Put attendance and signup above the roster. Reuse twelve original numbered portraits on automatic, public and human judge screens. Day votes start on a portrait. Night actions and private history stay concealed until opened. Keep server projections, action validation, rules and persistence unchanged. Local mobile checks covered promotion, archive, mode switching, reselection, privacy reset, contested seating and public visibility. Track exact release evidence and outstanding in-person testing on #104.
+
 ## Append new entries
 
 For each meaningful milestone, record:

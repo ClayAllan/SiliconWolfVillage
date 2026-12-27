@@ -145,7 +145,6 @@ def _example():
             ss.club_hosting = eid
 
     if mode == "paper":
-        st.caption("切换玩家、法官和群主，体验报名与记票。")
         perspective = st.radio(
             "模拟身份", ["玩家", "法官", "群主"], horizontal=True, key="club_perspective",
             on_change=lambda: ss.pop("club_hosting", None), label_visibility="collapsed",
@@ -157,17 +156,17 @@ def _example():
         if mode == "digital":
             options["真人法官"] = people["法官"]
             views.insert(1, "真人法官")
-            st.caption("先用 01 号确认身份，再切到「真人法官」主持。")
-        else:
-            st.caption("确认身份后进入首夜。先开启语音，再跟随口令切换座位，在「本席操作」中提交。")
-            if ss.get("club_hosting") == eid and st.button("切到待操作座位", width="stretch"):
+        with st.container(horizontal=True, vertical_alignment="center", key="club_switcher"):
+            if mode == "digital":
+                st.caption("看牌后切到真人法官")
+            elif ss.get("club_hosting") == eid and st.button("切到待操作座位", width="stretch"):
                 pending = _next_example_seat(club, options, eid)
                 if pending:
                     ss.club_trial_seat = pending
-                    ss.club_notice = f"当前模拟座位为 {pending}，请按口令操作。"
+                    st.toast(f"当前模拟座位为 {pending}")
                 else:
-                    st.caption("目前无人需要操作，请留意倒计时或终局提示。")
-        role = st.selectbox("切换模拟视角", views, key="club_trial_seat")
+                    st.toast("暂时无人需要操作，请留意口令。")
+            role = st.selectbox("切换模拟视角", views, key="club_trial_seat", label_visibility="collapsed")
         who = options[role]
     _inside(club, who, True)
 
@@ -242,9 +241,9 @@ def _blank_judge():
 
 def _entry(club):
     ss = st.session_state
-    _banner("周末，一起玩狼人杀", "报名 · 候补 · 查看战绩")
+    st.html('<div class="c-welcome"><b>周末，一起玩狼人杀</b><span>约局报名 · 查看战绩</span></div>')
     if club is None:
-        st.info("正式报名尚未启用。可以先看虚构的示例，或直接使用空白法官助手。")
+        st.info("正式报名尚未启用。可查看示例或下载空白法官助手。")
     else:
         tab = st.radio(
             "账号入口", ("成员登录", "注册账号", "群主管理"), horizontal=True,
@@ -253,7 +252,7 @@ def _entry(club):
         with st.form("club_login_" + tab, clear_on_submit=True):
             if tab == "群主管理":
                 key = st.text_input("群主管理密钥", type="password", max_chars=160, autocomplete="off")
-                st.caption("仅限群主管理。活动代管员和想报名的群主，请使用「成员登录」。")
+                st.caption("代管活动或自己报名，请用「成员登录」。")
             else:
                 name = st.text_input(
                     "游戏昵称", max_chars=16, placeholder="请用群友认识的昵称",
@@ -263,7 +262,7 @@ def _entry(club):
                     key = st.text_input("密码", type="password", max_chars=160, autocomplete="current-password")
                 else:
                     group = st.text_input("注册邀请码", type="password", max_chars=160, autocomplete="off")
-                    st.caption("邀请码由群主在微信群里分享，仅注册时需要。")
+                    st.caption("仅注册时需要，请向群主索取。")
                     new = _new_password_fields()
                     consent = st.checkbox(
                         "同意在群内展示昵称、报名和终局战绩，并保留在私有仓库及其版本历史中。"
@@ -286,8 +285,8 @@ def _entry(club):
             st.rerun()
         if tab == "成员登录":
             with st.expander("忘记密码或用过旧版？"):
-                st.write("旧账号可以把原个人凭证填入密码栏，登录后在「我的」修改密码。")
-                st.caption("忘记密码或没保存凭证，请联系群主核实身份后重置，不用重新注册。")
+                st.write("旧账号可用原个人凭证登录，再到「我的」修改密码。")
+                st.caption("忘记密码或凭证，请联系群主核实身份后重置。")
         elif tab == "群主管理":
             with st.expander("首次部署 · 初始化空仓库"):
                 st.caption("仅限尚未创建数据文件的群。已有成员或活动时请直接登录。")
@@ -299,9 +298,9 @@ def _entry(club):
     with st.container(key="club_entry"):
         if st.button("查看示例", width="stretch", type="primary" if club is None else "secondary"):
             open_example("paper")
-        st.caption("无需登录，体验实体牌、电子牌真人法官和自动法官。")
+        st.caption("免登录试玩 · 实体牌、电子牌真人法官和自动法官")
     with st.expander("体验电子牌桌"):
-        st.caption("12 个模拟座位，任选一个视角体验。无需注册，不影响正式活动。")
+        st.caption("可切换 12 个模拟座位，不影响正式活动。")
         if st.button("体验自动法官", width="stretch"):
             open_example("auto")
         if st.button("体验电子牌真人法官", width="stretch"):
@@ -312,13 +311,20 @@ def _entry(club):
 def _roster(names, current="", roles=None):
     body = []
     for i in range(12):
+        number = f"{i+1:02}"
         if i >= len(names):
-            body.append('<div class="free">待加入</div>')
+            body.append(
+                f'<div class="free" role="listitem" aria-label="第 {i+1} 位空缺">'
+                f'<small>{number}</small><span aria-hidden="true">—</span></div>'
+            )
         else:
             cls = "self" if names[i] == current else ""
-            note = f"{i+1:02} {roles[i]}" if roles else f"{i+1:02}"
-            body.append(f'<div class="{cls}"><small>{escape(note)}</small>{escape(names[i])}</div>')
-    st.html('<div class="c-roster">' + "".join(body) + "</div>")
+            note = f"{number} {roles[i]}" if roles else number
+            body.append(
+                f'<div class="{cls}" role="listitem"><small>{escape(note)}</small>'
+                f'<span>{escape(names[i])}</span></div>'
+            )
+    st.html('<div class="c-roster" role="list">' + "".join(body) + "</div>")
 
 
 def _line(label, text):
@@ -357,7 +363,7 @@ def _choose(data, statuses, key):
     selected = ss.get(saved)
     if selected not in ids:
         selected = ids[0]
-    if len(ids) > 1:
+    if len(ids) > 1 and not (key == "meet" and ss.get("club_hosting") == selected):
         labels = {eid: label(eid) for eid in ids}
         widget = f"club_pick_{key}_" + _snapshot(list(labels.items()))
         selected = st.selectbox(
@@ -475,7 +481,7 @@ def _signup(club, who, eid, event):
                 if st.button(label, key=key + label, width="stretch",
                              type="primary" if label == joining else "secondary"):
                     submit(actions[label])
-        st.caption("满员后按报名顺序自动递补。待定不占名额。" if full else "待定不占名额，确定能来时请再报名。")
+        st.caption("有空位按顺序递补，待定不占名额。" if full else "待定不占名额，确定能来后再报名。")
         if "我来当法官" in actions and st.button("我来当法官", key=key + "_judge", type="tertiary"):
             submit("担任法官")
         return
@@ -520,7 +526,7 @@ def _share(event, demo):
     if mode == "auto":
         host = "无需另找法官"
     with st.expander("分享本局到群里"):
-        st.caption("复制下面的文案发到微信群。人数以打开页面后看到的名单为准。")
+        st.caption("复制到微信群，最新人数以报名页为准。")
         st.code(
             f"🐺 {_when(event)} · 预女猎守 · {MODES[mode]}\n{event['place']}\n已报 {size}/12，{vacancy}，{host}\n"
             "报名、候补和取消都用这个链接。首次注册请用群里分享的邀请码。\n"
@@ -535,7 +541,7 @@ def _meet(club, who, data, demo):
     eid = _choose(data, ["报名中", "进行中"], "meet")
     if not eid:
         ss.pop("club_hosting", None)
-        st.info("还没有活动。选好时间和地点，约大家来玩一局吧。")
+        st.info("还没有活动，来约一局吧。")
         _publish(club, who, expanded=True)
         return
     e = data["events"][eid]
@@ -552,40 +558,38 @@ def _meet(club, who, data, demo):
         can_start or data["can_organize"] or who.name in e["roster"]
     )
     if ss.get("club_hosting") == eid and (can_start or can_upload or at_table):
-        if st.button("返回活动" if owner else "返回约局", icon=":material/arrow_back:"):
-            del ss.club_hosting
-            st.rerun()
         if at_table:
             _digital_table(club, who, eid, e, demo)
         else:
             _judge(club, who, eid, e)
         return
     ss.pop("club_hosting", None)
-    _publish(club, who)
     tag = "名单已锁定" if active else "报名中"
     if mine:
-        tag = "我发起的　/　" + tag
-    _banner(_when(e), e["place"], f"{tag}　/　12 人预女猎守")
-    st.caption(MODES[mode] + ("　·　每人一部联网手机" if mode != "paper" else "　·　请自备纸牌"))
-    if not active and (data["can_organize"] or mine):
-        _manage_event(club, who, eid, e)
-    if mode != "paper":
-        st.caption("全员就绪后发牌。请勿共享屏幕。断线可重登，云端重启需作废重开。"
-                   "终局身份、票型和行动会随战报向成员公开。")
+        tag = "我发起的 · " + tag
+    count = len(players)
+    vacancy = "已到场" if active else ("已满员" if count == 12 else f"还差 {12-count} 人")
+    host = "自动法官" if auto else "法官 · " + (e["judge"] or "招募中")
+    cards = "实体牌" if mode == "paper" else "电子牌"
+    equipment = "每人一部联网手机" if mode != "paper" else "请自备纸牌"
+    # Attendance order is separate from the later on-site seat selection.
+    progress = "".join('<i class="filled"></i>' if n < count else "<i></i>" for n in range(12))
+    st.html(
+        f'<div class="c-meet"><div><small>{tag}</small><small>{cards} · 预女猎守</small></div>'
+        f'<b>{escape(_when(e))}</b><span>{escape(e["place"])}</span></div>'
+    )
     with st.container(border=True, key="club_signup_card"):
-        count = len(players)
-        vacancy = "已到场" if active else ("已满员" if count == 12 else f"还差 {12-count} 人")
-        host = "自动法官" if auto else "法官 · " + (e["judge"] or "招募中")
         st.html(
-            f'<div class="c-meta"><b>{count} / 12 人　{vacancy}</b>'
-            f'<span class="c-judge">{escape(host)}</span></div>'
+            f'<div class="c-capacity"><div><strong>{count}<small> / 12 人</small></strong>'
+            f'<b>{vacancy}</b><span class="c-judge">{escape(host)}</span></div>'
+            f'<div class="c-meter" aria-hidden="true">{progress}</div></div>'
         )
         if who.name:
             status = _personal_status(who, eid, e)
             if status != "未报名":
                 st.html(f'<div class="c-personal">{escape(status)}</div>')
             if status.startswith("候补"):
-                st.caption("有空位会自动递补。请回来刷新查看，不会发送微信通知。")
+                st.caption("有空位自动递补。请刷新查看，无微信通知。")
         if at_table or can_start or can_upload:
             if at_table:
                 action = "进入电子牌桌"
@@ -600,29 +604,42 @@ def _meet(club, who, data, demo):
             if st.button("开启公共主持屏", key="club_public_" + e["round_id"], width="stretch"):
                 ss.club_public_screen = (eid, e["round_id"], who, demo)
                 st.rerun()
-            st.caption("用自己的手机主持，可直接在牌桌开启语音。另用设备投屏时请用公共主持屏，退出公屏会登出该设备。")
+            st.caption("本机播报可在牌桌开启。投屏请用公屏，退出公屏会登出该设备。")
         if not active and who.name:
             _signup(club, who, eid, e)
         if active:
-            st.caption("本局名单已锁定。保存战报后可在「复盘」查看本局。")
+            st.caption("战报保存后可在「复盘」查看。")
         elif owner:
-            st.caption("使用管理身份可以组织活动。自己要参加时，请用成员账号登录。")
-    if active and (data["can_organize"] or (mode != "paper" and can_start)):
-        if mode == "paper":
-            _manage_event(club, who, eid, e)
-        else:
-            _reopen_digital(club, who, eid, e)
-    st.html('<div class="c-meta"><b>' + ("到场名单" if active else "报名名单") + "</b></div>")
+            st.caption("群主管理中。自己参加请用成员账号登录。")
+    if mode != "paper":
+        st.caption(
+            "全员就绪发牌，请勿共享屏幕。断线可重登，云端重启需作废重开。"
+            "终局身份、票型和行动随战报向成员公开。"
+        )
+    heading = "到场名单" if active else "报名名单"
+    st.html(f'<div class="c-meta"><b>{heading}</b><span>{equipment}</span></div>')
     _roster(players, who.name)
     if not active:
-        st.html(_line("候补", "、".join(q[12:]) or "暂无") + _line("待定", "、".join(e["maybe"]) or "暂无"))
+        others = _line("候补", "、".join(q[12:])) if q[12:] else ""
+        if e["maybe"]:
+            others += _line("待定", "、".join(e["maybe"]))
+        if others:
+            st.html(others)
         if not auto and not e["judge"] and (options := rotation(data, e)):
-            st.html(_line("轮值建议", "、".join(options[:3]) + " · 主持次数少、距离上次较久者优先，自愿报名。"))
+            st.html(_line("自愿轮值建议", "、".join(options[:3])))
         if demo and who.name == "我" and who.name in q[12:] and "青禾" in q:
             if st.button("模拟青禾临时退出", key="club_drop"):
                 club.signup(ss.club_examples[ss.club_active_example][1]["青禾"], eid, "取消报名")
                 _notice("已模拟退出，候补按顺序递补。")
         _share(e, demo)
+    if not active and (data["can_organize"] or mine):
+        _manage_event(club, who, eid, e)
+    elif active and (data["can_organize"] or (mode != "paper" and can_start)):
+        if mode == "paper":
+            _manage_event(club, who, eid, e)
+        else:
+            _reopen_digital(club, who, eid, e)
+    _publish(club, who)
 
 
 def _digital_table(club, who, eid, e, demo):
@@ -632,7 +649,6 @@ def _digital_table(club, who, eid, e, demo):
         if table_view(club, who, eid, e["round_id"])["stage"] == "judge":
             _judge(club, who, eid, e)
             return
-    st.html(_line("本场", _when(e) + " · " + e["place"]))
     render_table(club, who, eid, e, demo)
 
 
@@ -787,6 +803,7 @@ def _judge(club, who, eid, e):
         st.caption("归档后全体成员可见，不能覆盖。请确认本局已经结束，已获参与者同意。")
         if st.button("确认保存本局", type="primary", width="stretch", key="club_finish_" + context + _snapshot(report)):
             club.finish(who, eid, report, round_id=e.get("round_id"))
+            st.session_state.pop("club_hosting", None)
             _notice("已保存本局，战绩已更新。可在「复盘」查看战报。")
 
 
@@ -861,8 +878,13 @@ def _inside(club, who, demo):
     notice = st.empty()
     if msg := ss.pop("club_notice", None):
         notice.success(msg)
+    hosting = bool(ss.get("club_hosting"))
     with st.container(horizontal=True, vertical_alignment="center", key="club_session"):
-        if demo:
+        if hosting:
+            if st.button("返回约局" if who.name else "返回活动", icon=":material/arrow_back:"):
+                del ss.club_hosting
+                st.rerun()
+        elif demo:
             st.caption("示例 · 不影响正式报名")
         else:
             st.html('<div class="c-name">' + escape(who.name or "群主管理") + "</div>")
@@ -875,6 +897,11 @@ def _inside(club, who, demo):
         if who.name and not demo:
             st.button("退出", on_click=_reset, key="club_expired")
         raise
+    if hosting:
+        _meet(club, who, data, demo)
+        if not ss.get("club_hosting"):
+            st.rerun()
+        return
     pages = ["约局", "复盘", "战绩", "我的"] if who.name else ["活动", "成员与权限", "复盘", "战绩"]
     page = st.segmented_control(
         "页面", pages, default=pages[0], required=True, label_visibility="collapsed",

@@ -7,6 +7,7 @@ from functools import lru_cache
 import streamlit.components.v2 as components
 
 from service.club_reports import parse_report
+from ui.club_portraits import portrait_css
 
 ROOT = Path(__file__).parent
 
@@ -24,6 +25,7 @@ def _judge_source(seed):
     tag = '<script id="club-seed" type="application/json">'
     if tag + "{}</script>" not in template or "<!--CLUB_BRIDGE-->" not in template:
         raise RuntimeError("法官助手资源缺失，请检查版本。")
+    template = template.replace("/*CLUB_PORTRAITS*/", portrait_css())
     return template.replace(tag + "{}</script>", tag + payload + "</script>").replace(
         "<!--CLUB_BRIDGE-->", "<script>" + image + "</script>"
     )

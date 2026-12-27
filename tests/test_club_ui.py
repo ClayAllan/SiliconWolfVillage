@@ -39,10 +39,12 @@ class ClubUITest(TestCase):
                 self.assertFalse(app.exception)
                 self.assertFalse(app.error)
                 self.assertEqual(app.session_state["club_active_example"], mode)
-                self.assertEqual(app.segmented_control(key="club_menu").value, "约局")
                 if mode == "paper":
+                    self.assertEqual(app.segmented_control(key="club_menu").value, "约局")
                     self.assertIn("模拟青禾临时退出", [b.label for b in app.button])
                 else:
+                    self.assertIn("返回约局", [b.label for b in app.button])
+                    self.assertNotIn("club_menu", [c.key for c in app.segmented_control])
                     selector = app.selectbox(key="club_trial_seat")
                     self.assertEqual("真人法官" in selector.options, mode == "digital")
                     self.assertEqual(selector.value, "01 号 · 我")

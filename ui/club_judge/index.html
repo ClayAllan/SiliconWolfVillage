@@ -70,7 +70,12 @@ summary{padding:11px 0;cursor:pointer;color:var(--gold);min-height:45px}
 .slot.chosen{border-color:var(--gold)}
 .seats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
 .seat{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 3px;overflow:hidden}
-.seat b{font:600 21px/1.25 Georgia,serif;color:var(--gold)}
+/*CLUB_PORTRAITS*/
+.seat .ct-avatar{width:41px;height:41px;border-radius:50%;background-size:cover;position:relative}
+.seat b{font:700 16px/22px Georgia,serif;color:#ffe2a9;background:#0c1a29;border:1px solid #977a55;
+  border-radius:12px;position:absolute;bottom:-1px;left:-7px;min-width:25px}
+.seat.dead .ct-avatar{filter:grayscale(1)}
+.seat[aria-pressed=true] .ct-avatar b{color:#fff4db}
 .seat span,.seat small{font-size:12px;white-space:nowrap;overflow:hidden;max-width:98%;text-overflow:ellipsis}
 .seat.dead b{text-decoration:line-through;color:var(--soft)}
 .seat[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#132233}
@@ -336,7 +341,7 @@ footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-i
       const status = dead ? "出局" : detail(i);
       return '<button type="button" class="seat' + (dead ? " dead" : "") + '" data-do="' + action +
         '" data-value="' + i + '" aria-pressed="' + picked.includes(i) + '"' +
-        (allowed.includes(i) ? "" : " disabled") + '><b>' + pad(i) + "</b>" +
+        (allowed.includes(i) ? "" : " disabled") + '><div class="ct-avatar" data-n="' + i + '"><b>' + pad(i) + "</b></div>" +
         (i === state.sheriff ? "<em>警</em>" : "") + "<span>" + escape(state.names[i-1]) +
         "</span>" + (status ? "<small>" + escape(status) + "</small>" : "") + "</button>";
     }).join("") + "</div>";

@@ -5,14 +5,37 @@
 .c-banner b{font:650 clamp(23px,4vw,34px)/1.4 var(--serif);letter-spacing:.05em}
 .c-banner small{font-size:13px;color:#ffdb9e;letter-spacing:.12em}
 .c-banner span{font-size:14px;color:#e0edea}
+.c-welcome,.c-meet{
+ background:linear-gradient(100deg,#061728f5 0%,#092130d9 44%,#09213073),var(--scene-night) 78% 41%/cover;
+ display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:21px 23px;
+ border-radius:16px;color:#f9ecce;overflow-wrap:anywhere;
+}
+.c-welcome b,.c-meet b{font:650 clamp(23px,3.9vw,31px)/1.35 var(--serif);letter-spacing:.02em}
+.c-welcome span,.c-meet span{font-size:15px;line-height:1.5;color:#eef7f5;text-shadow:0 1px 4px #061625}
+.c-meet>div{display:flex;width:100%;justify-content:space-between;flex-wrap:wrap;gap:4px 10px}
+.c-meet small{color:#ffdd9d;font-size:13px;line-height:1.5;letter-spacing:.04em}
+.c-meet small:last-child{color:#f4f6f2;text-shadow:0 1px 5px #061625}
+.c-meet small:first-child::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;
+ background:#f6cf88;box-shadow:0 0 8px #e7b86466;vertical-align:2px;margin-right:7px}
+.c-capacity>div:first-child{display:flex;align-items:center;gap:7px 12px;flex-wrap:wrap}
+.c-capacity strong{font:700 29px/1.2 Georgia,serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.c-capacity small{font:500 15px/1.5 var(--st-font,sans-serif);color:var(--muted)}
+.c-capacity b{color:var(--gold);font-size:15px;font-weight:650}
+.c-capacity .c-judge{margin-left:auto;max-width:100%;overflow-wrap:anywhere}
+.c-meter{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin:10px 0 1px}
+.c-meter i{border-radius:2px;height:5px;background:var(--hair)}
+.c-meter .filled{background:linear-gradient(110deg,#e7bd78,#acd5c7)}
 .c-meta{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;color:var(--muted);font-size:14px}
 .c-meta b{font:600 19px/1.45 var(--serif);color:var(--ink);margin-right:auto}
 .c-meta strong{font-size:15px;color:var(--gold)}
-.c-roster{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 4px}
-.c-roster>div{padding:12px 6px;text-align:center;border-radius:8px;color:var(--ink);background:var(--surface2);display:flex;align-items:center;justify-content:center;gap:6px;overflow-wrap:anywhere;line-height:1.45}
-.c-roster small{color:var(--gold);font:500 13px Georgia,serif}
-.c-roster .self{box-shadow:inset 0 0 0 1px var(--gold);font-weight:600}
+.c-roster{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:0 0 4px}
+.c-roster>div{padding:9px 6px;border-radius:9px;color:var(--ink);background:var(--surface2);
+ display:flex;align-items:center;gap:7px;overflow-wrap:anywhere;line-height:1.4;font-size:15px}
+.c-roster small{color:var(--gold);font:600 13px/1.45 Georgia,var(--serif);font-variant-numeric:tabular-nums}
+.c-roster span{min-width:0}
+.c-roster .self{box-shadow:inset 0 0 0 1px var(--gold);font-weight:650;background:color-mix(in srgb,var(--gold) 12%,var(--surface2))}
 .c-roster .free{border:1px dashed var(--hair);background:none;color:var(--muted)}
+.c-roster .free small{color:var(--muted)}
 .c-line{font-size:14px;line-height:1.9;overflow-wrap:anywhere;color:var(--body)}
 .c-line b{color:var(--gold);margin-right:12px;font-weight:500}
 .c-note{border-left:2px solid var(--glint);padding:3px 12px;font-size:14px;color:var(--body);line-height:1.8}
@@ -24,7 +47,15 @@
 .c-personal{font-size:16px;color:var(--gold);font-weight:650;line-height:1.6}
 .c-judge{background:var(--surface2);padding:4px 10px;border-radius:30px;font-size:13px;color:var(--ink)}
 .st-key-club_signup_card{background:var(--surface);border-color:var(--hair)!important;border-radius:16px}
-.st-key-club_signup_card .c-meta b{font:inherit;font-weight:650;font-size:17px}
+.st-key-club_signup_card [data-testid="stVerticalBlock"]{gap:10px}
+.st-key-club_signup_card [data-testid="stButton"] button{min-height:46px}
+.st-key-club_signup_card [data-testid="stButton"] button[kind="tertiary"]{min-height:40px}
+.st-key-club_signup_card [data-testid="stCaptionContainer"] p{font-size:13px;line-height:1.5}
+.st-key-club_switcher {gap:6px!important}
+.st-key-club_switcher>div {flex:1 1 0!important;min-width:0!important}
+.st-key-club_switcher button {padding:6px 3px}
+.st-key-club_switcher button p {font-size:14px}
+[data-testid="stMainBlockContainer"]:has(.ct-phase) [data-testid="stVerticalBlock"] {gap:8px}
 .st-key-club_session [data-testid="stButton"] button{min-height:35px}
 .st-key-club_session [data-testid="stButton"] p{font-size:13px}
 .st-key-club_actions button,.st-key-club_entry button,[data-testid="stFormSubmitButton"] button{min-height:44px}
@@ -47,7 +78,13 @@
  .stApp [data-testid="stMainBlockContainer"]{padding-top:3.15rem}
  .c-banner{min-height:119px;padding:17px 14px;gap:6px;background-position:75% 37%}
  .c-banner b{font-size:clamp(18px,5.2vw,22px);letter-spacing:0}
- .st-key-club_signup_card .c-meta b{font-size:15px}
+ .c-welcome,.c-meet{padding:14px 15px;gap:5px;background-position:78% 38%}
+ .c-welcome b,.c-meet b{font-size:clamp(19px,5.6vw,25px);letter-spacing:0}
+ .c-meet small{font-size:12px;letter-spacing:0}
+ .c-capacity>div:first-child{gap:4px 8px}
+ .c-capacity strong{font-size:24px}
+ .c-capacity b,.c-capacity small{font-size:14px}
+ .c-meter{gap:3px}
  .c-judge{font-size:12px;padding:3px 7px}
  .st-key-club_owner_menu button{padding:5px 3px}
  .st-key-club_owner_menu button p{font-size:12px}
@@ -56,8 +93,9 @@
  .st-key-club_session button{padding-inline:8px}
  .c-banner span{font-size:13px}
  .c-head .v-logo{font-size:20px}
- .c-roster>div{flex-direction:column;gap:1px;padding:6px 2px;font-size:14px}
+ .c-roster>div{flex-direction:column;gap:1px;padding:6px 2px;font-size:14px;text-align:center}
  .c-roster{gap:6px}
+ .c-roster span{max-width:100%}
  .c-meta{gap:6px 10px}
  .st-key-club_menu button{padding:5px 8px}
  .st-key-club_menu button p{font-size:13px}
