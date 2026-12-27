@@ -227,6 +227,108 @@ def exercise(browser, url):
     print("PASS contested seats, private hands, reconnect, public screen, 12 reads, pause, guard and wolves")
 
 
+def exercise_board(browser):
+    """Run the shipped widget against isolated turn projections, with no server commands."""
+    page = browser.new_page(viewport={"width": 320, "height": 760}, has_touch=True)
+    assets = ROOT / "ui" / "club_table_widgets"
+    page.set_content('<meta name="viewport" content="width=device-width"><div class="table-widget"></div>')
+    for css in ("widgets.css", "seats.css"):
+        page.add_style_tag(path=assets / css)
+    script = (assets / "hand.js").read_text(encoding="utf-8")
+    page.add_script_tag(content=script.replace("export default function", "window.mount = function"))
+    page.set_default_timeout(3000)
+
+    def action(kind, label, *choices):
+        return dict(action=kind, label=label, choices=[dict(value=n, label=text) for n, text in choices])
+
+    def show(*actions, night=True):
+        projection = dict(
+            seat=1, playing=True, night=night, back="<img>", actions=actions, scope=actions[0]["action"],
+            private=["仅自己可见"], seats=[
+                dict(n=n, name="<i>甲</i>" if n == 1 else f"玩家{n}", status="", style="")
+                for n in range(1, 13)
+            ],
+        )
+        page.evaluate("""data => {
+            window.cleanup?.();
+            window.moves = [];
+            window.cleanup = mount({data, parentElement:document.body,
+                setTriggerValue: (key, value) => moves.push(value)});
+        }""", projection)
+
+    def move(kind, value):
+        assert page.evaluate("moves") == [dict(action=kind, value=value)]
+
+    buttons = page.locator("button.ct-seat")
+
+    def seat(n):
+        return buttons.nth(n - 1)
+
+    ballot = action("vote", "确认投票", (3, "3号"), (8, "8号"), (0, "弃票"))
+    show(ballot, night=False)
+    expect(buttons).to_have_count(12)
+    expect(seat(1)).to_be_disabled()
+    expect(seat(1)).to_have_text("1<i>甲</i>")
+    seat(3).tap()
+    private = page.get_by_text("仅自己可见")
+    expect(private).to_have_count(0)
+    seat(8).tap()
+    expect(private).to_have_count(0)
+    show(ballot, night=False)  # Same turn, fresh projection.
+    expect(private).to_have_count(0)
+    expect(seat(8)).to_have_attribute("aria-pressed", "true")
+    expect(seat(3)).to_have_attribute("aria-pressed", "false")
+    assert not page.evaluate("moves")
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
+    expect(page.get_by_text("仅自己可见")).to_have_count(0)
+    expect(seat(8)).to_have_attribute("aria-pressed", "false")
+    button(page, "本席操作").tap()
+    expect(private).to_be_visible()
+    button(page, "隐藏本席操作").tap()
+    seat(3).tap()
+    expect(private).to_have_count(0)
+    button(page, "确认投票").tap()
+    expect(private).to_have_count(0)
+    move("vote", 3)
+
+    show(action("antidote", "使用解药", (2, "救2号")), action("poison", "使用毒药", (3, "3号")),
+         action("skip", "今晚不用药"))
+    expect(buttons).to_have_count(0)
+    button(page, "本席操作").tap()
+    expect(seat(3)).to_be_disabled()
+    seat(2).tap()
+    button(page, "毒药").tap()
+    expect(seat(2)).to_be_disabled()
+    expect(button(page, "使用毒药")).to_be_disabled()
+    seat(3).tap()
+    button(page, "使用毒药").tap()
+    move("poison", 3)
+
+    for kind, label, final in (("shoot", "确认猎人行动", "确认向 2 号开枪"),
+                               ("transfer", "处理警徽", "确认将警徽交给 2 号")):
+        show(action(kind, label, (2, "2号")))
+        button(page, "本席操作").tap()
+        seat(2).tap()
+        button(page, label).tap()
+        assert not page.evaluate("moves")
+        button(page, "取消").tap()
+        button(page, label).tap()
+        button(page, final).tap()
+        move(kind, 2)
+
+    show(action("join", "确认上警选择", (1, "上警"), (0, "不上警")), action("explode", "自爆"), night=False)
+    button(page, "本席操作").tap()
+    expect(buttons).to_have_count(0)
+    button(page, "上警").tap()
+    button(page, "自爆").tap()
+    expect(button(page, "确认上警选择")).to_be_disabled()
+    button(page, "取消").tap()
+    button(page, "确认上警选择").tap()
+    move("join", 1)
+    page.close()
+    print("PASS avatar selection, privacy reset, potion modes, secondary confirmations and non-seat choices")
+
+
 def main():
     with TemporaryDirectory() as temp, socket.socket() as sock:
         root = Path(temp)
@@ -254,6 +356,7 @@ def main():
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(channel=os.getenv("SWV_BROWSER_CHANNEL") or None)
                 try:
+                    exercise_board(browser)
                     exercise(browser, f"http://127.0.0.1:{port}/?fixture=")
                 finally:
                     browser.close()

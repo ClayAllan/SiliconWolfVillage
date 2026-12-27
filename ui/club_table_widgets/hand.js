@@ -76,23 +76,65 @@ export default function ({parentElement, data, setTriggerValue}) {
   if (confirm) {
     confirm.disabled = !state.seen;
     wrap.append(confirm);
-    note.textContent = "请避开旁人的视线，按住查看后再确认。";
+    note.textContent = "请遮好屏幕，避免旁人看到身份。";
   } else if (!data.playing) {
     note.textContent = "已确认身份。需要时可再次按住看牌。";
   }
-  const peek = button("本席操作", "wide more", () => {
-    if (state.open) hide();
-    else open();
-  });
+  const board = node("div", "ct-seats");
+  const ballot = data.actions.find(s => !data.night && s.action === "vote");
+  const targeted = new Set(["guard", "wolf", "intent", "seer", "poison", "antidote",
+                            "shoot", "transfer", "vote", "recommend"]);
+  const instruction = node("div", "guide");
+  instruction.setAttribute("role", "status");
+  const history = node("div", "history");
+  const dock = node("div", "dock");
+  const controls = node("div", "controls");
+  const peek = button("本席操作", "primary", () => state.open ? hide() : open());
+  function paintSeats(spec, select) {
+    board.replaceChildren();
+    for (const {n, name, status, style} of data.seats) {
+      const legal = spec?.choices.some(c => c.value === n);
+      const tile = spec ? button("", "", () => select(n)) : node("div", "");
+      tile.className = "ct-seat " + style;
+      tile.dataset.seat = n;
+      tile.title = name;
+      if (spec) {
+        tile.disabled = !legal;
+        tile.setAttribute("aria-label", n + " 号 · " + name + (status ? " · " + status : ""));
+        tile.setAttribute("aria-pressed", String(state.choices.get(spec.action) === n));
+      }
+      const portrait = node("div", "ct-avatar");
+      portrait.dataset.n = n;
+      portrait.append(node("small", "", n));
+      tile.append(portrait, node("b", "", name), node("span", "", status));
+      board.append(tile);
+    }
+  }
   function hide() {
     cover();
     clearTimeout(privacyDelay);
     state.open = false;
     state.choices.clear();
+    state.mode = null;
+    state.quickVote = false;
+    if (!data.playing) return;
     panel.replaceChildren();
     panel.hidden = true;
+    history.replaceChildren();
     peek.textContent = "本席操作";
+    peek.className = "primary";
     peek.setAttribute("aria-expanded", "false");
+    instruction.textContent = data.night ? "听到自己的角色再操作" :
+      ballot ? "点头像投票，确认前可改选" :
+      data.actions.some(s => s.action !== "explode") ? "轮到你了 · 打开本席操作" : "请听主持口令";
+    // Daytime ballots can start on the board. Never open a role action or
+    // expose private history automatically, including during death resolution.
+    paintSeats(ballot, n => {
+      if (pending || document.hidden) return;
+      state.quickVote = true;
+      state.choices.set("vote", n);
+      open();
+    });
   }
   function privacyTimer() {
     clearTimeout(privacyDelay);
@@ -102,11 +144,10 @@ export default function ({parentElement, data, setTriggerValue}) {
     if (pending || document.hidden) return;
     pending = true;
     hide();
-    note.textContent = "正在提交，请稍候。";
+    note.textContent = "正在提交…";
     peek.disabled = true;
     if (confirm) confirm.disabled = true;
     setTriggerValue("move", {action, value});
-    // Recovery if a conflicting change or a connectivity failure prevented submission.
     releaseDelay = setTimeout(() => {
       pending = false;
       peek.disabled = false;
@@ -116,9 +157,10 @@ export default function ({parentElement, data, setTriggerValue}) {
   }
   function actionPanel(spec, intent) {
     const section = node("div", "action");
+    const onBoard = targeted.has(spec.action);
     const selectedValue = () => state.choices.get(spec.action) ?? null;
     const suggest = intent && button(intent.label, "wide", () => send(intent.action, selectedValue()));
-    const commit = button(spec.label, "wide", () => {
+    const commit = button(spec.label, "primary", () => {
       const value = selectedValue();
       const check = {
         explode: "确认自爆",
@@ -126,83 +168,107 @@ export default function ({parentElement, data, setTriggerValue}) {
         transfer: value ? "确认将警徽交给 " + value + " 号" : "确认撕毁警徽",
       }[spec.action];
       if (!check) return send(spec.action, value);
-      // A double tap in the same spot cancels instead of confirming.
-      for (const target of section.querySelectorAll(".options button")) target.disabled = true;
+      // Keep cancel in place. A double tap cannot approve the second prompt.
+      for (const target of wrap.querySelectorAll(".ct-seat, .more button")) target.disabled = true;
+      commit.disabled = false;
       commit.textContent = "取消";
-      commit.className = "wide";
+      commit.className = "";
       commit.onclick = open;
-      section.append(button(check, "danger wide more", () => send(spec.action, value)));
+      section.append(button(check, "danger wide", () => send(spec.action, value)));
     });
     if (spec.choices.length) {
       const grid = node("div", spec.action === "order" ? "options directions" : "options");
-      const title = node("div", "hint");
-      function update() {
+      const update = () => {
         const selected = spec.choices.find(c => c.value === selectedValue());
-        title.textContent = spec.label + (selected ? " · 已选 " + selected.label : " · 请先选择");
+        const label = onBoard && selected?.value ? selected.value + " 号 · " +
+          data.seats.find(s => s.n === selected.value).name : selected?.label;
+        instruction.textContent = selected ? "已选 " + label : onBoard ?
+          ({poison:"点头像选毒药目标", antidote:"点亮起的头像救人", wolf:"点头像选刀口 · 意向不计票"}[spec.action] || "点头像选择对象") : "请选择";
         commit.disabled = !selected;
         if (suggest) suggest.disabled = !selected;
-      }
-      update();
-      commit.classList.add("primary");
-      section.append(title, grid);
+        for (const pick of [...board.querySelectorAll("button"), ...grid.children]) {
+          const value = Number(pick.dataset.value ?? pick.dataset.seat);
+          pick.setAttribute("aria-pressed", String(value === selectedValue()));
+        }
+      };
+      const choose = value => {
+        state.choices.set(spec.action, value);
+        privacyTimer();
+        update();
+      };
+      if (onBoard) paintSeats(spec, choose);
       for (const choice of spec.choices) {
-        const pick = button(choice.label, "", () => {
-          state.choices.set(spec.action, choice.value);
-          for (const peer of grid.children) {
-            peer.classList.toggle("selected", peer === pick);
-            peer.setAttribute("aria-pressed", String(peer === pick));
-          }
-          update();
-        });
-        const selected = state.choices.get(spec.action) === choice.value;
-        pick.classList.toggle("selected", selected);
-        pick.setAttribute("aria-pressed", String(selected));
+        if (onBoard && choice.value > 0) continue;
+        const pick = button(choice.label, "", () => choose(choice.value));
+        pick.dataset.value = choice.value;
         grid.append(pick);
       }
-      if (suggest) {
-        section.append(suggest, node("div", "hint", "意向只提示狼队。每人仍需提交最终刀票。"));
-        commit.classList.add("more");
-      }
+      if (grid.children.length) section.append(grid);
+      if (onBoard) section.classList.add("target");
+      if (suggest) section.append(suggest);
+      update();
     } else if (spec.action === "explode") {
-      commit.classList.add("danger");
-    } else if (data.actions.length === 1) {
-      commit.classList.add("primary");
+      commit.className = "danger";
+    } else if (spec.action === "skip") {
+      commit.className = "";
     }
     section.append(commit);
     return section;
   }
   function open() {
-    if (document.hidden) return;
+    if (document.hidden || pending) return;
     state.open = true;
-    peek.textContent = "隐藏本席操作";
+    peek.textContent = state.quickVote ? "取消选择" : "隐藏本席操作";
+    peek.className = "";
     peek.setAttribute("aria-expanded", "true");
     panel.hidden = false;
     panel.replaceChildren();
-    const history = node("div", "history");
-    for (const message of data.private.slice(-3)) history.append(node("div", "", message));
-    panel.append(history);
-    if (data.submitted) panel.append(node("div", "hint", "本轮已提交。"));
+    history.replaceChildren();
+    paintSeats();
+    instruction.textContent = data.submitted ? "本轮已提交" :
+      data.actions.length ? "" : "当前无需操作，请听口令";
+    // A ballot tap is not consent to display a previous night result.
+    if (!state.quickVote && data.private.length) {
+      history.append(node("div", "", data.private.at(-1)));
+      if (data.private.length > 1) {
+        const details = node("details", "");
+        details.append(node("summary", "", "较早的私密记录"));
+        for (const message of data.private.slice(0, -1)) details.append(node("div", "", message));
+        history.append(details);
+      }
+    }
     const intent = data.actions.find(s => s.action === "intent");
     const wolf = data.actions.find(s => s.action === "wolf");
     const shared = intent && wolf && JSON.stringify(intent.choices) === JSON.stringify(wolf.choices);
-    for (const spec of data.actions) {
-      if (shared && spec === intent) continue;
-      panel.append(actionPanel(spec, shared && spec === wolf && intent));
+    const visible = state.quickVote ? [ballot] : data.actions;
+    const modes = visible.filter(s => targeted.has(s.action) && !(shared && s === intent));
+    const current = modes.find(s => s.action === state.mode) || modes[0];
+    if (modes.length > 1) {
+      const tabs = node("div", "row modes");
+      for (const spec of modes) {
+        const tab = button(({antidote:"解药", poison:"毒药"})[spec.action] || spec.label, "", () => {
+          state.choices.clear();
+          state.mode = spec.action;
+          open();
+        });
+        tab.setAttribute("aria-pressed", String(spec === current));
+        tabs.append(tab);
+      }
+      history.append(tabs);
     }
-    if (!data.actions.length) panel.append(node("div", "hint", "当前无需操作，请听口令。"));
-    if (data.private.length > 3) {
-      const details = node("details", "more");
-      details.append(node("summary", "", "较早的私密记录"));
-      for (const message of data.private.slice(0, -3)) details.append(node("div", "hint", message));
-      panel.append(details);
+    for (const spec of visible) {
+      if (targeted.has(spec.action) && spec !== current) continue;
+      panel.append(actionPanel(spec, shared && spec === wolf && intent));
     }
     privacyTimer();
   }
   if (data.playing) {
-    wrap.append(peek, panel);
-    note.textContent = data.night ? "听到自己的口令后，打开本席操作。提交后可再打开查看结果。" :
-      (data.actions.some(s => s.action !== "explode") ? "轮到你了。请打开本席操作。" : "请听主持口令。");
-    panel.onclick = panel.onkeydown = privacyTimer;
+    wrap.classList.add("playing");
+    copy.lastChild.remove();
+    dock.append(hold, peek);
+    controls.append(history, instruction, board, panel);
+    wrap.append(dock, controls);
+    controls.onclick = controls.onkeydown = () => { if (state.open) privacyTimer(); };
     if (state.open) open();
     else hide();
   }

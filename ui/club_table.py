@@ -12,6 +12,7 @@ import streamlit.components.v2 as components
 
 from service.club_table import table_action, table_view
 from storage.club_store import ClubStoreError, MemoryStore
+from ui.club_portraits import portrait_css
 from ui.club_voice import public_cue, sound_bank
 from ui.moon_cards import face_html, stylesheet
 
@@ -29,14 +30,20 @@ def _widget(name):
     return components.component(
         "club_" + name,
         html='<div class="table-widget"></div>',
-        css=(stylesheet() if name == "hand" else "") + (ASSETS / "widgets.css").read_text(encoding="utf-8"),
+        css=(stylesheet() + _seats_css() if name == "hand" else "")
+        + (ASSETS / "widgets.css").read_text(encoding="utf-8"),
         js=(ASSETS / (name + ".js")).read_text(encoding="utf-8"),
     )
 
 
 @lru_cache(maxsize=1)
+def _seats_css():
+    return portrait_css() + (ASSETS / "seats.css").read_text(encoding="utf-8")
+
+
+@lru_cache(maxsize=1)
 def _style():
-    return "<style>" + (ASSETS / "table.css").read_text(encoding="utf-8") + "</style>"
+    return "<style>" + _seats_css() + (ASSETS / "table.css").read_text(encoding="utf-8") + "</style>"
 
 
 def _banner(title, prompt, *, night=False, remaining=None, badge="", minimum=False):
@@ -55,7 +62,8 @@ def _banner(title, prompt, *, night=False, remaining=None, badge="", minimum=Fal
     )
 
 
-def _seat_grid(view):
+def _seat_rows(view):
+    """Public table markers only, identical for observers and players."""
     game = view["game"] or {}
     seats = []
     for n, name in enumerate(view["seats"], 1):
@@ -75,10 +83,17 @@ def _seat_grid(view):
                 status = "警长 " + status
         if n == view.get("seat"):
             cls += " mine"
-        seats.append(
-            f'<div class="{cls}"><small>{n:02d}</small><b>{escape(name or "空位")}</b>'
-            f'<span>{escape(status)}</span></div>'
-        )
+        seats.append(dict(n=n, name=name or "空位", status=status.strip(), style=cls.strip()))
+    return seats
+
+
+def _seat_grid(view):
+    seats = [
+        f'<div class="ct-seat {s["style"]}"><div class="ct-avatar" data-n="{s["n"]}">'
+        f'<small>{s["n"]}</small></div><b>{escape(s["name"])}</b>'
+        f'<span>{escape(s["status"])}</span></div>'
+        for s in _seat_rows(view)
+    ]
     st.html('<div class="ct-seats">' + "".join(seats) + "</div>")
 
 
@@ -110,7 +125,7 @@ def _seating(view, key, submit, can_sit):
 
 
 def _hand(view, key, submit):
-    """Send only this seat's face, history and legal moves. Never a room or roster."""
+    """Public seats plus the current player's face, history and legal moves."""
     seat, game = view["seat"], view["game"] or {}
     if not seat or not view.get("role"):
         return
@@ -123,6 +138,7 @@ def _hand(view, key, submit):
             "back": face_html("未知", seat), "confirm": confirm,
             "playing": view["stage"] == "playing", "night": bool(game.get("night")),
             "private": game.get("private", []), "actions": actions,
+            "seats": _seat_rows(view) if view["stage"] == "playing" else [],
             "submitted": bool(game.get("submitted")),
         },
         on_move_change=lambda: None,
@@ -222,14 +238,14 @@ def render_table(club, who, eid, event, demo, public=False):
     elif stage == "seating":
         _banner(
             f'{len(view["ready"])} / 12 人就绪',
-            "请按现场座次入座，全部确认后自动发牌。", badge=badge + "　·　现场入座",
+            "请按现场座次入座，全部确认后自动发牌。", badge=badge,
         )
         _seating(view, key, submit, not public and who.name in event["roster"])
     elif stage == "cards":
         _banner(
             f'{len(view["read"])} / 12 人已看牌',
-            "请各自查看身份，确认后自动开始。" if auto else "请各自查看身份，确认后听法官口令。",
-            night=True, badge=badge + "　·　身份确认",
+            "全员确认后自动入夜。" if auto else "确认后请听法官口令。",
+            night=True, badge=badge,
         )
         if not public:
             _hand(view, key, submit)
@@ -246,10 +262,12 @@ def render_table(club, who, eid, event, demo, public=False):
         _banner(
             game["title"], game["prompt"], night=game["night"], remaining=game.get("remaining"),
             minimum=game["night"] or game["phase"] == "death",
-            badge=badge + ("　·　夜间" if game["night"] else "　·　白天"),
+            badge=badge if public or game.get("remaining") is None else "",
         )
         if not public:
             _hand(view, key, submit)
+        if public or not (view["seat"] and view.get("role")):
+            _seat_grid(view)
     elif stage == "ended":
         winner = (game or {}).get("winner")
         _banner(
@@ -267,6 +285,6 @@ def render_table(club, who, eid, event, demo, public=False):
         if st.button("继续对局" if paused else "暂停对局", key=key + "_pause", width="stretch"):
             submit("resume" if paused else "pause")
     if game and stage in ("playing", "ended") and not view["paused"]:
-        if not view.get("archived"):
+        if stage == "ended" and not view.get("archived"):
             _seat_grid(view)
         _public_record(game)
