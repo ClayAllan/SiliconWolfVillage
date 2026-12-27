@@ -409,6 +409,22 @@ class TableTest(TestCase):
         self.assertFalse(self.view(self.p[2])["game"]["submitted"])
         self.assertEqual(self.view(self.host)["game"]["progress"], {"done": 1, "total": 8})
 
+    def test_electronic_judge_night_covers_every_phone_during_reentry(self):
+        self.start("digital")
+        self.deal()
+        draft = dict(round_id=self.rid, seq=1, base=0, writer="a"*24,
+                     state={"version": 1, "state": {"phase": "action"}})
+        judge_draft(self.club, self.judge, self.eid, self.rid, draft)
+        self.act(self.judge, "pause", 1)
+        self.assertEqual(self.view(self.host)["break_state"]["phase"], "closing")
+        self.now += 6
+        self.act(self.owner, "resume")
+        self.now += 4
+        self.assertIsNone(self.view(self.host)["role"])
+        self.assertEqual(self.view(self.judge)["break_state"]["phase"], "resuming")
+        self.now += 1
+        self.assertEqual(self.view(self.host)["role"], ROLES[0])
+
     def test_anonymous_manual_judge_break_blocks_archival_but_preserves_draft(self):
         self.start("digital")
         self.deal()

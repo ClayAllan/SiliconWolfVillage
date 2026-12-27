@@ -852,6 +852,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 
   function tick() {
     if (pause) {
+      if (digital && pause.closing && pause.released && Date.now() >= breakIntro) return resumeGame();
       updateBreak();
       return;
     }
@@ -899,12 +900,12 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       const label = wait ? "请闭眼 · " + wait + " 秒" : resume;
       if ($("resume-break").textContent !== label) $("resume-break").textContent = label;
     }
-    const message = digital ? "请在法官台上方管理本局暂停。" : closing ?
+    const message = digital && closing ? "请所有人闭眼，等待下一条口令。" : digital ? "请在法官台上方管理本局暂停。" : closing ?
       "请所有人闭眼，法官确认后再继续。" :
       (atNight() ? "请闭眼并收好手机。" : "请收好手机。") +
       (due && !seconds ? "休息时间已到，请法官决定延长或恢复。" :
         "收到现场申请后，可选择时长或手动恢复。");
-    const clock = digital || closing ? "" : !due ? "等待恢复" :
+    const clock = digital && closing ? "请闭眼 · " + wait + " 秒" : digital || closing ? "" : !due ? "等待恢复" :
       seconds ? pad(Math.floor(seconds/60)) + ":" + pad(seconds%60) : "时间到";
     if ($("break-clock").textContent !== clock) $("break-clock").textContent = clock;
     if ($("break-tip").textContent !== message) $("break-tip").textContent = message;
@@ -926,9 +927,11 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   }
 
   function resumeGame() {
-    if (!digital && Date.now() < breakIntro) return;
-    if (!digital && atNight() && !pause.closing) {
+    if ((!digital || pause.closing) && Date.now() < breakIntro) return;
+    if (atNight() && !pause.closing) {
       pause.closing = true;
+      $("break-tip").hidden = false;
+      $("fold-break").textContent = "收起提示";
       breakIntro = Date.now() + 5000;
       updateBreak();
       return;
@@ -1640,8 +1643,22 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     window.addEventListener("message", event => {
       if (window.parent === window || event.source !== window.parent ||
           event.data?.type !== "club-pause" || typeof event.data.paused !== "boolean") return;
-      if (event.data.paused) holdGame();
-      else if (pause) resumeGame();
+      if (event.data.paused) {
+        holdGame();
+        pause.released = false;
+        if (event.data.resuming && atNight() && !pause.closing) resumeGame();
+        else if (!event.data.resuming && pause.closing) {
+          // A fresh pause supersedes a pending release.
+          pause.closing = false;
+          breakIntro = Date.now() + 5000;
+          updateBreak();
+        }
+      } else if (pause) {
+        // Even a late or missing draft must not expose the role before a
+        // full close-eyes instruction. Repeated acknowledgments are harmless.
+        pause.released = true;
+        resumeGame();
+      }
     });
     // The bridge supplies the authorized server snapshot only on first mount.
     // Later acknowledgements must not reset unsent input or the running timer.

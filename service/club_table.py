@@ -222,7 +222,12 @@ class _Table:
             return
         if action == "pause":
             _require(self.pause_at is None)
-            self.break_night = bool(self.game and self.game.view(None, self.time())["night"])
+            # A human judge's saved phase is only a hint for the shared cover
+            # interval. Never expose the draft or use it to grant any action.
+            snapshot = (self.draft or {}).get("state")
+            draft = snapshot.get("state") if isinstance(snapshot, dict) else None
+            self.break_night = (bool(self.game.view(None, self.time())["night"]) if self.game else
+                                isinstance(draft, dict) and draft.get("phase") == "action")
             self.pause_at = now
             self.requested = False
             self.break_phase = "closing" if self.break_night else "rest"

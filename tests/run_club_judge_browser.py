@@ -495,7 +495,12 @@ def digital_frame(host: Page):
     assert page.locator("#judge-app").is_hidden() and "狼人" not in page.locator("body").inner_text()
     play(page, "foldBreak")
     assert page.locator("#break-tip").is_hidden() and page.locator("#judge-app").is_hidden()
-    host.evaluate("document.querySelector('iframe').contentWindow.postMessage({type:'club-pause',paused:false},'*')")
+    host.evaluate("document.querySelector('iframe').contentWindow.postMessage({type:'club-pause',paused:true,resuming:true},'*')")
+    page.locator("#break-clock").get_by_text("请闭眼", exact=False).wait_for()
+    for _ in range(2):
+        host.evaluate("document.querySelector('iframe').contentWindow.postMessage({type:'club-pause',paused:false},'*')")
+    assert page.locator("#judge-app").is_hidden()
+    assert "狼人" not in page.locator("body").inner_text()
     page.locator(".stage .pack").first.wait_for()
     original = host.evaluate("sent.at(-1)")
     assert original["round_id"] == seed["round_id"] and original["seq"] == 3

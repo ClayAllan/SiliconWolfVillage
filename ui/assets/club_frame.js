@@ -1,6 +1,6 @@
 export default function({data, parentElement, setStateValue, setTriggerValue}) {
   // Keep the live frame stable while the server echoes newer draft versions.
-  const {source, draft, paused, audio} = JSON.parse(new TextDecoder().decode(data));
+  const {source, draft, paused, resuming, audio} = JSON.parse(new TextDecoder().decode(data));
   const frame = parentElement.querySelector('iframe');
   let watcher, prompts;
   const bind = () => {
@@ -11,7 +11,7 @@ export default function({data, parentElement, setStateValue, setTriggerValue}) {
     if (draft !== undefined) {
       frame.contentWindow.clubDraft = value => setTriggerValue("draft", JSON.stringify(value));
       frame.contentWindow.clubRestore?.(draft);
-      frame.contentWindow.postMessage({type:"club-pause", paused:!!paused}, "*");
+      frame.contentWindow.postMessage({type:"club-pause", paused:!!paused, resuming:!!resuming}, "*");
     }
     const fit = () => {
       const height = Math.ceil(page.body.getBoundingClientRect().bottom) + 12;

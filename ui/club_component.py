@@ -62,7 +62,8 @@ def _declare(digital):
     )
 
 
-def judge_widget(seed, key, *, draft=None, on_draft=None, paused=False, overdue=False, requested=False):
+def judge_widget(seed, key, *, draft=None, on_draft=None, paused=False, overdue=False, requested=False,
+                 resuming=False):
     digital = "roles" in seed or "round_id" in seed
     if digital and not callable(on_draft):
         raise ValueError("电子牌法官台需要本场草稿服务。")
@@ -70,6 +71,7 @@ def judge_widget(seed, key, *, draft=None, on_draft=None, paused=False, overdue=
     if digital:
         data["draft"] = draft
         data["paused"] = paused
+        data["resuming"] = resuming
         data["audio"].update(breakDue=overdue, requested=requested)
     result = _declare(digital)(
         data=json.dumps(data, ensure_ascii=False).encode("utf-8"), key=key,

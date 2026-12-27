@@ -807,11 +807,12 @@ def _judge(club, who, eid, e):
 
 
 @st.fragment(run_every=1.5)
-def _judge_break(club, who, eid, rid, paused, requested, overdue):
+def _judge_break(club, who, eid, rid, phase, requested, overdue):
     """Keep the iframe and draft mounted between changes to the shared pause state."""
     try:
         view = table_view(club, who, eid, rid)
-        if (view["stage"] != "judge" or view["paused"] != paused
+        paused = view["paused"]
+        if (view["stage"] != "judge" or view["break_state"]["phase"] != phase
                 or view["break_state"]["requested"] != requested
                 or view["break_state"]["overdue"] != overdue):
             st.rerun()
@@ -821,6 +822,9 @@ def _judge_break(club, who, eid, rid, paused, requested, overdue):
         if paused:
             left = rest["remaining"]
             text = "等待继续" if left is None else f"{left // 60:02d}:{left % 60:02d}"
+            if phase in ("closing", "resuming"):
+                st.info("请全员闭眼，等待口令 · " + text)
+                return
             st.info("休息时间已到，请确认人员到齐。" if rest["overdue"] else "中场休息 · " + text)
         def act(action, minutes=None):
             table_action(club, who, eid, rid, view["token"], action, minutes)
@@ -879,10 +883,11 @@ def _judge_panel(club, who, eid, e):
             rid = e["round_id"]
             live = table_view(club, who, eid, rid)
             rest = live["break_state"]
-            _judge_break(club, who, eid, rid, live["paused"], rest["requested"], rest["overdue"])
+            _judge_break(club, who, eid, rid, rest["phase"], rest["requested"], rest["overdue"])
             report = judge_widget(
                 seed, "club_judge_" + context, draft=judge_draft(club, who, eid, rid),
-                paused=live["paused"], requested=rest["requested"], overdue=rest["overdue"],
+                resuming=rest["phase"] == "resuming", paused=live["paused"],
+                requested=rest["requested"], overdue=rest["overdue"],
                 on_draft=lambda draft: judge_draft(club, who, eid, rid, draft),
             )
             if live["paused"]:
