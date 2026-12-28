@@ -39,7 +39,7 @@ window.clubImage = function(report) {
       ctx.fillStyle='#193545';ctx.fillRect(x,y,312,54);
       text(String(i+1).padStart(2,'0'),x+12,y+35,font,'#e9c27b');
       text(name,x+56,y+35,font,'#f0f6f4',162);
-      text(role,x+224,y+35,font,role==='狼人'?'#f9aca1':'#99dcce',80);
+      text(role,x+224,y+35,font,['狼人','机械狼'].includes(role)?'#f9aca1':'#99dcce',80);
     });
     text('对局时间线',40,636,'bold 28px serif','#edca8f');
     part.forEach((line,i)=>text(line,40,687+40*i));

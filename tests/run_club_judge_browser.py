@@ -536,6 +536,17 @@ def mechanical_paper(page: Page, directory: Path):
     report = download_report(page)
     assert report["board"] == board and report["players"][4]["role"] == "机械狼"
     assert any("机械狼守护" in entry for entry in report["timeline"])
+    page.evaluate("""() => {
+        window.roleColors = {};
+        const draw = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
+            if (["狼人", "机械狼", "通灵师"].includes(text)) roleColors[text] = this.fillStyle;
+            draw.call(this, text, ...args);
+        };
+    }""")
+    play(page, "image")
+    colors = page.evaluate("roleColors")
+    assert colors["机械狼"] == colors["狼人"] != colors["通灵师"]
 
 
 def mechanical_judge(page: Page):
