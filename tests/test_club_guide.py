@@ -11,7 +11,7 @@ from ui.club_rules import _ART, _SKILLS, _preset, atlas_url, highlights, practic
 
 class GuideTests(TestCase):
     def test_art_resolves_under_the_app_mount(self):
-        with patch("ui.club_rules.runtime") as runtime:
+        with patch("ui.role_assets.runtime") as runtime:
             register = runtime.get_instance.return_value.media_file_mgr.add
             for path in ("/media/atlas.jpg", "./media/atlas.jpg"):
                 register.return_value = path

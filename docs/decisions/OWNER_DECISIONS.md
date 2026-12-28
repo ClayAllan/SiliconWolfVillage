@@ -220,6 +220,14 @@
 - **Owner decision:** Offer the mechanical wolf with a medium, witch and hunter at 9–10 players, two ordinary wolves, a mechanical wolf and respectively three or four villagers. One election explosion retires the badge. At 11 add the guard, use three ordinary wolves, a mechanical wolf and three villagers. Two election explosions retire the badge. Only the original guard counts on both good sides for victory at 11, even as the last good player. Learning the guard does not change allegiance. Preserve the 12-player rules. Default elections start at 10 with a manual override.
 - **Scope:** Original illustrated guide, role details, QA, in-game quick reference and opening summary. Preserve DEC-022 provisional rulings. No changes to AI play, classic rules, account data or access. Leave multiple games per event for a later discussion. Keeping seats and reusing the roster are preferences for that discussion only.
 
+### DEC-025 — Public role art and multi-game club upgrade
+
+- **State:** APPROVED. Ship the illustrated guides first, then V2 and multiple games. No further Streamlit reboot.
+- **Recorded:** 2026-12-28 UTC
+- **Owner decision:** Show all 16 current identities with original artwork and mode labels. Keep AI and in-person execution separate. Carry forward players and seat numbers by default, allow changes, swaps and random seating before a new deal, require fresh readiness, allow the creator to organize subsequent games until the gathering ends, and require confirmed archival or explicit void before a fresh game. Preserve the existing boundaries for judging and private actions.
+- **Data:** Stable member IDs, unchanged login names and credentials, historical name snapshots, private GitHub storage with separate terminal reports. No nickname editing or avatar uploads in this release. Authorized migration without a further review by the Owner only after compatible hosted code, verified recoverable backup, rehearsal, complete reconciliation, no live games and safe rollback have been established. No public member records or active electronic secrets.
+- **Evidence:** Explicit Owner confirmation of choices 1A, 2A, 3A, 4A, 5B, 6B and subsequent release and migration instruction for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104). Extends DEC-015, DEC-016 and DEC-024 within this scope.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

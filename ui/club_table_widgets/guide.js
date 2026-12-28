@@ -6,7 +6,7 @@ export default function ({parentElement, data, setTriggerValue}) {
   const browse = presets.length > 1;
   const state = root.reader ??= {size:12, mech:false, tab:"概览"};
   const s = state;
-  root.style.setProperty("--art", "url(" + data.atlas + ")");
+  setPortraitSheet(root, "--art", data.atlas, data.fallback);
   function el(type, cls, text) {
     const item = document.createElement(type);
     if (cls) item.className = cls;

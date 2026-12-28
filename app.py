@@ -1404,8 +1404,8 @@ owner_replay_playing = owner_panel(st, REPLAY_DIR)
 if in_lobby:
     with st.expander("身份图鉴 · 全部板子", on_change="rerun") as guide:
         if guide.open:
-            st.html('<div class="v-deck">' + "".join(moon_cards.face_html(role)
-                    for role in config.ROLE_CLASSES) + '</div>')
+            from ui.role_library import render_library
+            render_library()
 
 with st.container(key="v_footer"):
     st.caption(f"部署验收标记：{APP_BUILD_MARKER}")

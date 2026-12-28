@@ -100,6 +100,7 @@ def exercise(page, url, folder):
     page.get_by_text("板子图鉴与常见问题", exact=True).click()
     guide = page.locator(".cg")
     expect(guide).to_contain_text("预言家查阵营")
+    expect(guide).to_have_attribute("data-sheet-art", "ready")
     # HTTP 200 can be the app shell. Require the rendered CSS resource to decode.
     guide.locator(".art").first.evaluate("""async el => {
         const image = new Image();
