@@ -128,6 +128,14 @@ class MemoryStore:
             authorize(data)
         return _report_copy(data, game_id)
 
+    def replay(self, game_id, *, authorize=None):
+        from service.club_codec import replay_report
+        data = self.read()
+        if authorize:
+            authorize(data)
+        _report_copy(data, game_id)
+        return replay_report(data, game_id)
+
     def update(self, mutate: Callable[[dict], T]) -> T:
         with self._lock:
             data = self._snapshot()
@@ -207,6 +215,7 @@ class GitHubStore:
     def _read(self) -> tuple[dict, str]:
         self._check_private()
         raw, sha = self._content("club.json")
+        self.manifest_bytes = len(raw)
         return _parse(raw), sha
 
     def _content(self, path, head=None):
@@ -266,16 +275,23 @@ class GitHubStore:
         return head, _parse(self._content("club.json", head)[0])
 
     def report(self, game_id, *, authorize=None):
-        from service.club_codec import hydrate, path_for
+        return self._read_report(game_id, authorize, replay=False)
+
+    def replay(self, game_id, *, authorize=None):
+        return self._read_report(game_id, authorize, replay=True)
+
+    def _read_report(self, game_id, authorize, *, replay):
+        from service.club_codec import hydrate, hydrate_replay, path_for
         head, document = self.raw_snapshot()
         data = _logical(document)
         if authorize:
             authorize(data)
         if document.get("version") != 2:
-            return _report_copy(data, game_id)
+            source = _report_copy(data, game_id)
+            return (source, {}) if replay else source
         _report_copy(data, game_id)
         raw = _parse(self._content(path_for(game_id), head)[0])
-        return hydrate(document, game_id, raw)
+        return (hydrate_replay if replay else hydrate)(document, game_id, raw)
 
     def promote(self, expected_head, manifest, files):
         """Offline migration only. Never called by registration or startup."""
@@ -409,6 +425,12 @@ class GitHubStore:
                 result = mutate(data)
                 updated, files = encode(data, previous=document)
                 before, after = _encode(document), _encode(updated)
+                # Keep room for one compact terminal index row per open deal.
+                # Never block an archive, release, or a size-reducing mutation here.
+                active = sum(g["status"] == "进行中" for g in updated["games"].values())
+                if (not files and len(after) > len(before) and active
+                        and len(after) + active * 1024 > MAX_CLUB_BYTES):
+                    raise ClubStoreError("清单空间不足，需为锁定对局保留归档空间，请联系群主。")
                 if files:
                     # Anchor the entire archive commit to the same manifest the
                     # callback authorized. Unrelated changes are retained by base_tree.

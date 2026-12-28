@@ -128,7 +128,7 @@ def _member() -> dict:
     }
 
 
-def statistics(reports: list[dict], *, gatherings=None) -> dict:
+def statistics(reports: list[dict], *, gatherings=None, ids=None) -> dict:
     """Count completed games once. Judge assignments never affect win rates.
 
     Each participant's sample count and wins are tracked overall, by side and
@@ -136,9 +136,23 @@ def statistics(reports: list[dict], *, gatherings=None) -> dict:
 
     All tied leaders share a title. Awards use recorded counts, so an unlogged
     action or an inferred interpretation of the timeline cannot influence them.
+    V2 accepts only the server's fixed-login projection and its ID map. Never
+    resolve old display names against a current membership directory.
     """
     if type(reports) is not list:
         raise ValueError("请选择一组终局战报。")
+    if ids is not None and (type(ids) is not dict or
+                            not all(type(mid) is str and re.fullmatch("m_[0-9a-f]{32}", mid)
+                                    for mid in ids.values()) or len(set(ids.values())) != len(ids)):
+        raise ValueError("成员编号无效或重复。")
+
+    def identity(login):
+        if ids is None:
+            return login
+        if login not in ids:
+            raise ValueError("战报成员没有对应的固定编号。")
+        return ids[login]
+
     seen = set()
     players = defaultdict(_member)
     activity = {gid: eid for eid, g in (gatherings or {}).items() for gid in g["games"]}
@@ -153,11 +167,13 @@ def statistics(reports: list[dict], *, gatherings=None) -> dict:
         winner = game["winner"]
         wins[winner] += 1
         if game["judge"] is not None:
-            players[game["judge"]]["judged"] += 1
-            attended[game["judge"]].add(eid)
+            judge = identity(game["judge"])
+            players[judge]["judged"] += 1
+            attended[judge].add(eid)
         for player in game["players"]:
-            attended[player["name"]].add(eid)
-            member = players[player["name"]]
+            account = identity(player["name"])
+            attended[account].add(eid)
+            member = players[account]
             role = player["role"]
             side = "狼人" if role in ("狼人", "机械狼") else "好人"
             won = side == winner

@@ -298,6 +298,11 @@
 - The old runtime persisted. After protected backup recovery, rehearsal and a clear locked-game check, the single restart in DEC-026 was used. Hosted V2 marker and both decoded portrait sheets passed. Switched to read-only V2, verified each report and restored the original logical snapshot for comparison, then enabled writes and reconciled again. App store reads passed. No active game data or credentials recorded here.
 - Hosted mobile demo completed two games with attendance changes, new judge, seat assignment, per-game replay, stats and closure. Actual group acceptance remains separate.
 
+## 2026-12-29 Beijing · [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) · Member profiles
+
+- [#131](https://github.com/ClayAllan/SiliconWolfVillage/pull/131) landed at `9e65c5e5e2002635dc63db1c67f2eb19f87247c1`. [Main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52394315809) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52394699543) succeeded. Anonymous hosted guide and picker verification passed separately.
+- DEC-027 approves staged development. Synthetic tests cover normalized registration, credential continuity, conflict recovery, locked rosters, schema 3 and 4, swapped seats, old exports and ID totals. The protected V2 preflight uses read-only operations. Production backup, rollout and real-device checks remain separate.
+
 ## Append new entries
 
 For each meaningful milestone, record:
