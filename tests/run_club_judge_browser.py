@@ -16,9 +16,9 @@ from playwright.sync_api import Page, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from engine.club_boards import board_name, roles_for
+from engine.club_boards import MECHANICAL, board_name, roles_for
 from service.club_reports import parse_report
-from ui.club_component import _judge_source, judge_html
+from ui.club_component import _judge_presets, _judge_source, judge_html
 
 
 def play(page: Page, *actions):
@@ -471,6 +471,85 @@ def smaller_boards(page: Page):
     assert any("天亮，1号出局" in line for line in draft(page)["state"]["timeline"])
 
 
+def smaller_mechanical_paper(page: Page):
+    page.goto((ROOT / "ui/club_judge/index.html").as_uri())
+    # The raw HTML catalog and generated offline files must match.
+    assert json.loads(page.locator("#club-presets").text_content()) == json.loads(_judge_presets())
+    page.locator('[data-config="board"]').select_option(label=MECHANICAL)
+    page.locator('[data-config="size"]').select_option("8")
+    assert not page.locator('[data-config="board"]').count()
+    for count in (9, 10):
+        page.locator('[data-config="size"]').select_option(str(count))
+        page.locator('[data-config="board"]').select_option(label=MECHANICAL)
+        assert ("无警长" in page.locator("#page").inner_text()) == (count == 9)
+        if count == 9:
+            page.locator('[data-config="election"]').select_option("yes")
+        details = page.locator("#page details").text_content()
+        assert "守卫" not in details and "单爆吞警徽" in details
+        play(page, "start", 1, 2, "identify", 3, "identify")
+        page.reload()
+        play(page, "unlock", 4, "identify", 5, "identify", 6, "identify")
+        assert "狼人请睁眼" in page.locator("#page").inner_text()
+        assert page.locator(".seat.pack").count() == 2
+        play(page, "next", "next", "next", 3, "next", "next", "next", "raceBoom", 1, "applyDay")
+        state = draft(page)["state"]
+        assert not state["reelect"] and "单爆吞警徽" in state["timeline"][-1]
+        play(page, "next", "next")
+        assert "狼人请睁眼" in page.locator("#page").inner_text()
+        play(page, "end", ("winner", "好人"), "finish")
+        report = download_report(page)
+        assert report["board"] == MECHANICAL
+        assert sorted(p["role"] for p in report["players"]) == sorted(roles_for(count, MECHANICAL))
+        play(page, "clear", "confirmClear")
+
+
+def smaller_mechanical_judge(page: Page):
+    def deal(roles, snapshot=None):
+        seed = dict(event_id="fedcba9876543210", round_id="1234567890abcdef", judge="测试员",
+                    board=MECHANICAL, players=[f"成员{i}" for i in range(len(roles))],
+                    roles=roles)
+        page.set_content(_judge_source(seed, offline=False))
+        page.evaluate("""draft => {
+            window.manualClock = true;
+            window.clubDraft = value => window.saved = value;
+            window.clubRestore(draft);
+        }""", snapshot)
+
+    for count in (9, 10):
+        cards = roles_for(count, MECHANICAL)
+        deal(cards)
+        assert ("无警长" in page.locator("#page").inner_text()) == (count == 9)
+        play(page, "start")
+        assert "狼人请睁眼" in page.locator("#page").inner_text()
+        invalid = page.evaluate("saved")
+        invalid["state"]["state"]["night"]["guard"] = 1
+        deal(cards, invalid)
+        assert "无法读取草稿" in page.locator("#notice").inner_text()
+    cards = "守卫 狼人 狼人 狼人 机械狼 女巫 通灵师 猎人 平民 平民 平民".split()
+    deal(cards)
+    assert "守卫双边" in page.locator("#page").inner_text()
+    play(page, "start", "next", "next", 1, "next", "next", 5, "next", "next", "next")
+    saved = page.evaluate("saved")
+    assert saved["state"]["state"]["inspections"][0]["role"] == "守卫"
+    play(page, "raceBoom", 2, "applyDay", "next", "next", "next", "next", "next", "next",
+         5, "next", "next", "next")
+    assert "警长复选" in page.locator("#page").inner_text()
+    play(page, "raceBoom", 3, "applyDay")
+    assert "双爆吞警徽" in page.evaluate("saved.state.state.timeline.at(-1)")
+    # The machine learned the guard but is not a second member of either good side.
+    for dead, winner in (([6, 7, 8, 9, 10, 11], ""), ([1, 9, 10, 11], "狼人"),
+                         ([1, 6, 7, 8], "狼人"), ([2, 3, 4, 5], "好人")):
+        saved["state"]["state"].update(phase="morning", dead=dead)
+        deal(cards, saved)
+        play(page, "unlock", "next")
+        if not winner:
+            assert "白天讨论" in page.locator("#page").inner_text()
+            play(page, "end")
+            assert "待法官裁定" in page.locator("#page").inner_text()
+        else:
+            assert winner + "阵营胜利" in page.locator("#page").inner_text()
+
+
 def mechanical_paper(page: Page, directory: Path):
     from ui.club_voice import _bank, _mechanical_bank
     clips = {**_bank()[1], **_mechanical_bank()[1]}
@@ -751,6 +830,7 @@ def main():
             for width, exercise in ((320, stage_layout), (390, stage_layout), (1024, stage_layout), (320, standalone), (320, ballot_recovery), (390, event_copy),
                                     (320, smaller_boards), (320, digital_frame), (320, pause_and_privacy), (320, exile_runoff), (320, all_tied),
                                     (320, fallback_eyes), (320, offline_voice), (320, mechanical_paper),
+                                    (320, smaller_mechanical_paper), (390, smaller_mechanical_judge),
                                     (390, mechanical_judge)):
                 page = browser.new_page(
                     viewport={"width": width, "height": 816}, is_mobile=True, has_touch=True, offline=True

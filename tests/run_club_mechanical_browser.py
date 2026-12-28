@@ -12,7 +12,8 @@ from run_local_browser import button, check_page
 BOARD = "12 人 · 4 狼 4 民 · 机械狼通灵师"
 
 
-def practice(page, url, role):
+def practice(page, url, role, size=12):
+    board = {9: '9 人 · 3 狼 3 民 · 机械狼通灵师', 11: '11 人 · 4 狼 3 民 · 机械狼通灵师', 12: BOARD}[size]
     sockets = []
     page.on("websocket", sockets.append)
     page.goto(url + "?play=club", wait_until="domcontentloaded")
@@ -22,7 +23,7 @@ def practice(page, url, role):
     page.get_by_text("11 / 12 人已看牌", exact=False).first.wait_for()
     page.get_by_text("板子", exact=True).click()
     page.locator(".st-key-sample_auto_size").get_by_role("combobox").click()
-    page.get_by_role("option", name=BOARD, exact=True).click()
+    page.get_by_role("option", name=board, exact=True).click()
     page.locator(".st-key-club_practice_role").get_by_role("combobox").click()
     page.get_by_role("option", name=role, exact=True).click()
     page.get_by_text("按此配置重开示例", exact=True).click()
@@ -47,15 +48,19 @@ def practice(page, url, role):
     expect(submit).to_be_disabled()
     expect(page.locator(".pack .claw")).to_have_count(0)
     expect(page.locator('.mine[data-seat="1"]')).to_have_count(1)
-    page.locator('button.ct-seat[data-seat="10"]').click()
+    target = min(10, size)
+    expect(page.locator("button.ct-seat")).to_have_count(size)
+    page.locator(f'button.ct-seat[data-seat="{target}"]').click()
     submit.click()
     if learning:
-        button(page, "确认学习 10 号").click()
+        button(page, f"确认学习 {target} 号").click()
     result = page.locator(".outcome.vision")
-    expect(result).to_contain_text("10 号")
+    expect(result).to_contain_text(f"{target} 号")
     # A shuffled deal must return an exact role, never a camp or a label
     # from the standard table. Only the medium may see a mechanical wolf.
     possible = {"平民", "狼人", "女巫", "猎人", "守卫", "通灵师"}
+    if size < 11:
+        possible.remove("守卫")
     if not learning:
         possible.add("机械狼")
     identity = result.locator("strong").inner_text()
@@ -72,7 +77,7 @@ def practice(page, url, role):
     display = page.get_by_text("开启公共主持屏", exact=True)
     display.wait_for()
     leaked = []
-    marker = ("学习10号，目标身份为" if learning else "查验10号，结果为") + identity
+    marker = (f"学习{target}号，目标身份为" if learning else f"查验{target}号，结果为") + identity
 
     def inspect(frame):
         text = frame if isinstance(frame, str) else frame.decode("utf-8", errors="ignore")
@@ -105,9 +110,9 @@ def exercise(page, url, folder):
     page.keyboard.press("Escape")
     expect(guide).to_have_count(0)
     check_page(page)
-    for role, width in (("机械狼", 320), ("通灵师", 390)):
+    for role, width, size in (("机械狼", 320, 9), ("通灵师", 390, 11), ("机械狼", 360, 12)):
         page.set_viewport_size({"width": width, "height": 844})
-        practice(page, url, role)
+        practice(page, url, role, size)
 
 
 if __name__ == "__main__":

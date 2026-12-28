@@ -213,6 +213,13 @@
 - **Owner decision:** Back up club data and check compatibility before merging [#123](https://github.com/ClayAllan/SiliconWolfVillage/pull/123), then verify the hosted club. This permits the optional board field for new or reconfigured mechanical events. It leaves DEC-022 playtest defaults open to feedback.
 - **Scope:** No bulk rewrite, change to member records, permission change or automatic restore. Keep the compatible reader after the first mechanical event, even if cancelled. See the [rollback procedure](../manuals/线下俱乐部.md#发布与回退).
 
+### DEC-024 — Club variants and field guide
+
+- **State:** APPROVED for phases 1 and 2, including release after tests and hosted verification.
+- **Recorded:** 2026-12-28 UTC
+- **Owner decision:** Offer the mechanical wolf with a medium, witch and hunter at 9–10 players, two ordinary wolves, a mechanical wolf and respectively three or four villagers. One election explosion retires the badge. At 11 add the guard, use three ordinary wolves, a mechanical wolf and three villagers. Two election explosions retire the badge. Only the original guard counts on both good sides for victory at 11, even as the last good player. Learning the guard does not change allegiance. Preserve the 12-player rules. Default elections start at 10 with a manual override.
+- **Scope:** Original illustrated guide, role details, QA, in-game quick reference and opening summary. Preserve DEC-022 provisional rulings. No changes to AI play, classic rules, account data or access. Leave multiple games per event for a later discussion. Keeping seats and reusing the roster are preferences for that discussion only.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

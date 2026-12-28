@@ -9,7 +9,7 @@ from collections import Counter
 from math import ceil
 from random import randint
 
-from engine.club_boards import roles_for
+from engine.club_boards import rules_for
 from engine.club_mechanical import MechanicalWolf, Medium, settle as settle_mechanical
 from engine.game_engine import GameEngine
 from engine.roles import create_role
@@ -61,8 +61,20 @@ def _targets(seats, zero=None):
 class _ClubGame(GameEngine):
     """Use the dealt seats for settlement and win checks on smaller tables."""
 
+    def __init__(self, rules):
+        super().__init__(None, memory_only=True)
+        self.rules = rules
+
     def alive_seats(self):
         return [s for s, player in self.players.items() if player["alive"]]
+
+    def check_winner(self):
+        winner = super().check_winner()
+        # The real guard keeps both sides alive in the 11-seat mechanical
+        # preset. A learned ability never changes the seat's original role.
+        if winner == "狼人" and self.rules.dual_guard and self.players[self.role_seats["守卫"]]["alive"]:
+            return None
+        return winner
 
 
 class Referee:
@@ -74,9 +86,12 @@ class Referee:
 
     def __init__(self, roles, now, *, election=True, night_spacing=False, board=None):
         if (not isinstance(roles, (list, tuple)) or not all(type(r) is str for r in roles)
-                or Counter(roles) != Counter(roles_for(len(roles), board)) or type(election) is not bool):
+                or type(election) is not bool):
             raise ValueError("请核对自动法官的身份配置与警长设置。")
-        g = self._game = _ClubGame(None, memory_only=True)
+        rules = rules_for(len(roles), board)
+        if Counter(roles) != Counter(rules.roles):
+            raise ValueError("请核对自动法官的身份配置与警长设置。")
+        g = self._game = _ClubGame(rules)
         self._seats = range(1, len(roles) + 1)
         # The table has already dealt in seat order. setup() would reshuffle.
         g.players = {s: {"role": r, "alive": True} for s, r in enumerate(roles, 1)}
@@ -85,7 +100,6 @@ class Referee:
         g.role_seats = {r: s for s, r in enumerate(roles, 1) if r not in ("狼人", "平民")}
         # The pack is a visibility/action group. Victory uses the actual camp.
         g.wolves = [s for s in self._seats if roles[s-1] == "狼人"]
-        self._wolf_count = sum(role.camp == "狼人" for role in g.roles.values())
         self._mechanic = g.roles.get(g.role_seats.get("机械狼"))
         self._night_roles = _MECHANICAL_NIGHT if self._mechanic else _NIGHT
         self._seer = g.role_seats["通灵师" if self._mechanic else "预言家"]
@@ -759,7 +773,7 @@ class Referee:
     def _badge_or_continue(self, now):
         sheriff = self._game.sheriff
         if self._last_wolf and self._election:
-            if self._wolf_count == 4 and self._election == "first":
+            if self._game.rules.badge_explosions == 2 and self._election == "first":
                 self._election = "resumed"
                 self._publish("警长竞选顺延至明天。")
             else:

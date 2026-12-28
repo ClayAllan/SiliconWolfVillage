@@ -9,7 +9,7 @@ import secrets
 
 import streamlit as st
 
-from engine.club_boards import MECHANICAL, board_name, roles_for
+from engine.club_boards import MECHANICAL, board_name, roles_for, rules_for
 from ui.club_rules import PRESETS, board_label as _board_label, rules_button
 from service.club import BOARD, MODES, Club, Identity, empty_club, rotation, signup_status
 from service.club_table import judge_draft, judge_seed, table_action, table_view
@@ -156,7 +156,7 @@ def _example():
                     choice = st.selectbox("指定身份体验", options, index=options.index(current) if current else 0,
                                           key="club_practice_role")
                     role = None if choice == options[0] else choice
-                    st.caption("指定身份固定在 01 号，其余座位由系统模拟。机械狼和通灵师请选对应的 12 人板。")
+                    st.caption("指定身份固定在 01 号，其余座位由系统模拟。机械狼和通灵师请选 9–12 人机械狼通灵师。")
                 if st.form_submit_button("按此配置重开示例"):
                     if role and role not in roles_for(size, board):
                         st.warning(f"这套板子没有{role}，请换身份或板子。")
@@ -874,7 +874,10 @@ def _judge_panel(club, who, eid, e):
     if e["status"] == "报名中":
         st.subheader("核对到场玩家")
         size, election, board = _settings("club_final_" + context, e, title="实际玩家人数")
-        st.caption(("4 狼双爆吞警徽" if size == 12 else "单爆吞警徽") if election else "天亮公布死讯，不竞选警长")
+        rules = rules_for(size, board)
+        badge = "4 狼双爆吞警徽" if rules.badge_explosions == 2 else "单爆吞警徽"
+        st.caption((badge if election else "天亮公布死讯，不竞选警长") +
+                   (" · 守卫双边" if rules.dual_guard else ""))
         if "mode" in e:
             st.info("电子牌需每人一部联网手机。断线可重登，云端重启需作废重开。发牌后不能直接换人。")
         roster = st.multiselect(

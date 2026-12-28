@@ -190,6 +190,17 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 #eyes small{margin-top:5px}
 </style>
 <script id="club-seed" type="application/json">{}</script>
+<script id="club-presets" type="application/json">[
+{"size":8,"board":"预女猎","deck":{"狼人":2,"平民":3,"预言家":1,"女巫":1,"猎人":1},"night":["狼人","女巫","预言家","猎人验枪"],"explosions":1,"dualGuard":false},
+{"size":9,"board":"预女猎","deck":{"狼人":3,"平民":3,"预言家":1,"女巫":1,"猎人":1},"night":["狼人","女巫","预言家","猎人验枪"],"explosions":1,"dualGuard":false},
+{"size":10,"board":"预女猎","deck":{"狼人":3,"平民":4,"预言家":1,"女巫":1,"猎人":1},"night":["狼人","女巫","预言家","猎人验枪"],"explosions":1,"dualGuard":false},
+{"size":11,"board":"预女猎守","deck":{"狼人":3,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","狼人","女巫","预言家","猎人验枪"],"explosions":1,"dualGuard":false},
+{"size":12,"board":"预女猎守","deck":{"狼人":4,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false},
+{"size":9,"board":"机械狼通灵师","deck":{"狼人":2,"机械狼":1,"平民":3,"通灵师":1,"女巫":1,"猎人":1},"night":["普狼","机械狼","女巫","通灵师","猎人验枪","机械狼验枪"],"explosions":1,"dualGuard":false},
+{"size":10,"board":"机械狼通灵师","deck":{"狼人":2,"机械狼":1,"平民":4,"通灵师":1,"女巫":1,"猎人":1},"night":["普狼","机械狼","女巫","通灵师","猎人验枪","机械狼验枪"],"explosions":1,"dualGuard":false},
+{"size":11,"board":"机械狼通灵师","deck":{"狼人":3,"机械狼":1,"平民":3,"通灵师":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","普狼","机械狼","女巫","通灵师","猎人验枪","机械狼验枪"],"explosions":2,"dualGuard":true},
+{"size":12,"board":"机械狼通灵师","deck":{"狼人":3,"机械狼":1,"平民":4,"通灵师":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","普狼","机械狼","女巫","通灵师","猎人验枪","机械狼验枪"],"explosions":2,"dualGuard":false}
+]</script>
 <!--CLUB_BRIDGE-->
 <!--CLUB_AUDIO-->
 </head>
@@ -245,22 +256,19 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 "use strict";
 (() => {
   const $ = id => document.getElementById(id);
-  const sizes = [8,9,10,11,12];
+  const presets = JSON.parse($("club-presets").textContent);
+  const sizes = [...new Set(presets.map(p => p.size))];
   const mechBoard = "机械狼通灵师";
-  let mechanical = false;
-  const boardFor = size => mechanical ? mechBoard : size >= 11 ? "预女猎守" : "预女猎";
-  const wolfCount = size => size === 8 ? 2 : size === 12 ? 4 : 3;
-  let seats, roles;
+  const boardsFor = size => presets.filter(p => p.size === size);
+  let seats, roles, preset, mechanical;
   function provision(size, board) {
-    mechanical = size === 12 && board === mechBoard;
+    const options = boardsFor(size);
+    preset = options.find(p => p.board === board) || options[0];
+    mechanical = preset.board === mechBoard;
     seats = Array.from({length: size}, (_, i) => i + 1);
-    roles = ["狼人", "女巫", "预言家", "猎人"];
-    if (size >= 11) roles.unshift("守卫");
-    if (mechanical) roles = ["守卫","狼人","机械狼","女巫","通灵师","猎人","机械狼"];
+    roles = preset.night.map(step => step === "普狼" ? "狼人" : step.replace(/验枪$/, ""));
   }
-  const deck = () => mechanical ? {狼人:3, 机械狼:1, 通灵师:1, 女巫:1, 猎人:1, 守卫:1, 平民:4} :
-    {狼人:wolfCount(seats.length), 平民:seats.length-wolfCount(seats.length)-roles.length+1,
-      守卫:Number(seats.length >= 11), 女巫:1, 预言家:1, 猎人:1};
+  const deck = () => preset.deck;
   const label = i => i ? i + " 号" : "无人";
   const pad = n => String(n).padStart(2, "0");
   const seatList = list => list.map(n => n + "号").join("、") || "无人";
@@ -275,10 +283,11 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   const lockedRoster = eventId && Array.isArray(seed.players) && sizes.includes(seed.players.length) &&
     seed.players.every(validName) && new Set(seed.players).size === seed.players.length;
   const size = lockedRoster ? seed.players.length : 12;
-  const electionEnabled = seed.election === undefined ? true : seed.election;
   provision(size, seed.board);
+  // Old classic seeds without an explicit choice always had elections enabled.
+  const electionEnabled = seed.election === undefined ? !mechanical || size >= 10 : seed.election;
   const digital = "roles" in seed || "round_id" in seed;
-  if (typeof electionEnabled !== "boolean" || (seed.board !== undefined && seed.board !== boardFor(size)) ||
+  if (typeof electionEnabled !== "boolean" || (seed.board !== undefined && seed.board !== preset.board) ||
       (!digital && "players" in seed && !lockedRoster)) {
     $("judge-app").textContent = digital ? "电子牌信息不完整，请核对本场配置。" : "请核对活动名单与板型，重新下载本场助手。";
     return;
@@ -388,6 +397,8 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   function validMachine(s, seatOrEmpty) {
     const m = s.machine, n = s.night;
     if (!mechanical) return m === undefined && !["pierce","shield","toxin","usedSkill","inherited"].some(k => k in n);
+    if (!deck().守卫 && (s.lastGuard || n.guard !== undefined || n.shield !== undefined)) return false;
+    if (s.reelect && (preset.explosions !== 2 || s.election === false)) return false;
     if (!m || s.phase === "register" || !seatOrEmpty(m.target) || !seatOrEmpty(m.lastGuard) ||
         (s.phase === "action" && !Number.isInteger(s.step)) ||
         !Number.isInteger(m.day) || m.day < 0 || m.day > s.day || !!m.day !== !!m.target ||
@@ -604,9 +615,9 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 
   function setup() {
     const count = seats.length;
-    const wolves = wolfCount(count);
+    const options = boardsFor(count);
     const hasBadge = state.election !== false;
-    const board = count + " 人 · " + boardFor(count) + " · " + (hasBadge ? "竞选警长" : "无警长");
+    const board = count + " 人 · " + preset.board + " · " + (hasBadge ? "竞选警长" : "无警长");
     const controls = lockedRoster ? "" :
       '<div class="row between band"><label>玩家人数<select data-config="size">' +
       sizes.map(n => '<option value="' + n + '"' + (n === count ? " selected" : "") + '>' + n + ' 人</option>').join("") +
@@ -614,22 +625,27 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       (!state.fixedElection ? " selected" : "") + '>随人数</option><option value="yes"' +
       (state.fixedElection && hasBadge ? " selected" : "") + '>开启</option><option value="no"' +
       (state.fixedElection && !hasBadge ? " selected" : "") + '>关闭</option></select></label></div>' +
-      (count === 12 ? '<label>板子<select data-config="board"><option>预女猎守</option><option' +
-        (mechanical ? ' selected' : '') + '>机械狼通灵师</option></select></label>' : "");
+      (options.length > 1 ? '<label>板子<select data-config="board">' +
+        options.map(p => '<option' + (p === preset ? ' selected' : '') + '>' + escape(p.board) + '</option>').join("") +
+        '</select></label>' : "");
+    const guard = deck().守卫;
+    const special = preset.dualGuard ? "守卫双边 · 神、民各计守卫，守卫存活时狼方不能屠边。" : "";
     const rules = '<details><summary>活动编号与规则</summary><label>活动编号<input data-field="event_id" maxlength="16" value="' +
       escape(state.event_id) + '"' + (eventId ? " readonly" : "") + "></label>" +
-      (mechanical ? caption("3 普狼、1 机械狼、4 民，守卫、女巫、通灵师、猎人各一位。狼人屠边，机械狼单独行动，不能自爆。") +
-        caption("每夜依次叫守卫、普狼、机械狼、女巫、通灵师、猎人、机械狼验枪。即使无技能或已出局，也按相同顺序主持。") +
+      (mechanical ? caption(deck().狼人 + " 普狼、1 机械狼、" + deck().平民 + " 民，通灵师、女巫、猎人" +
+        (guard ? "、守卫" : "") + "各一位。狼人屠边，机械狼单独行动，不能自爆。") +
+        caption("每夜依次叫" + preset.night.join("、") + "。即使无技能或已出局，也按相同顺序主持。") +
         caption("通灵师如何验机械狼？未学报机械狼，已学报学习身份，当晚先学再验。学猎人当夜有枪，中毒禁枪，其余技能次夜开始。") +
         caption("什么时候接刀？普狼全部出局后接刀。最后一只普狼自爆，仍有当夜末刀。学普狼可再选另一人用一次破盾刀，解药可救。") +
-        caption("学守卫每晚可守，可挡毒不反弹，不能连守。普通刀同守同救仍出局。学女巫有一瓶毒，学通灵师每晚查验，学平民无技能。") :
-      caption(wolves + " 狼、" + (count-wolves-roles.length+1) + " 民，预言家、女巫、猎人" +
-        (count >= 11 ? "、守卫" : "") + "各一位。狼人屠边，解药仅首夜可自救，" +
-        (count >= 11 ? "同守同救出局，" : "") + "猎人中毒禁枪。")) +
+        caption((guard ? "学守卫每晚可守，可挡毒不反弹，不能连守。普通刀同守同救仍出局。" : "") +
+          "学女巫有一瓶毒，学通灵师每晚查验，学平民无技能。") :
+      caption(deck().狼人 + " 狼、" + deck().平民 + " 民，预言家、女巫、猎人" +
+        (guard ? "、守卫" : "") + "各一位。狼人屠边，解药仅首夜可自救，" +
+        (guard ? "同守同救出局，" : "") + "猎人中毒禁枪。")) +
       (hasBadge ? caption("全员上警或无人上警流警，一人上警直接当选。" +
-        (wolves === 4 ? "双爆" : "单爆") + "吞警徽。") : "") +
+        (preset.explosions === 2 ? "双爆" : "单爆") + "吞警徽。") : "") +
       "</details>";
-    const startNight = row(button("start", mechanical && !digital ? "按座号私下登记底牌" : "天黑请闭眼 · 开始首夜", "primary"));
+    const startNight = (special ? caption(special) : "") + row(button("start", mechanical && !digital ? "按座号私下登记底牌" : "天黑请闭眼 · 开始首夜", "primary"));
     if (lockedRoster && fixedJudge) {
       const order = digital ? choices([], []) : choices(seats, [swap], () => "", "swap");
       return heading(digital ? "电子牌已发出" : "核对座次", board + "　法官 · " + state.judge) +
@@ -667,11 +683,16 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   const numberOf = role => living().filter(i => role === "狼人" ? camp(i) === "狼人" : state.role[i] === role).length;
   const camp = i => ["狼人","机械狼"].includes(state.role[i]) ? "狼人" : "好人";
   const stageRole = () => roles[state.step];
+  function edges() {
+    const wolves = numberOf("狼人"), civilians = numberOf("平民");
+    // Only the actual guard can count on both sides. A learner stays a wolf.
+    const dual = preset.dualGuard && numberOf("守卫");
+    return {wolves, gods:living().length - wolves - civilians, villagers:civilians + Number(dual)};
+  }
   const hint = () => {
-    const alive = living().length;
-    if (!numberOf("狼人")) return "好人";
-    if (!numberOf("平民") || alive === numberOf("狼人") + numberOf("平民")) return "狼人";
-    return "";
+    const {wolves, gods, villagers} = edges();
+    if (!wolves) return "好人";
+    return !villagers || !gods ? "狼人" : "";
   };
 
   function frame() {
@@ -714,7 +735,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   function register() {
     const role = stageRole();
     const need = deck()[role];
-    return (mechanical ? heading("私下登记 · " + role, "仅法官可见。按发牌顺序核对，剩余四席自动记为平民。") :
+    return (mechanical ? heading("私下登记 · " + role, "仅法官可见。按发牌顺序核对，剩余 " + deck().平民 + " 席自动记为平民。") :
         heading(role + "请睁眼", "请举手示意身份，法官登记座位。")) +
       '<div class="row between"><strong>登记' + role + "</strong><span class='gold'>" + state.selected.length +
       " / " + need + "</span></div>" +
@@ -1320,9 +1341,9 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     state.raceBoom = false;
     // A wolf who was also the night's victim leaves only once.
     if (!state.dead.includes(wolf)) state.dead.push(wolf);
-    state.reelect = wolfCount(seats.length) === 4 && !state.reelect;
+    state.reelect = preset.explosions === 2 && !state.reelect;
     log(label(wolf) + "竞选自爆，" + (state.reelect ? "次日重新竞选" :
-      (wolfCount(seats.length) === 4 ? "双爆吞警徽" : "单爆吞警徽")));
+      (preset.explosions === 2 ? "双爆吞警徽" : "单爆吞警徽")));
     go("wolfWords");
   }
 
@@ -1381,11 +1402,12 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 
   function ending() {
     const suggestion = hint();
+    const {wolves, gods, villagers} = edges();
     return heading("终局裁定", "所有玩家确认结束后，再揭晓完整身份与行动。") +
       panel('<div class="eyebrow">按场上存活身份推算</div><h2>' +
         (suggestion ? suggestion + "阵营胜利" : "待法官裁定") + "</h2>" +
-        caption("狼 " + numberOf("狼人") + "　神 " + (living().length-numberOf("狼人")-numberOf("平民")) +
-          "　民 " + numberOf("平民"))) +
+        caption("狼 " + wolves + "　神 " + gods + "　民 " + villagers +
+          (preset.dualGuard ? "（守卫双边）" : ""))) +
       row(...["好人","狼人"].map(team => button("winner",team + "胜",state.winner === team ? "chosen" : "",team))) +
       (state.winner && suggestion && state.winner !== suggestion ? caption("选择与推算不一致，将以法官裁定为准。") : "") +
       row(button("undo","返回"),button("finish","确认结算","primary","",!state.winner));
@@ -1398,7 +1420,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       entries.splice(0,count,"前 " + count + " 条已合并省略，请查看本机完整记录。");
     }
     return {
-      schema:1, event_id:state.event_id, judge:state.judge, board:boardFor(seats.length),
+      schema:1, event_id:state.event_id, judge:state.judge, board:preset.board,
       ...(state.election === false ? {election:false} : {}),
       players:seats.map(i => ({name:state.names[i-1],role:state.role[i]})),
       winner:state.winner, timeline:entries
@@ -1413,7 +1435,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   }
 
   function finalPage() {
-    return '<div class="banner"><div class="eyebrow">' + seats.length + " 人 · " + boardFor(seats.length) +
+    return '<div class="banner"><div class="eyebrow">' + seats.length + " 人 · " + preset.board +
       (state.election === false ? " · 无警长" : "") + ' · 终局复盘</div><h1>' +
       escape(state.winner) + "阵营获胜</h1><p>法官 · " + escape(state.judge) + "</p></div>" +
       roster() + caption("战报包含身份与夜间行动，请在终局后分享。") +
@@ -1822,7 +1844,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     if (field === "size" || field === "board") {
       const n = field === "size" ? num(event.target.value) : seats.length;
       if (!sizes.includes(n)) return;
-      provision(n, field === "board" ? event.target.value : undefined);
+      provision(n, field === "board" ? event.target.value : preset.board);
       if (mechanical) state.machine = newMachine();
       else delete state.machine;
       if (!state.fixedElection) state.election = n >= 10;
