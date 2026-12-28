@@ -279,6 +279,34 @@ class MechanicalRefereeTests(TestCase):
         self.to_mechanic(wolf=None)
         self.assertEqual(self.actions(4), ["mechanic_kill"])
 
+    def test_public_morning_report_follows_election_or_explosion_last_words(self):
+        for path in ("immediate", "elected", "exploded", "peaceful"):
+            with self.subTest(path=path):
+                race = path in ("elected", "exploded")
+                self.new_game(election=race)
+                self.to_mechanic(kill=0 if path == "peaceful" else 8)
+                self.learn(0)
+                self.check(witch=("skip", None) if path == "peaceful" else ("poison", 5))
+                self.to_guns()
+                if race:
+                    self.advance("join")
+                    self.assertNotIn("昨夜", self.view()["prompt"])
+                    if path == "exploded":
+                        self.act(1, "explode")
+                        self.assertNotIn("昨夜", self.view()["prompt"])
+                        self.act(1, "speak")
+                    else:
+                        for seat in range(1, 13):
+                            self.act(seat, "join", int(seat == 2))
+                        self.assertIn("2号当选警长", self.view()["prompt"])
+                else:
+                    self.advance("speech" if path == "peaceful" else "death")
+                expected = "昨夜是平安夜。" if path == "peaceful" else "昨夜出局的是5号、8号。"
+                prompt = self.view()["prompt"]
+                self.assertEqual(prompt.count(expected), 1)
+                self.assertNotIn("毒", prompt)
+                self.assertNotIn("刀", prompt)
+
     def test_badge_counts_all_four_and_only_normal_wolves_can_explode(self):
         self.new_game(election=True)
         for wolf in (1, 2):

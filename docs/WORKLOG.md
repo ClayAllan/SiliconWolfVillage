@@ -257,6 +257,11 @@
 - [#123](https://github.com/ClayAllan/SiliconWolfVillage/pull/123) code HEAD `d4a9ffbc7ff15319b4482d677ad4c63d2e7afe4e` against `46615a1280334b2e1ccabfc5fc9c4bcf907070f5` passed [551 tests and wheel builds per Python version](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52355991463), [preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52355991474) and [synthetic browser checks](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8159932044).
 - DEC-023 preflight verified encrypted backup recovery, byte equality and identical normalized reads using both revisions, without a production write. Synthetic checks showed old readers reject even cancelled mechanical events. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks final review, merge and deployment evidence.
 
+### 2026-12-28 UTC — Mechanical release verified and audio follow-up
+
+- [#123](https://github.com/ClayAllan/SiliconWolfVillage/pull/123) merged as `8b0423fa3ae344965670d3eb9e4c5cdc13c15dd7` after [review of `3d605c5e702e049d2078e36b4933591c0791425c`](https://github.com/ClayAllan/SiliconWolfVillage/pull/123#issuecomment-8160125593). [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52358013475) and [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52358631075) passed 551 tests per Python 3.11/3.12/3.14 job. [Smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52358999164) and [hosted examples](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8160419984) verified the release.
+- [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up corrects the pronunciation of 暂停 in three clips and protects already-public morning results when the next prompt arrives early. No change to disclosure timing, action windows, referee rules or storage.
+
 ## Append new entries
 
 For each meaningful milestone, record:

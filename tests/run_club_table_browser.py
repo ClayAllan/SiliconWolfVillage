@@ -1,5 +1,6 @@
 """Run an automatic table across independent mobile sessions on loopback only."""
 
+from base64 import b64encode
 import json
 import os
 from pathlib import Path
@@ -364,18 +365,115 @@ def exercise_seat_speech(browser):
         Object.defineProperty(window, "speechSynthesis", {value: {
             getVoices: () => [{lang:"zh-CN",localService:false}, {lang:"zh-HK",localService:true},
                               {lang:"zh-CN",localService:true}],
-            speak: u => { window.spoken = [u.text, u.voice.lang, u.voice.localService]; }
+            cancel: () => {},
+            speak: u => { window.utterance = u; window.spoken = [u.text, u.voice.lang, u.voice.localService]; }
         }});
         window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
         renderVoice({parentElement: document.body, data: {turn:1, lines:[
-            {text:"昨夜出局的是4号、10号、11号、12号。",clips:[]}
+            {text:"昨夜出局的是4号、10号、11号、12号。",clips:["dead","s4","s10","s11","s12"]},
+            {text:"请出局玩家查看手机，其他玩家稍候。",clips:["death"]}
         ]}});
     }""")
     page.locator("summary").click()
     button(page, "开启语音").click()
     page.wait_for_function("window.spoken", timeout=3000)
     assert page.evaluate("spoken") == ["昨夜出局的是四号、十号、十一号、十二号。", "zh-CN", True]
+    page.evaluate("""() => {
+        for (const turn of [2,3]) renderVoice({parentElement:document.body,
+            data:{turn,lines:[{text:turn+"号发言。",clips:[]}]}});
+    }""")
+    assert page.evaluate("spoken[0]").startswith("昨夜出局")
+    page.evaluate("utterance.onend()")
+    assert page.evaluate("spoken[0]") == "三号发言。"
+    # Simulate a slow local closing call. The dawn turn has already passed
+    # by the time the device finishes saying "close your eyes".
+    page.evaluate("""() => {
+        const send = (turn, lines) => renderVoice({parentElement:document.body, data:{turn,lines}});
+        send(4,[{text:"猎人请闭眼。",clips:["hunterOff"]}]);
+        window.advanceDawn = () => {
+            send(5,[{text:"天亮了，请大家睁眼。",clips:["dawn"]},
+                    {text:"昨夜出局的是12号。",clips:["dead","s12"]},
+                    {text:"请出局玩家查看手机，其他玩家稍候。",clips:["death"]}]);
+            send(6,[{text:"请12号进行遗言。",clips:["s12","last"]}]);
+        };
+    }""")
+    page.wait_for_function("spoken[0] === '猎人请闭眼。'")
+    page.evaluate("advanceDawn(); utterance.onend()")
+    assert page.evaluate("spoken[0]") == "猎人请闭眼。"
+    page.wait_for_function("spoken[0] === '天亮了，请大家睁眼。昨夜出局的是十二号。'", timeout=5500)
+    page.evaluate("utterance.onend()")
+    assert page.evaluate("spoken[0]") == "请十二号进行遗言。"
+    # A late failure loading the recorded close must preserve the report
+    # received during decoding, even if the local voice starts a turn later.
+    page.evaluate("""() => {
+        window.AudioContext = class {
+            state = "running";
+            decodeAudioData() {
+                return new Promise((resolve, reject) => { window.failDecode = reject; });
+            }
+        };
+        renderVoice({parentElement:document.body, data:{turn:7, url:"data:audio/mpeg;base64,AA==",
+            lines:[{text:"机械狼请闭眼。", clips:["mechOff"]}]}});
+    }""")
+    page.wait_for_function("!!window.failDecode")
+    page.evaluate("""() => {
+        renderVoice({parentElement:document.body, data:{turn:8,
+            lines:[{text:"昨夜是平安夜。", clips:["safe"]}]}});
+        failDecode();
+    }""")
+    page.wait_for_function("spoken[0] === '机械狼请闭眼。'")
+    page.evaluate("""() => {
+        renderVoice({parentElement:document.body, data:{turn:9,
+            lines:[{text:"请8号发言。", clips:["s8","speak"]}]}});
+        utterance.onend();
+    }""")
+    page.wait_for_function("spoken[0] === '昨夜是平安夜。'", timeout=5500)
+    page.evaluate("utterance.onend()")
+    assert page.evaluate("spoken[0]") == "请八号发言。"
     page.close()
+
+
+def exercise_morning_audio(browser):
+    """Use the real sprite and verify completion, not just scheduled starts."""
+    assets = ROOT / "ui/club_table_widgets"
+    page = browser.new_page()
+    page.set_content('<div class="table-widget"></div>')
+    script = (assets / "voice.js").read_text(encoding="utf8")
+    page.add_script_tag(content=script.replace("export default function", "window.renderVoice = function"))
+    page.evaluate("""bank => {
+        const entries = Object.entries(bank.clips);
+        window.started = []; window.finished = []; window.stopped = [];
+        const proto = AudioBufferSourceNode.prototype, start = proto.start, stop = proto.stop;
+        proto.start = function(t, offset, length) {
+            this.clip = entries.find(([, v]) => v[0] === offset)[0];
+            started.push(this.clip);
+            this.addEventListener("ended", () => finished.push(this.clip));
+            return start.call(this, t, offset, length);
+        };
+        proto.stop = function(...args) { stopped.push(this.clip); return stop.apply(this,args); };
+        window.send = (turn, clips, flags={}) => renderVoice({parentElement:document.body,
+            data:{...bank, turn, lines:clips.map(ids=>({text:"公开口令。",clips:ids})), ...flags}});
+        send(1, [["dawn"],["dead","s4","s12"],["death"]]);
+    }""", {"clips": json.loads((assets / "host.json").read_text(encoding="utf8")),
+           "url": "data:audio/mpeg;base64," + b64encode((assets / "host.mp3").read_bytes()).decode()})
+    page.locator("summary").click()
+    button(page, "开启语音").click()
+    page.wait_for_function("started.includes('s12')")
+    page.evaluate("send(2, [['last']]); send(3, [['speak']])")
+    assert not page.evaluate("started.includes('speak')")
+    page.wait_for_function("started.includes('speak')", timeout=12000)
+    assert page.evaluate("finished.filter(x=>['dead','s4','s12'].includes(x))") == ["dead","s4","s12"]
+    assert not page.evaluate("stopped.some(x=>['dead','s4','s12'].includes(x)) || started.includes('last')")
+    page.evaluate("send(4, [['safe']]); send(5, [['order']])")
+    page.wait_for_function("started.includes('order')", timeout=5000)
+    assert page.evaluate("finished.includes('safe') && !stopped.includes('safe')")
+    page.evaluate("send(6, [['dead','s10']])")
+    page.wait_for_function("started.includes('s10')")
+    page.evaluate("send(7, [['last']]); send(7, [], {paused:true,breakPhase:'rest'})")
+    page.wait_for_function("started.includes('rest')")
+    assert page.evaluate("stopped.includes('s10') && !started.includes('last')")
+    page.close()
+    print("PASS complete morning numbers, quiet night, latest turn and pause priority")
 
 
 def exercise_board(browser):
@@ -595,6 +693,7 @@ def main():
                 try:
                     exercise_board(browser)
                     exercise_seat_speech(browser)
+                    exercise_morning_audio(browser)
                     exercise_result(browser, f"http://127.0.0.1:{port}/")
                     exercise(browser, f"http://127.0.0.1:{port}/?fixture=")
                 finally:
