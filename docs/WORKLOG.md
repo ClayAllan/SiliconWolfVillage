@@ -267,6 +267,11 @@
 - [#124](https://github.com/ClayAllan/SiliconWolfVillage/pull/124) merged as `ff005d616bb7d5e949bfd5a6c0b35ed59bfdbf59` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/124#issuecomment-8161297720). [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52365181006) passed 552 cases per Python 3.11/3.12/3.14 job. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52366511484) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52366863904) passed. Mobile Chrome examples verified both audio files, the 3 s handover and the dawn announcement. WeChat listening remains open.
 - [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) DEC-024 adds the smaller mechanical variants and dual guard to both judges. Existing event and report fields are retained. Preserve the expanded reader after the first smaller mechanical event.
 
+### 2026-12-28 UTC — Mechanical variants merged and illustrated club guide
+
+- [#125](https://github.com/ClayAllan/SiliconWolfVillage/pull/125) merged as `a51876954f2fb03f5d1adce66e27cd6c246cc409` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/125#issuecomment-8161947299) on `cf45030d0bf278266923299b19778c8681e1b117`. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52369539552) passed 555 tests on each of Python 3.11, 3.12 and 3.14. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52370130790) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52370503808) passed. Two fresh hosted club examples still showed the prior catalog. Check both phases together.
+- [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) now has illustrated public role information, card-based choices, a fixed reference for each table and a shortcut into isolated practice. No new persistent fields or decisions. Group listening and manual WeChat acceptance remain open.
+
 ## Append new entries
 
 For each meaningful milestone, record:

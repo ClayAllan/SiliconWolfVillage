@@ -112,6 +112,9 @@
  .st-key-club_menu button p{font-size:13px}
  .st-key-club_actions>div{flex-basis:40%!important}
 }
+.club-brief{background:linear-gradient(110deg,#0c2535,#193c47);border:1px solid #4b6369;border-radius:13px;padding:13px 14px;color:#fae0ae;font-size:14px}
+.club-brief>div{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.club-brief span{padding:4px 8px;color:#e2f1ef;border:1px solid #496575;border-radius:6px;font-size:13px;line-height:1.45}
 
 @media(max-width:360px) {
  [data-testid="stMainBlockContainer"]:has(.ct-phase) [data-testid="stVerticalBlock"] {gap:5px}

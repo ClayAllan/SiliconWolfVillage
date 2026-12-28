@@ -1,8 +1,28 @@
 """Public in-person rules. The dialog never receives a seat, deal or live turn."""
 
-import streamlit as st
+import json
+from base64 import b64encode
+from collections.abc import Mapping
+from functools import lru_cache
+from pathlib import Path
 
-from engine.club_boards import MECHANICAL, PRESETS, SIZES, board_name, rules_for
+import streamlit as st
+import streamlit.components.v2 as components
+from streamlit import runtime
+
+from engine.club_boards import MECHANICAL, PRESETS, board_name, rules_for
+
+
+@lru_cache(maxsize=1)
+def _atlas():
+    return (Path(__file__).with_name("assets") / "club_roles.jpg").read_bytes()
+
+
+def atlas_url():
+    # Register for each session while reusing the same cacheable URL in all readers.
+    if runtime.exists():
+        return runtime.get_instance().media_file_mgr.add(_atlas(), "image/jpeg", "club-role-art")
+    return "data:image/jpeg;base64," + b64encode(_atlas()).decode("ascii")
 
 
 def board_label(size, board=None):
@@ -44,54 +64,112 @@ _QUESTIONS = (
 )
 
 
-@st.dialog("板子规则与常见问题")
-def _guide(size, board, election):
-    if size is None:
-        size, board = st.selectbox("查看板子", PRESETS, index=len(SIZES) - 1,
-                                   format_func=lambda c: board_label(*c), key="club_guide_preset")
-    name = board_name(size, board)
-    mechanical = name == MECHANICAL
+_ART = ("狼人", "机械狼", "通灵师", "预言家", "女巫", "猎人", "守卫", "平民")
+
+
+def highlights(size, board, election):
     rules = rules_for(size, board)
-    roles = rules.roles
-    st.subheader(name)
-    st.caption(f"{size} 人 · 屠边局 · " + ("警长可选" if election is None else "有警长竞选" if election else "无警长竞选"))
-    st.write(" · ".join(f"{r} ×{roles.count(r)}" if roles.count(r) > 1 else r for r in dict.fromkeys(roles)))
-    if mechanical:
-        st.info("机械狼单独睁眼。通灵师能验具体身份，但机械狼学习后会伪装成学到的身份。")
-    else:
-        st.write("预言家查阵营，女巫掌握解药和毒药，猎人出局时可能开枪。" +
-                 ("守卫每晚可以保护一人。" if "守卫" in roles else "本局没有守卫。"))
+    badge = "双爆吞警徽" if rules.badge_explosions == 2 else "单爆吞警徽"
+    items = [badge if election else "不竞选警长"]
     if rules.dual_guard:
-        st.info("守卫双边 · 真守卫同时算神和民。只剩守卫一名好人仍继续。机械狼学习守卫不计入好人两边。")
-    st.markdown("**胜负**　狼队全部出局，好人获胜。神职或平民全部出局，仍有狼存活则狼队获胜。达到胜负条件先结算。")
-    with st.expander("身份与技能"):
-        for role in dict.fromkeys(roles):
-            st.markdown(f"**{role}**　{_SKILLS[role]}")
-        if mechanical:
-            st.markdown("**机械狼学到什么？**")
-            for role, effect in _LEARN.items():
-                if role in roles:
-                    st.markdown(f"学{role}　{effect}")
-    with st.expander("夜晚顺序与死讯"):
-        st.write(" → ".join(rules.night_order))
-        st.write("请在闭眼口令后放下手机，等下一条口令。角色已出局仍保留口令。首夜出局者有遗言。")
-        st.write("有竞选时先竞选，再公布昨夜死讯。无竞选时天亮直接公布。")
-    with st.expander("警长、自爆与平票"):
-        st.write("全员或无人上警，警徽流失。一人上警直接当选。警长放逐票计 1.5 票。")
-        st.write("竞选中自爆先留遗言，再公布死讯，处理猎人技能和首夜遗言。" +
-                 ("四狼局首次自爆后次日复选，再爆才吞警徽。" if rules.badge_explosions == 2 else "本局一次自爆就吞警徽。"))
-        st.write("普狼可打断他人发言，包括放逐 PK。投票、遗言和处理死亡技能时不能自爆。")
-        st.write("放逐平票者依次发言，其余存活玩家复投。再平或全体弃票，无人出局。")
-    st.markdown("**常见问题**")
-    for question, answer in (_QUESTIONS if mechanical else ()) + (
+        items.append("守卫双边")
+    if "机械狼" in rules.roles:
+        items += ["机械狼不能自爆", "先学后验", "破盾刀不穿解药"]
+    else:
+        items += ["预言家查阵营", "仅首夜可自救", "中毒不能开枪"]
+    if "守卫" in rules.roles:
+        items.append("普通刀同守同救出局")
+    return items
+
+
+def opening_summary(size, board, election):
+    # Public configuration only. Never personalize a shared screen or delay a turn.
+    tags = "".join(f"<span>{s}</span>" for s in highlights(size, board, election))
+    st.html(f'<div class="club-brief"><b>开局速览　{size} 人 · {board_name(size, board)}</b>'
+            f'<div>{tags}</div></div>')
+
+
+def _preset(size, board, election=None):
+    rules = rules_for(size, board)
+    deck = rules.roles
+    mech = "机械狼" in deck
+    vote = size >= 10 if election is None else election
+    win = ("守卫同时算神和民。狼队获胜须满足两点，真守卫出局，且其余神职或平民全部出局。先后顺序不限。"
+           if rules.dual_guard else "有狼存活且神职或平民有一边全部出局，狼队获胜。")
+    qa = list(_QUESTIONS if mech else ())
+    if rules.dual_guard:
+        qa.insert(0, ("只剩守卫一个好人，游戏结束吗？",
+                      "继续。守卫在场，两边都还有人。机械狼学守卫后仍只算狼，不能替代真守卫。"))
+    if mech and "守卫" in deck:
+        qa.append(("机械狼守的人被女巫毒了呢？",
+                   "假设机械狼守 5 号，女巫毒 5 号。盾挡住这瓶毒，毒药消耗，女巫不会被反弹。"))
+    if "守卫" in deck:
+        qa.append(("守卫和女巫同时救了刀口呢？", "同一人被普通刀命中，又被守护和解救，仍会出局。普通守卫不能挡毒。"))
+    if not mech:
+        qa.append(("预言家能查到猎人吗？", "查验猎人只会看到好人阵营。可以再次查验，结果保留在自己的记录里。"))
+    qa.extend([
+        ("女巫可以自救吗？", "仅首夜可以。用过解药后不再获知刀口，每晚最多使用一瓶药。"),
+        ("猎人中毒能开枪吗？", "不能。夜里按提示确认枪态，有开枪资格时也可选择不开枪。"),
         ("好人可以弃票吗？", "可以。每轮各投一次，交票后不能修改，票齐才公开票型。"),
-        ("可以在夜里暂停吗？", "可以。主持人可直接暂停，自动场玩家可匿名申请。恢复时请等闭眼及当前角色口令。"),
-    ):
-        with st.expander(question):
-            st.write(answer)
+        ("夜里如何暂停？", "主持人可以直接暂停。自动场玩家可匿名申请。恢复时请等闭眼和当前角色口令。"),
+    ])
+    return dict(size=size, name=board_name(size, board), mech=mech, election=vote,
+                roles={r: deck.count(r) for r in dict.fromkeys(deck)}, dual=rules.dual_guard,
+                wolves=rules.wolves, order=rules.night_order, tags=highlights(size, board, vote),
+                win="狼队全部出局，好人获胜。" + win, qa=qa,
+                badge=("首次竞选自爆后次日复选，复选再爆吞警徽。" if rules.badge_explosions == 2
+                       else "一次竞选自爆就吞警徽。"))
+
+
+@lru_cache(maxsize=1)
+def _component():
+    root = Path(__file__).with_name("club_table_widgets")
+    return components.component(
+        "club_guide", isolate_styles=False, html='<section class="cg" aria-label="板子图鉴"></section>',
+        css=(root / "guide.css").read_text(encoding="utf-8"),
+        js=(root / "guide.js").read_text(encoding="utf-8"),
+    )
+
+
+def _render(key, size=None, board=None, election=None, *, practice=False):
+    presets = ([_preset(n, b) for n, b in PRESETS] if size is None else [_preset(size, board, election)])
+    available = {r for p in presets for r in p["roles"]}
+    payload = dict(presets=presets, practice=practice, atlas=atlas_url(),
+                   skills={r: dict(index=i, text=_SKILLS[r]) for i, r in enumerate(_ART) if r in available},
+                   learn={r: v for r, v in _LEARN.items() if r in available and "机械狼" in available})
+    result = _component()(data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                          key="club_book_" + key, on_practice_change=lambda: None)
+    return result.practice if practice else None
+
+
+def practice_request(value):
+    """Guide may launch an isolated demo only, using an existing public preset."""
+    if not isinstance(value, Mapping) or set(value) != {"size", "mechanical", "role"}:
+        raise ValueError("请重新选择体验板子。")
+    size, mechanical, role = value["size"], value["mechanical"], value["role"]
+    if type(mechanical) is not bool:
+        raise ValueError("请选择有效的板子。")
+    board = MECHANICAL if mechanical else None
+    roles = rules_for(size, board).roles
+    if role is not None and (type(role) is not str or role not in roles):
+        raise ValueError("这套板子没有该身份。")
+    return size, size >= 10, role, board
+
+
+def field_guide(*, allow_practice):
+    return _render("library" if allow_practice else "members", practice=allow_practice)
+
+
+@st.dialog("规则速查")
+def _quick(key, size, board, election):
+    _render(key, size, board, election)
 
 
 def rules_button(key, size=None, board=None, election=None):
     label = "板子图鉴与常见问题" if size is None else "本局规则与常见问题"
     if st.button(label, icon=":material/menu_book:", key="club_rules_" + key, type="tertiary"):
-        _guide(size, board, election)
+        if key in ("entry", "members"):
+            st.session_state.club_library = True
+            st.rerun()
+        else:
+            _quick(key, size, board, election)

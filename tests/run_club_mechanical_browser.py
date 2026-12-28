@@ -9,11 +9,7 @@ import run_club_browser
 from run_local_browser import button, check_page
 
 
-BOARD = "12 人 · 4 狼 4 民 · 机械狼通灵师"
-
-
 def practice(page, url, role, size=12):
-    board = {9: '9 人 · 3 狼 3 民 · 机械狼通灵师', 11: '11 人 · 4 狼 3 民 · 机械狼通灵师', 12: BOARD}[size]
     sockets = []
     page.on("websocket", sockets.append)
     page.goto(url + "?play=club", wait_until="domcontentloaded")
@@ -22,12 +18,14 @@ def practice(page, url, role, size=12):
     page.get_by_text("体验自动法官", exact=True).click()
     page.get_by_text("11 / 12 人已看牌", exact=False).first.wait_for()
     page.get_by_text("板子", exact=True).click()
-    page.locator(".st-key-sample_auto_size").get_by_role("combobox").click()
-    page.get_by_role("option", name=board, exact=True).click()
+    picker = page.locator('.cp-picker[data-picker="sample_auto"]')
+    picker.get_by_role("button", name=f"{size} 人", exact=True).click()
+    picker.get_by_role("button", name="机械狼通灵师", exact=True).click()
     page.locator(".st-key-club_practice_role").get_by_role("combobox").click()
     page.get_by_role("option", name=role, exact=True).click()
     page.get_by_text("按此配置重开示例", exact=True).click()
     page.get_by_text("练习 · " + role, exact=False).first.wait_for()
+    expect(page.locator(".club-brief")).to_contain_text(f"{size} 人 · 机械狼通灵师")
     expect(page.locator(".st-key-club_pick_seat")).to_have_count(0)
     page.get_by_text("快速体验", exact=True).click()
     expect(page.locator(".st-key-club_fast input")).to_be_checked()
@@ -100,15 +98,42 @@ def practice(page, url, role, size=12):
 def exercise(page, url, folder):
     page.goto(url + "?play=club", wait_until="domcontentloaded")
     page.get_by_text("板子图鉴与常见问题", exact=True).click()
-    guide = page.get_by_role("dialog")
+    guide = page.locator(".cg")
     expect(guide).to_contain_text("预言家查阵营")
-    guide.get_by_role("combobox").click()
-    page.get_by_role("option", name=BOARD, exact=True).click()
+    def tap(name):
+        guide.get_by_role("button", name=name, exact=True).click()
+    tap("11 人")
+    tap("机械狼通灵师")
+    expect(guide).to_contain_text("守卫双边")
+    expect(guide).to_contain_text("双爆吞警徽")
+    tap("查看机械狼")
+    tap("守卫")
+    expect(guide).to_contain_text("女巫不会被反弹")
+    tap("9 人")
+    expect(guide).not_to_contain_text("守卫")
+    tap("流程")
+    expect(guide).to_contain_text("天亮直接报")
+    tap("问答")
     guide.get_by_text("同夜学习、查验，先算哪个？", exact=True).click()
     expect(guide.get_by_text("先学后验。", exact=False)).to_be_visible()
     assert guide.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-    page.keyboard.press("Escape")
+    tap("10 人")
+    tap("身份")
+    tap("体验机械狼")
+    page.get_by_text("练习 · 机械狼", exact=False).first.wait_for()
     expect(guide).to_have_count(0)
+    expect(page.locator(".ct-seat")).to_have_count(10)
+    expect(page.locator(".club-brief")).to_contain_text("单爆吞警徽")
+    page.get_by_text("本局规则与常见问题",exact=True).first.click()
+    quick = page.get_by_role("dialog")
+    expect(quick).to_contain_text("本局有警长竞选")
+    expect(quick.locator(".sizes,.launch")).to_have_count(0)
+    quick.get_by_role("button",name="问答",exact=True).click()
+    expect(quick).to_contain_text("双刀怎么救")
+    page.keyboard.press("Escape")
+    expect(quick).to_have_count(0)
+    page.get_by_text("退出体验",exact=True).first.click()
+    page.get_by_text("查看示例",exact=True).first.wait_for()
     check_page(page)
     for role, width, size in (("机械狼", 320, 9), ("通灵师", 390, 11), ("机械狼", 360, 12)):
         page.set_viewport_size({"width": width, "height": 844})
