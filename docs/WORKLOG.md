@@ -277,6 +277,11 @@
 - [#126](https://github.com/ClayAllan/SiliconWolfVillage/pull/126) merged as `71ef81af7e1bb23bf8cf2b47db6f517a507d227d`. [Reviewed head](https://github.com/ClayAllan/SiliconWolfVillage/pull/126#issuecomment-8162397888) `e8c6aa1daaa95cc4f1ed186cd916ca637b77fd60` passed [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52372556559) and [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52373388956) with 559 tests per Python 3.11/3.12/3.14 job. [Lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52373757800) passed.
 - Hosted public demos confirmed 9-seat paper, 10-seat digital human hosting, 9-seat practice and 11-seat automatic hosting after one authorized reboot. The portrait URL returned HTTP 200 with HTML at the site root. Resolving it within the app mount returned the exact JPEG. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up covers both card views, URL regression and browser decoding. No storage or gameplay changes.
 
+### 2026-12-28 UTC — Unified public role catalogue
+
+- [#127](https://github.com/ClayAllan/SiliconWolfVillage/pull/127) merged as `bc992186b2e21d5ff10c63653920e706d0c2151b`. [Reviewed head](https://github.com/ClayAllan/SiliconWolfVillage/pull/127#issuecomment-8162686692) `9dd623a0032d1f887c13c17bc281fbf634e8259e` passed [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52374795426) and [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52375357194), 560 tests per interpreter. [Smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52375728882) passed but [hosted art](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8162877208) remained stale.
+- DEC-025 starts with the 16-role library, shared illustrated sheets, original SVG fallback and browser verification. Player hands and engine registries remain separate. V2 storage and multiple games follow independently.
+
 ## Append new entries
 
 For each meaningful milestone, record:

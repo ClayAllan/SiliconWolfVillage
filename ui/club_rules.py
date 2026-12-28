@@ -1,31 +1,15 @@
 """Public in-person rules. The dialog never receives a seat, deal or live turn."""
 
 import json
-from base64 import b64encode
 from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
 
 import streamlit as st
 import streamlit.components.v2 as components
-from streamlit import runtime
 
 from engine.club_boards import MECHANICAL, PRESETS, board_name, rules_for
-
-
-@lru_cache(maxsize=1)
-def _atlas():
-    return (Path(__file__).with_name("assets") / "club_roles.jpg").read_bytes()
-
-
-def atlas_url():
-    # Register for each session while reusing the same cacheable URL in all readers.
-    if runtime.exists():
-        path = runtime.get_instance().media_file_mgr.add(_atlas(), "image/jpeg", "club-role-art")
-        # Community Cloud mounts the app below the site root. Keep its prefix
-        # when the guide and picker resolve inline CSS against the document.
-        return "." + path if path.startswith("/media/") else path
-    return "data:image/jpeg;base64," + b64encode(_atlas()).decode("ascii")
+from ui.role_assets import PORTRAITS, atlas_url, fallback_url, image_script
 
 
 def board_label(size, board=None):
@@ -67,7 +51,11 @@ _QUESTIONS = (
 )
 
 
-_ART = ("狼人", "机械狼", "通灵师", "预言家", "女巫", "猎人", "守卫", "平民")
+_ART = PORTRAITS[:8]
+
+
+def role_skill(role):
+    return _SKILLS[role]
 
 
 def highlights(size, board, election):
@@ -134,14 +122,14 @@ def widget_source(filename):
 def _component():
     return components.component(
         "club_guide", isolate_styles=False, html='<section class="cg" aria-label="板子图鉴"></section>',
-        css=widget_source("guide.css"), js=widget_source("guide.js"),
+        css=widget_source("guide.css"), js=image_script() + widget_source("guide.js"),
     )
 
 
 def _render(key, size=None, board=None, election=None, *, practice=False):
     presets = ([_preset(n, b) for n, b in PRESETS] if size is None else [_preset(size, board, election)])
     available = {r for p in presets for r in p["roles"]}
-    payload = dict(presets=presets, practice=practice, atlas=atlas_url(),
+    payload = dict(presets=presets, practice=practice, atlas=atlas_url(), fallback=fallback_url(),
                    skills={r: dict(index=i, text=_SKILLS[r]) for i, r in enumerate(_ART) if r in available},
                    learn={r: v for r, v in _LEARN.items() if r in available and "机械狼" in available})
     result = _component()(data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),

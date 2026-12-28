@@ -16,6 +16,8 @@
 | 看 12 位 AI 推理，或自己入座 | [游戏大厅](https://siliconwolfvillage.streamlit.app/) | 示例无需密钥，正式 AI 对局需自备模型 API Key |
 | 在同一台电脑上开多人桌 | [本机多人桌](docs/manuals/本机多人桌.md) | 安装 Python 和项目依赖，无需模型密钥 |
 
+在大厅展开「身份图鉴 · 全部板子」，按模式和阵营筛选 16 个身份。点画像查看技能与适用板子。机械狼和通灵师目前仅支持线下约局。
+
 ## [线下约局 · 8–12 人](https://siliconwolfvillage.streamlit.app/?play=club)
 
 把[固定报名链接](https://siliconwolfvillage.streamlit.app/?play=club)置顶在群里，每次约局都用它。群友无需 GitHub 账号或模型密钥。首次注册时设置 8–16 位密码，以后只填游戏昵称和密码。

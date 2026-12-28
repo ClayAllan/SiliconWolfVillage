@@ -207,6 +207,11 @@ _CARDS = {
 }
 
 
+def role_cue(role):
+    """Short public cue, with no private deal or player data."""
+    return _CARDS[role][0]
+
+
 def role_art(role):
     """Return the drawing for a projected label, using a common back if unknown."""
     drawing = _CARDS[role][1] if type(role) is str and role in _CARDS else _BACK

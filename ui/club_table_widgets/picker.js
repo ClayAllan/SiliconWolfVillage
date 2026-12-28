@@ -3,13 +3,13 @@
 export default function ({parentElement, data, setStateValue, key}) {
   if (ArrayBuffer.isView(data) || data instanceof ArrayBuffer) data = JSON.parse(new TextDecoder().decode(data));
   const root = parentElement.querySelector(".cp-picker");
+  setPortraitSheet(root, "--cp-atlas", data.atlas, data.fallback);
   if (root._picker && root._picker.key === key && root._picker.saved === data.selected) {
     root._picker.set = setStateValue;
     return;
   }
   root.replaceChildren();
   root.dataset.picker = data.picker;
-  root.style.setProperty("--cp-atlas", "url(" + data.atlas + ")");
   const state = root._picker = {key, saved:data.selected, set:setStateValue};
   const node = (parent, tag, style, text) => {
     const el = document.createElement(tag);

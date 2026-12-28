@@ -7,7 +7,8 @@ import streamlit as st
 import streamlit.components.v2 as components
 
 from engine.club_boards import MECHANICAL, PRESETS, SIZES, board_name, rules_for
-from ui.club_rules import atlas_url, widget_source
+from ui.club_rules import widget_source
+from ui.role_assets import atlas_url, fallback_url, image_script
 
 
 def _picker():
@@ -16,7 +17,7 @@ def _picker():
     return components.component(
         "club_board_picker", isolate_styles=False,
         html='<section class="cp-picker"></section>',
-        css=widget_source("picker.css"), js=widget_source("picker.js"),
+        css=widget_source("picker.css"), js=image_script() + widget_source("picker.js"),
     )
 
 
@@ -42,7 +43,8 @@ def pick_board(key, title, current):
     previous = stored.get("selection") if isinstance(stored, Mapping) else None
     data = dict(
         picker=key if key in ("sample_auto", "sample_digital", "sample_paper", "club_publish") else "event",
-        title=title, sizes=SIZES, atlas=atlas_url(), selected=previous if _valid(previous) else default,
+        title=title, sizes=SIZES, atlas=atlas_url(), fallback=fallback_url(),
+        selected=previous if _valid(previous) else default,
         choices=[_choice(i, *preset) for i, preset in enumerate(PRESETS)],
     )
     result = _picker()(key=widget_key, data=json.dumps(data, ensure_ascii=False).encode(),
