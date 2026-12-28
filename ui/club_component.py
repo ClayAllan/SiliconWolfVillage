@@ -1,12 +1,14 @@
 """Build the paper judge download and the private, embedded judge components."""
 
 from base64 import b64encode
+from collections import Counter
 import json
 from pathlib import Path
 from functools import lru_cache
 
 import streamlit.components.v2 as components
 
+from engine.club_boards import PRESETS, board_name, rules_for
 from service.club_reports import parse_report
 from ui.club_portraits import portrait_css
 from ui.club_voice import _bank, _mechanical_bank, sound_bank
@@ -39,6 +41,18 @@ def _judge_audio(offline):
             f"window.clubSound({json.dumps(config)});\n}})();</script>")
 
 
+@lru_cache(maxsize=1)
+def _judge_presets():
+    """Only public rules go into the standalone and embedded judge tools."""
+    entries = []
+    for size, board in PRESETS:
+        rules = rules_for(size, board)
+        preset = dict(size=size, board=board_name(size, board), deck=Counter(rules.roles),
+                      night=rules.night_order, explosions=rules.badge_explosions, dualGuard=rules.dual_guard)
+        entries.append(json.dumps(preset, ensure_ascii=False, separators=(",", ":")))
+    return ("[\n" + ",\n".join(entries) + "\n]").replace("<", r"\u003c").replace("&", r"\u0026")
+
+
 def _judge_source(seed, *, offline=True):
     template = (ROOT / "club_judge" / "index.html").read_text(encoding="utf-8")
     image = (ROOT / "assets" / "club_image.js").read_text(encoding="utf-8")
@@ -46,6 +60,12 @@ def _judge_source(seed, *, offline=True):
     tag = '<script id="club-seed" type="application/json">'
     if tag + "{}</script>" not in template or "<!--CLUB_BRIDGE-->" not in template:
         raise RuntimeError("法官助手资源缺失，请检查版本。")
+    # The HTML also runs directly from disk. Its bundled catalog is checked
+    # against this generator in the offline browser suite.
+    prefix, marker, tail = template.partition('<script id="club-presets" type="application/json">')
+    if not marker or "</script>" not in tail:
+        raise RuntimeError("法官助手缺少板子配置。")
+    template = prefix + marker + _judge_presets() + tail[tail.index("</script>"):]
     template = template.replace("/*CLUB_PORTRAITS*/", portrait_css())
     template = template.replace("<!--CLUB_AUDIO-->", _judge_audio(offline))
     return template.replace(tag + "{}</script>", tag + payload + "</script>").replace(

@@ -2,16 +2,12 @@
 
 import streamlit as st
 
-from engine.club_boards import MECHANICAL, SIZES, board_name, roles_for
-
-
-PRESETS = tuple((n, None) for n in SIZES) + ((12, MECHANICAL),)
+from engine.club_boards import MECHANICAL, PRESETS, SIZES, board_name, rules_for
 
 
 def board_label(size, board=None):
-    roles = roles_for(size, board)
-    wolves = roles.count("狼人") + roles.count("机械狼")
-    return f"{size} 人 · {wolves} 狼 {roles.count('平民')} 民 · {board_name(size, board)}"
+    rules = rules_for(size, board)
+    return f"{size} 人 · {rules.wolves} 狼 {rules.roles.count('平民')} 民 · {board_name(size, board)}"
 
 
 _SKILLS = {
@@ -55,7 +51,8 @@ def _guide(size, board, election):
                                    format_func=lambda c: board_label(*c), key="club_guide_preset")
     name = board_name(size, board)
     mechanical = name == MECHANICAL
-    roles = roles_for(size, board)
+    rules = rules_for(size, board)
+    roles = rules.roles
     st.subheader(name)
     st.caption(f"{size} 人 · 屠边局 · " + ("警长可选" if election is None else "有警长竞选" if election else "无警长竞选"))
     st.write(" · ".join(f"{r} ×{roles.count(r)}" if roles.count(r) > 1 else r for r in dict.fromkeys(roles)))
@@ -64,6 +61,8 @@ def _guide(size, board, election):
     else:
         st.write("预言家查阵营，女巫掌握解药和毒药，猎人出局时可能开枪。" +
                  ("守卫每晚可以保护一人。" if "守卫" in roles else "本局没有守卫。"))
+    if rules.dual_guard:
+        st.info("守卫双边 · 真守卫同时算神和民。只剩守卫一名好人仍继续。机械狼学习守卫不计入好人两边。")
     st.markdown("**胜负**　狼队全部出局，好人获胜。神职或平民全部出局，仍有狼存活则狼队获胜。达到胜负条件先结算。")
     with st.expander("身份与技能"):
         for role in dict.fromkeys(roles):
@@ -71,18 +70,16 @@ def _guide(size, board, election):
         if mechanical:
             st.markdown("**机械狼学到什么？**")
             for role, effect in _LEARN.items():
-                st.markdown(f"学{role}　{effect}")
+                if role in roles:
+                    st.markdown(f"学{role}　{effect}")
     with st.expander("夜晚顺序与死讯"):
-        sequence = (["守卫"] if "守卫" in roles else []) + ["普狼"]
-        sequence += (["机械狼", "女巫", "通灵师", "猎人验枪", "机械狼验枪"] if mechanical
-                     else ["女巫", "预言家", "猎人验枪"])
-        st.write(" → ".join(sequence))
+        st.write(" → ".join(rules.night_order))
         st.write("请在闭眼口令后放下手机，等下一条口令。角色已出局仍保留口令。首夜出局者有遗言。")
         st.write("有竞选时先竞选，再公布昨夜死讯。无竞选时天亮直接公布。")
     with st.expander("警长、自爆与平票"):
         st.write("全员或无人上警，警徽流失。一人上警直接当选。警长放逐票计 1.5 票。")
         st.write("竞选中自爆先留遗言，再公布死讯，处理猎人技能和首夜遗言。" +
-                 ("四狼局首次自爆后次日复选，再爆才吞警徽。" if size == 12 else "本局一次自爆就吞警徽。"))
+                 ("四狼局首次自爆后次日复选，再爆才吞警徽。" if rules.badge_explosions == 2 else "本局一次自爆就吞警徽。"))
         st.write("普狼可打断他人发言，包括放逐 PK。投票、遗言和处理死亡技能时不能自爆。")
         st.write("放逐平票者依次发言，其余存活玩家复投。再平或全体弃票，无人出局。")
     st.markdown("**常见问题**")

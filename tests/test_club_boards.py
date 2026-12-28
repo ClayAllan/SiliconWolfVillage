@@ -5,7 +5,7 @@ from hashlib import sha256
 from unittest import TestCase
 from unittest.mock import patch
 
-from engine.club_boards import MECHANICAL, board_name, roles_for
+from engine.club_boards import MECHANICAL, PRESETS, board_name, roles_for, rules_for
 from service.club import Club, Identity, empty_club, validate
 from service.club_reports import battle_text, parse_report, statistics, validate_report
 from service.club_table import judge_seed, table_action, table_view
@@ -45,10 +45,41 @@ class ClubBoardTests(TestCase):
         self.assertEqual(len(roles_for(12, MECHANICAL)), 12)
         for n in range(8, 13):
             self.assertEqual(roles_for(n), roles_for(n, board_name(n)))
-        for n, board in [(11, MECHANICAL), (12.0, MECHANICAL), (8, "预女猎守"), (12, "预女猎"),
+        for n, board in [(8, MECHANICAL), (12.0, MECHANICAL), (8, "预女猎守"), (12, "预女猎"),
                          (12, "未知"), (12, []), (12, False), (12, "")]:
             with self.subTest(size=n, board=board), self.assertRaises(ValueError):
                 roles_for(n, board)
+
+    def test_mechanical_presets_and_new_archives_round_trip(self):
+        self.assertEqual(len(set(PRESETS)), 9)
+        for size, wolves, villagers in [(9, 2, 3), (10, 2, 4), (11, 3, 3), (12, 3, 4)]:
+            with self.subTest(size=size):
+                self.assertIn((size, MECHANICAL), PRESETS)
+                spec = rules_for(size, MECHANICAL)
+                self.assertEqual(spec.badge_explosions, 2 if wolves == 3 else 1)
+                self.assertEqual(spec.dual_guard, size == 11)
+                self.assertFalse(rules_for(size).dual_guard)
+                deck = (["狼人"] * wolves + ["机械狼"] + ["平民"] * villagers +
+                        ["通灵师", "女巫", "猎人"] + (["守卫"] if size >= 11 else []))
+                self.assertCountEqual(spec.roles, deck)
+                self.assertEqual("守卫" in spec.night_order, size >= 11)
+                eid = self.club.create(self.host, f"2030-01-{size:02d} 17:00", "合成场",
+                                       board=MECHANICAL, size=size, election=size >= 10)
+                for p in self.players[:size]:
+                    self.club.signup(p, eid, "确定参加")
+                self.club.signup(self.judge, eid, "担任法官")
+                self.club.start(self.judge, eid, self.names[:size])
+                report = dict(schema=1, board=MECHANICAL, judge=self.judge.name, event_id=eid,
+                              players=[dict(name=n, role=r) for n, r in zip(self.names, deck)],
+                              election=size >= 10, winner="好人", timeline=[])
+                wrong = dict(report, players=[dict(name=n, role=r) for n, r in
+                                              zip(self.names, roles_for(size))])
+                with self.assertRaises(ValueError):
+                    self.club.finish(self.judge, eid, wrong)
+                self.club.finish(self.judge, eid, report)
+                self.assertEqual(validate(self.store.read())["reports"][eid], report)
+        stats = statistics(list(self.store.read()["reports"].values()))
+        self.assertEqual(stats["players"][self.names[10]]["roles"]["守卫"]["games"], 1)
 
     def test_legacy_event_round_trip_and_strict_read(self):
         self.prepare(board=None)
@@ -58,7 +89,7 @@ class ClubBoardTests(TestCase):
         event = self.event()
         self.assertEqual(event["board"], MECHANICAL)
         with self.assertRaises(ValueError):
-            self.club.configure(self.host, self.eid, 11, True, previous=event)
+            self.club.configure(self.host, self.eid, 8, True, previous=event)
         for invalid in [None, 1, {}, "未知", "预女猎守", ""]:
             doc = self.store.read()
             doc["events"][self.eid]["board"] = invalid

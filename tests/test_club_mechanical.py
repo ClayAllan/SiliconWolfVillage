@@ -1,11 +1,11 @@
-"""Synthetic, offline 12-seat cases. 1–3 pack, 4 mechanical, 5–8 villagers,
+"""Synthetic, offline cases. Default deal: 1–3 pack, 4 mechanical, 5–8 villagers,
 9 medium, 10 witch, 11 hunter, 12 guard. No identity depends on display names.
 """
 
 from random import Random
 from unittest import TestCase
 
-from engine.club_boards import MECHANICAL, roles_for
+from engine.club_boards import MECHANICAL, roles_for, rules_for
 from engine.club_mechanical import settle
 from engine.club_referee import Referee
 
@@ -307,19 +307,95 @@ class MechanicalRefereeTests(TestCase):
                 self.assertNotIn("毒", prompt)
                 self.assertNotIn("刀", prompt)
 
-    def test_badge_counts_all_four_and_only_normal_wolves_can_explode(self):
-        self.new_game(election=True)
-        for wolf in (1, 2):
-            self.to_mechanic(wolf=wolf)
-            self.learn(0)
-            self.check()
-            self.to_guns()
-            self.advance("join")
-            self.assertNotIn("explode", self.actions(4))
-            self.act(wolf, "explode")
-            self.act(wolf, "speak")
-            self.assertEqual(self.r.phase, "guard")
-        self.assertIn("双爆吞警徽", str(self.view()["public"]))
+    def test_badge_and_night_order_on_each_mechanical_board(self):
+        labels = {"guard": "守卫", "wolf": "普狼", "mechanic": "机械狼", "witch": "女巫",
+                  "medium": "通灵师", "hunter": "猎人验枪", "mechanic_gun": "机械狼验枪"}
+        for size, explosions in ((9, 1), (10, 1), (11, 2), (12, 2)):
+            with self.subTest(size=size):
+                self.now = 0
+                self.r = Referee(roles_for(size, MECHANICAL), 0, board=MECHANICAL)
+                seats = self.r._game.role_seats
+                machine = seats["机械狼"]
+                order = list(labels) if size >= 11 else list(labels)[1:]
+                self.assertEqual(tuple(labels[p] for p in order), rules_for(size, MECHANICAL).night_order)
+                for wolf in range(1, explosions + 1):
+                    self.assertEqual(self.r.phase, order[0])
+                    if size >= 11:
+                        self.act(seats["守卫"], "guard", 0)
+                        self.advance("wolf")
+                    else:
+                        self.assertIn("天黑请闭眼。狼人请睁眼", self.view()["prompt"])
+                        self.assertNotIn("守卫", self.view()["prompt"])
+                    self.assertEqual(self.view(wolf)["role_info"]["total"], 2 if size < 11 else 3)
+                    self.assertFalse(self.actions(machine))
+                    self.act(wolf, "wolf", 0)
+                    self.advance("mechanic")
+                    self.act(machine, "learn", 0)
+                    self.advance("witch")
+                    self.act(seats["女巫"], "skip")
+                    self.advance("medium")
+                    self.act(seats["通灵师"], "seer", machine)
+                    self.assertEqual(self.view(seats["通灵师"])["result"]["camp"], "机械狼")
+                    self.act(seats["通灵师"], "ack_seer")
+                    self.advance("hunter")
+                    self.act(seats["猎人"], "ack_hunter")
+                    self.advance("mechanic_gun")
+                    self.advance("join")
+                    self.assertNotIn("explode", self.actions(machine))
+                    self.act(wolf, "explode")
+                    self.act(wolf, "speak")
+                    self.assertEqual(self.r.phase, order[0])
+                    if wolf < explosions:
+                        self.assertIn("警长竞选顺延", self.r.prompt)
+                self.assertIn(("双" if explosions == 2 else "单") + "爆吞警徽", str(self.view()["public"]))
+
+    def test_every_eleven_seat_endgame_counts_the_original_guard_on_both_sides(self):
+        roles = roles_for(11, MECHANICAL)
+        Random(123).shuffle(roles)
+        game = Referee(roles, 0, board=MECHANICAL)._game
+        game.roles[game.role_seats["机械狼"]].learn(game, game.role_seats["守卫"])
+        for mask in range(1 << 11):
+            alive = set()
+            for seat, player in game.players.items():
+                player["alive"] = bool(mask & (1 << (seat - 1)))
+                if player["alive"]:
+                    alive.add(player["role"])
+            expected = None
+            if not alive.intersection({"机械狼", "狼人"}):
+                expected = "好人"
+            elif "守卫" not in alive and ("平民" not in alive or not alive.intersection({"猎人", "女巫", "通灵师"})):
+                expected = "狼人"
+            self.assertEqual(game.check_winner(), expected, alive)
+        for size, board in ((11, None), (12, None), (12, MECHANICAL)):
+            roles = roles_for(size, board)
+            referee = Referee(roles, 0, board=board)
+            referee._remove([s for s, role in enumerate(roles, 1) if role == "平民"])
+            self.assertEqual(referee._game.check_winner(), "狼人")
+
+    def test_dual_guard_keeps_election_open_until_an_edge_is_really_lost(self):
+        for guard_dead in (False, True):
+            self.now = 0
+            self.r = Referee(roles_for(11, MECHANICAL), 0, board=MECHANICAL)
+            self.r._remove([5, 6])
+            self.r._game.night = {"wolf_kill": 7, "witch_poison": 11 if guard_dead else None}
+            self.r._settle_dawn(0)
+            if guard_dead:
+                self.assertEqual(self.r.winner, "狼人")
+                self.assertEqual(self.r.phase, "end")
+            else:
+                self.assertEqual(self.r.phase, "join")
+                self.assertNotIn("昨夜", self.view()["prompt"])
+                for seat in self.view()["alive"]:
+                    self.act(seat, "join", 0)
+                self.assertEqual(self.r.phase, "death")
+                self.advance("last_words")
+                self.act(7, "speak")
+                for _ in self.view()["alive"]:
+                    self.act(self.r.speaker, "speak")
+                self.assertEqual(self.r.phase, "vote")
+                for seat in self.view()["alive"]:
+                    self.act(seat, "vote", 11 if seat != 11 else 0)
+                self.assertEqual(self.r.winner, "狼人")
 
     def test_long_closing_calls_cover_poll_and_full_silence(self):
         self.new_game(spacing=True)
@@ -341,9 +417,10 @@ class MechanicalRefereeTests(TestCase):
         self.assertTrue(self.r.tick(self.now + 8))
 
     def test_randomized_tables_with_gaps_and_no_private_leaks(self):
-        for seed in range(12):
+        for seed in range(24):
             rng = Random(seed)
-            roles = ROLES.copy()
+            size = 12 if seed < 12 else 9 + seed % 3
+            roles = roles_for(size, MECHANICAL)
             rng.shuffle(roles)
             self.r = Referee(roles, 0, board=MECHANICAL, election=bool(seed % 2), night_spacing=True)
             self.r._game.rng.seed(seed)
@@ -355,9 +432,9 @@ class MechanicalRefereeTests(TestCase):
                 public = self.view()
                 self.assertFalse(any(public[k] for k in ("private", "marks", "actions", "role_info", "result")))
                 if public["phase"] == "closing":
-                    for seat in range(1, 13):
+                    for seat in range(1, size + 1):
                         self.assertEqual(self.view(seat), public)
-                for seat in rng.sample(range(1, 13), 12):
+                for seat in rng.sample(range(1, size + 1), size):
                     moves = [a for a in self.view(seat)["actions"] if a["action"] != "explode"]
                     if moves:
                         action = rng.choice(moves)
