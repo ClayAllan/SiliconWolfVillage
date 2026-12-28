@@ -342,6 +342,9 @@ def _table_contents(club, who, eid, event, demo, public, archived):
     _hand(view, key, submit, public, who.name in event["roster"], sample)
     if auto:
         _voice(view, eid, round_id, public, sample)
+    if stage in ("seating", "cards") and not public:
+        from ui.club_rules import opening_summary
+        opening_summary(len(event["roster"]), event.get("board"), event.get("election", True))
     if stage == "ended" and not public:
         if view.get("archived"):
             menu = "club_menu" if who.name else "club_owner_menu"

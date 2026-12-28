@@ -2,11 +2,13 @@
 
 > Snapshot date: 2026-12-28 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `ff005d616bb7d5e949bfd5a6c0b35ed59bfdbf59`
+> Main SHA at snapshot: `a51876954f2fb03f5d1adce66e27cd6c246cc409`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
+
+- [#125](https://github.com/ClayAllan/SiliconWolfVillage/pull/125) merged the smaller mechanical presets and dual guard. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52370130790) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52370503808) passed. The hosted club still showed only the 12-seat mechanical option in two fresh sessions. Verify the sizes together with the illustrated guide.
 
 - [#124](https://github.com/ClayAllan/SiliconWolfVillage/pull/124) corrected pause audio and dawn reports. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52366511484) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52366863904) passed. Hosted examples matched the new recording and completed the morning result after one authorized reboot.
 
@@ -124,7 +126,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 5. Next actions
 
-1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). DEC-024 expands mechanical games to 9–12 players. Verify the new sizes and 11-player dual guard before the illustrated guide. Multiple games per event remain out of scope. The mechanical board uses DEC-022 playtest defaults. Retain the new reader once any mechanical event exists. WeChat, screen wake and table audibility still need group feedback. Keep #103 separate.
+1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). DEC-024 expands mechanical games to 9–12 players. Verify the illustrated guide, actual 11-seat dual guard, nine-seat practice and fixed in-game reference on the hosted demo after release. Multiple games per event remain out of scope. The mechanical board uses DEC-022 playtest defaults. Retain the new reader once any mechanical event exists. WeChat, screen wake and table audibility still need group feedback. Keep #103 separate.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.
