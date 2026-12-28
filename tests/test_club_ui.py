@@ -168,6 +168,25 @@ class ClubUITest(TestCase):
             self.click(app, "确认调整")
             self.assertIsNone(club.view(creator)["events"][eid]["judge"])
 
+    def test_guide_can_reopen_and_signed_in_reader_returns_to_account(self):
+        club = Club(MemoryStore(empty_club()), "Ab3-Gh7_90M", "XZ1_456-k9E")
+        member = club.register("Ab3-Gh7_90M", "图鉴测试", "my-fixture")
+        with patch("ui.club_ui._configured", return_value=club):
+            app = self.start()
+            self.click(app, "板子图鉴与常见问题")
+            self.assertFalse(app.warning)
+            self.click(app, "返回约局")
+            app.text_input[0].set_value(member.name)
+            app.text_input[1].set_value("my-fixture")
+            self.click(app, "成员登录")
+            app.segmented_control(key="club_menu").set_value("我的").run()
+            self.click(app, "板子图鉴与常见问题")
+            self.assertFalse(app.warning)
+            self.click(app, "返回我的")
+            self.assertEqual(app.segmented_control(key="club_menu").value, "我的")
+            self.assertEqual(app.session_state["club_identity"].name, member.name)
+            self.assertNotIn("club_examples", app.session_state)
+
     def test_two_sessions_registration_privilege_and_revocation(self):
         group = "Ab3-Gh7_90M"
         admin_key = "XZ1_456-k9E"

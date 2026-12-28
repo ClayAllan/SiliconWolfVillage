@@ -110,8 +110,8 @@ def _preset(size, board, election=None):
     qa.extend([
         ("女巫可以自救吗？", "仅首夜可以。用过解药后不再获知刀口，每晚最多使用一瓶药。"),
         ("猎人中毒能开枪吗？", "不能。夜里按提示确认枪态，有开枪资格时也可选择不开枪。"),
-        ("好人可以弃票吗？", "可以。每轮各投一次，交票后不能修改，票齐才公开票型。"),
-        ("夜里如何暂停？", "主持人可以直接暂停。自动场玩家可匿名申请。恢复时请等闭眼和当前角色口令。"),
+        ("好人可以弃票吗？", "可以。自动场每轮各投一次，交票后不能修改，票齐才公开票型。真人法官可在确认前更正误记。"),
+        ("夜里如何暂停？", "主持人可以直接暂停。电子牌玩家可匿名申请。恢复时请等闭眼和当前角色口令。"),
     ])
     return dict(size=size, name=board_name(size, board), mech=mech, election=vote,
                 roles={r: deck.count(r) for r in dict.fromkeys(deck)}, dual=rules.dual_guard,
@@ -121,13 +121,17 @@ def _preset(size, board, election=None):
                        else "一次竞选自爆就吞警徽。"))
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=4)
+def widget_source(filename):
+    # A component registration belongs to the current Streamlit runtime.
+    # Cache only immutable source, never its runtime-bound presenter.
+    return (Path(__file__).with_name("club_table_widgets") / filename).read_text(encoding="utf-8")
+
+
 def _component():
-    root = Path(__file__).with_name("club_table_widgets")
     return components.component(
         "club_guide", isolate_styles=False, html='<section class="cg" aria-label="板子图鉴"></section>',
-        css=(root / "guide.css").read_text(encoding="utf-8"),
-        js=(root / "guide.js").read_text(encoding="utf-8"),
+        css=widget_source("guide.css"), js=widget_source("guide.js"),
     )
 
 

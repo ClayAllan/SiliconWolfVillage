@@ -1,27 +1,22 @@
 """Select an allowed size and board as a single Streamlit form field."""
 
 from collections.abc import Mapping
-from functools import lru_cache
 import json
-from pathlib import Path
 
 import streamlit as st
 import streamlit.components.v2 as components
 
 from engine.club_boards import MECHANICAL, PRESETS, SIZES, board_name, rules_for
-from ui.club_rules import atlas_url
+from ui.club_rules import atlas_url, widget_source
 
 
-@lru_cache(maxsize=1)
 def _picker():
-    assets = Path(__file__).with_name("club_table_widgets")
     # A shadow DOM click inside st.popover is misclassified as an outside
     # click. Keep the widget in the same tree and scope styles with cp-*.
     return components.component(
         "club_board_picker", isolate_styles=False,
         html='<section class="cp-picker"></section>',
-        css=(assets / "picker.css").read_text(encoding="utf-8"),
-        js=(assets / "picker.js").read_text(encoding="utf-8"),
+        css=widget_source("picker.css"), js=widget_source("picker.js"),
     )
 
 
