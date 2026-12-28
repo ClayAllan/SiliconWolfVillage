@@ -154,16 +154,19 @@ def seating_editor(club, who, gid, event):
             st.caption("还没有玩家报名。")
             return
         with st.form(key + "_seating"):
-            left, right = st.columns(2)
             edited = []
             options = [None, *pool]
-            for seat, name in enumerate(seats, 1):
-                column = left if seat % 2 else right
-                with column:
-                    edited.append(st.selectbox(
-                        f"{seat:02} 号", options, index=options.index(name),
-                        format_func=lambda item: item or "空位", key=f"{key}_{seat}",
-                    ))
+            # Row-major DOM order also keeps narrow screens and keyboard navigation in seat order.
+            with st.container(key="club_seat_grid"):
+                for start in range(0, size, 2):
+                    columns = st.columns(2)
+                    for index in range(start, min(start + 2, size)):
+                        seat = index + 1
+                        with columns[index - start]:
+                            edited.append(st.selectbox(
+                                f"{seat:02} 号", options, index=options.index(seats[index]),
+                                format_func=lambda item: item or "空位", key=f"{key}_{seat}",
+                            ))
             if st.form_submit_button("保存座次", width="stretch"):
                 club.arrange(who, gid, edited, previous=event)
                 _notice("已保存本局建议座次。")
