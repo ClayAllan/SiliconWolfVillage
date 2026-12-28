@@ -120,7 +120,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 5. Next actions
 
-1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). DEC-022 mechanical wolf and the rules guide are in development. Check provisional defaults and compatibility before allowing the first mechanical event in a live club. Older readers reject the new board. WeChat, screen wake and table audibility still need group feedback. Keep #103 separate.
+1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). DEC-023 authorizes [#123](https://github.com/ClayAllan/SiliconWolfVillage/pull/123) after backup and compatibility checks. Both readers passed the pre-release snapshot. Check the issue for the latest hosted verification and group feedback on provisional rules. Retain the new reader once any mechanical event exists. WeChat, screen wake and table audibility still need group feedback. Keep #103 separate.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.
