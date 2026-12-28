@@ -100,6 +100,12 @@ def exercise(page, url, folder):
     page.get_by_text("板子图鉴与常见问题", exact=True).click()
     guide = page.locator(".cg")
     expect(guide).to_contain_text("预言家查阵营")
+    # HTTP 200 can be the app shell. Require the rendered CSS resource to decode.
+    guide.locator(".art").first.evaluate("""async el => {
+        const image = new Image();
+        image.src = getComputedStyle(el).backgroundImage.slice(5, -2);
+        await image.decode();
+    }""")
     def tap(name):
         guide.get_by_role("button", name=name, exact=True).click()
     tap("11 人")

@@ -1,13 +1,25 @@
 """Public field guide, opening summary and practice boundary."""
 from collections import UserDict
 from unittest import TestCase
+from unittest.mock import patch
+from urllib.parse import urljoin
 
 from engine.club_boards import MECHANICAL, PRESETS, rules_for
 from ui.club_picker import _choice, _valid
-from ui.club_rules import _ART, _SKILLS, _preset, highlights, practice_request
+from ui.club_rules import _ART, _SKILLS, _preset, atlas_url, highlights, practice_request
 
 
 class GuideTests(TestCase):
+    def test_art_resolves_under_the_app_mount(self):
+        with patch("ui.club_rules.runtime") as runtime:
+            register = runtime.get_instance.return_value.media_file_mgr.add
+            for path in ("/media/atlas.jpg", "./media/atlas.jpg"):
+                register.return_value = path
+                for base in ("https://example.org/", "https://example.org/~/+/"):
+                    self.assertEqual(urljoin(base + "?play=club", atlas_url()), base + "media/atlas.jpg")
+            runtime.exists.return_value = False
+            self.assertTrue(atlas_url().startswith("data:image/jpeg;base64,"))
+
     def test_all_public_presets_match_real_decks_and_legal_practice(self):
         self.assertCountEqual(_ART, _SKILLS)
         for index, (size, board) in enumerate(PRESETS):

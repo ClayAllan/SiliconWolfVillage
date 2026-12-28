@@ -2,13 +2,14 @@
 
 > Snapshot date: 2026-12-28 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `a51876954f2fb03f5d1adce66e27cd6c246cc409`
+> Main SHA at snapshot: `71ef81af7e1bb23bf8cf2b47db6f517a507d227d`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
 
-- [#125](https://github.com/ClayAllan/SiliconWolfVillage/pull/125) merged the smaller mechanical presets and dual guard. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52370130790) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52370503808) passed. The hosted club still showed only the 12-seat mechanical option in two fresh sessions. Verify the sizes together with the illustrated guide.
+- [#126](https://github.com/ClayAllan/SiliconWolfVillage/pull/126) shipped the field guide, picker and opening notes. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52373388956) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52373757800) passed. Hosted examples after one authorized reboot confirmed all three modes and the new presets. The root-relative portrait URL returned HTML. Recheck the actual JPEG and visible cards after the mount-path fix.
+- [#125](https://github.com/ClayAllan/SiliconWolfVillage/pull/125) merged the smaller mechanical presets and dual guard. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52370130790) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52370503808) passed.
 
 - [#124](https://github.com/ClayAllan/SiliconWolfVillage/pull/124) corrected pause audio and dawn reports. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52366511484) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52366863904) passed. Hosted examples matched the new recording and completed the morning result after one authorized reboot.
 
