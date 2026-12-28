@@ -24,7 +24,7 @@ def choose_role(club, eid, rid, role):
         _require(table and table.stage == "cards" and 1 not in table.read and not table.practice,
                  "请在身份确认前重新创建体验桌。")
         if role is not None:
-            _require(type(role) is str and role in roles_for(len(table.seats)), "请选择本板子的身份。")
+            _require(type(role) is str and role in roles_for(len(table.seats), table.board), "请选择本板子的身份。")
             index = table.roles.index(role)
             table.roles[0], table.roles[index] = table.roles[index], table.roles[0]
         table.practice = True
@@ -49,10 +49,10 @@ def _bot_choice(seat, view):
     if action == "order":
         return action, 2
     choices = [v for v in values if v]
-    if action == "wolf":
+    if action in ("wolf", "mechanic_kill"):
         # Pick only among non-teammates. Leave the learner their first dawn.
         choices = [v for v in choices if v != seat and v not in view["marks"]]
-    if action in ("wolf", "shoot", "vote") and view["round"] == 1:
+    if action in ("wolf", "mechanic_kill", "shoot", "vote") and view["round"] == 1:
         choices = [v for v in choices if v != 1] or choices
     if not choices:
         return action, 0

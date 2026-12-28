@@ -6,6 +6,9 @@ const script = {
   witch:["witch", "女巫请睁眼，确认是否使用药剂。"],
   seer:["seer", "预言家请睁眼，选择查验对象。"],
   hunter:["hunter", "猎人请睁眼，查看开枪状态。"],
+  mech:["mech", "机械狼请睁眼，确认状态并行动。"],
+  medium:["medium", "通灵师请睁眼，选择查验对象并查看结果。"],
+  mechCheck:["mechCheck", "机械狼请睁眼，确认开枪状态。"],
   dawn:["dawn", "天亮了，请大家睁眼。"],
 };
 let player, config, last, lines = [], sync = 0;
@@ -13,7 +16,7 @@ function project() {
   if (!last || !config || !player) return;
   const {phase, paused, breakPhase} = last;
   player.update({
-    ...config, turn:phase, paused, lines, sync,
+    ...config, turn:phase, paused, lines, sync, mechanical:!!last.mechanical,
     night:!!script[phase] && phase !== "dawn",
     breakPhase:config.breakDue && paused ? "overdue" : breakPhase,
   }, () => { sync++; project(); });
@@ -31,7 +34,8 @@ window.addEventListener("club-cue", ({detail}) => {
     const prior = script[last?.phase];
     if (script[phase]) {
       if (prior && last.phase !== "dawn") {
-        lines.push({text:prior[1].split("请")[0] + "请闭眼。", clips:[prior[0] + "Off"]});
+        const close = last.phase === "mechCheck" ? "mechOff" : prior[0] + "Off";
+        lines.push({text:prior[1].split("请")[0] + "请闭眼。", clips:[close]});
       } else if (phase === "guard" || phase === "wolf") {
         lines.push({text:"天黑请闭眼。", clips:["dark"]});
       }

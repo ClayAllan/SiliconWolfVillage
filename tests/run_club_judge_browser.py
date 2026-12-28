@@ -32,7 +32,7 @@ def play(page: Page, *actions):
         else:
             selector = f'[data-do="{step}"]'
         page.locator(selector).first.click()
-        if step in ("start", "next") and page.locator("#eyes").is_visible():
+        if step in ("start", "next", "identify", "applyDay") and page.locator("#eyes").is_visible():
             if page.evaluate("window.manualClock"):
                 page.clock.fast_forward(3001)
             page.locator("#eyes").wait_for(state="hidden")
@@ -165,7 +165,7 @@ def pause_and_privacy(page: Page):
     assert page.locator("#break").is_hidden()
     assert not page.locator("body.dim").count()
     cues = page.evaluate("window.cues")
-    assert all(set(cue) == {"phase", "paused", "breakPhase"} for cue in cues)
+    assert all(set(cue) == {"phase", "paused", "breakPhase", "mechanical"} and not cue["mechanical"] for cue in cues)
     assert [cue["phase"] for cue in cues if cue["phase"] != "idle" and not cue["paused"]] == [
         "guard", "guard", "wolf", "witch", "seer", "hunter", "dawn"]
     play(page, "toggleTimer", "break", ("breakTime", 5))
@@ -471,6 +471,135 @@ def smaller_boards(page: Page):
     assert any("天亮，1号出局" in line for line in draft(page)["state"]["timeline"])
 
 
+def mechanical_paper(page: Page, directory: Path):
+    from ui.club_voice import _bank, _mechanical_bank
+    clips = {**_bank()[1], **_mechanical_bank()[1]}
+    board = "机械狼通灵师"
+    seed = dict(event_id="fedcba9876543210", judge="测试员", board=board, election=False,
+                players=[f"成员{i}" for i in range(1,13)])
+    path = directory / "mechanical.html"
+    path.write_text(judge_html(seed), encoding="utf-8")
+    page.add_init_script("""
+        window.cues = [];
+        window.starts = [];
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function(t, offset, ...args) {
+            start.call(this, t, offset, ...args);
+            starts.push([t, offset, this.buffer.duration]);
+        };
+        window.addEventListener("club-cue", e => { if (!e.detail.paused) cues.push(e.detail) });
+    """)
+    page.goto(path.as_uri())
+    page.locator("#judge-audio summary").click()
+    page.get_by_role("button", name="开启语音").click()
+    play(page, "start", 1, "identify", 2, 3, 4, "identify", 5, "identify", 6, "identify",
+         7, "identify", 8, "identify")
+    assert page.locator("#page").get_by_text("守卫请睁眼").count()
+    page.wait_for_function("n => starts.some(row => row[1] === n)", arg=clips["guard"][0])
+    play(page, 9, "next")
+    assert page.locator(".seat.pack").count() == 3
+    play(page, 10, "next", 1, "next", "next", 5)
+    assert "5 号 · 守卫" in page.locator("#page").inner_text()
+    play(page, "next", "next", "next")
+    cues = page.evaluate("cues")
+    assert [x["phase"] for x in cues if x["phase"] != "idle"] == [
+        "guard","wolf","mech","witch","medium","hunter","mechCheck","dawn"]
+    assert all(set(x) == {"phase","paused","breakPhase","mechanical"} and x["mechanical"] for x in cues)
+    starts = page.evaluate("starts")
+
+    def scheduled(name, occurrence):
+        offset, length = clips[name]
+        time, duration = [(t, d) for t, off, d in starts if off == offset][occurrence]
+        assert offset + length <= duration, name
+        return time
+
+    for closing, opening, effect, occurrence in [
+        ("wolfOff", "mech", "fxMech", 0), ("mechOff", "witch", "fxWitch", 0),
+        ("witchOff", "medium", "fxMedium", 0), ("mediumOff", "hunter", "fxHunter", 0),
+        ("hunterOff", "mechCheck", "fxMech", -1), ("mechOff", "dawn", "birds", -1),
+    ]:
+        end = scheduled(closing, occurrence) + clips[closing][1]
+        for name in (opening, effect):
+            assert scheduled(name, occurrence) - end >= 2.9999, name
+    page.get_by_role("button", name="关闭语音").click()
+    play(page, "next", "explode")
+    assert page.locator('[data-do="seat"][data-value="5"]').is_disabled()
+    play(page, "undo", "manual", 2, "applyDay", "next", 9, "next", 8, "next",
+         ("drug","poison"), 8, "next", 5, "next")
+    assert "枪可用" in page.locator("#page").inner_text()
+    play(page, "next", "next")
+    assert draft(page)["state"]["dead"] == [10,2,9]
+    page.reload()
+    play(page, "unlock")
+    assert draft(page)["state"]["machine"]["lastGuard"] == 8
+    play(page, "end", ("winner","狼人"), "finish")
+    report = download_report(page)
+    assert report["board"] == board and report["players"][4]["role"] == "机械狼"
+    assert any("机械狼守护" in entry for entry in report["timeline"])
+
+
+def mechanical_judge(page: Page):
+    seed = dict(event_id="fedcba9876543210", round_id="1234567890abcdef", judge="测试员",
+                board="机械狼通灵师", election=False, players=[f"成员{i}" for i in range(1,13)],
+                roles="守卫 狼人 狼人 狼人 机械狼 女巫 通灵师 猎人 平民 平民 平民 平民".split())
+
+    def deal(snapshot=None):
+        page.set_content(_judge_source(seed))
+        page.evaluate("""draft => {
+            window.manualClock = true;
+            window.clubDraft = value => window.saved = value;
+            window.clubRestore(draft);
+        }""", snapshot)
+
+    deal()
+    play(page,"start","next",2,"next",2,"next","next",5,"next","next","next","next")
+    assert page.evaluate("saved.state.state.inspections[0].role") == "狼人"
+    play(page,"manual",3,"applyDay","next",4,"next","next","next",5,"next","next","next","next")
+    play(page,"manual","applyDay",9,"next","next",10,"next")
+    assert page.locator('[data-do="seat"][data-value="10"]').is_disabled()
+    play(page,9,"next",("drug","save"))
+    assert "刀口 9号、10号" in page.locator("#page").inner_text()
+    assert page.locator(".seat:enabled").count() == 2
+    play(page,10,"next",5,"next","next","next")
+    saved = page.evaluate("saved")
+    assert saved["state"]["state"]["dead"] == [2,3,4,9]
+    assert saved["state"]["state"]["machine"]["pierced"]
+    deal(saved)
+    play(page,"unlock","next","manual","applyDay","next","next",11,"next")
+    assert "女巫请睁眼" in page.locator("#page").inner_text()
+    saved["state"]["state"]["machine"]["target"] = 5
+    deal(saved)
+    assert "无法读取草稿" in page.locator("#notice").inner_text()
+    # A copied gun works on the learning night. Its target may also have a gun.
+    deal()
+    play(page,"start","next",5,"next",8,"next","next",5,"next","next","next","next")
+    assert "机械狼开枪" in page.locator("#page").inner_text()
+    play(page,8,"next")
+    assert "猎人行动" in page.locator("#page").inner_text()
+    # Poison takes precedence over a normal knife and prevents the copied shot.
+    deal()
+    play(page,"start","next",5,"next",8,"next",("drug","poison"),5,"next",5,"next","next")
+    assert "中毒，禁止开枪" in page.locator("#page").inner_text()
+    play(page,"next","next")
+    assert "白天讨论" in page.locator("#page").inner_text()
+    # A delayed disguise must not rewrite an earlier inspection. A copied
+    # poison is independent of the witch and also disables the true hunter.
+    deal()
+    play(page,"start","next","next","next","next",5,"next","next","next","next","manual","applyDay")
+    play(page,"next","next",6,"next","next",5,"next","next","next","next","manual","applyDay")
+    assert page.evaluate("saved.state.state.inspections.map(x => x.role)") == ["机械狼","女巫"]
+    play(page,"next","next",8,"next","next",5,"next")
+    assert "中毒，禁止开枪" in page.locator("#page").inner_text()
+    assert page.evaluate("saved.state.state.machine.poisonSpent && saved.state.state.poison")
+    expired = page.evaluate("saved")
+    for mismatch in ({"step":"6"}, {"night":{**expired["state"]["state"]["night"], "inherited":True}},
+                     {"machine":{**expired["state"]["state"]["machine"], "poisonSpent":False}},
+                     {"machine":{**expired["state"]["state"]["machine"], "day":3}}):
+        draft_data = expired["state"]
+        deal({**expired, "state":{**draft_data, "state":{**draft_data["state"], **mismatch}}})
+        assert "无法读取草稿" in page.locator("#notice").inner_text()
+
+
 def digital_frame(host: Page):
     seed = dict(event_id="fedcba9876543210", round_id="1234567890abcdef", judge="测试员",
                 players=[f"成员{i}" for i in range(1, 13)],
@@ -610,7 +739,8 @@ def main():
         try:
             for width, exercise in ((320, stage_layout), (390, stage_layout), (1024, stage_layout), (320, standalone), (320, ballot_recovery), (390, event_copy),
                                     (320, smaller_boards), (320, digital_frame), (320, pause_and_privacy), (320, exile_runoff), (320, all_tied),
-                                    (320, fallback_eyes), (320, offline_voice)):
+                                    (320, fallback_eyes), (320, offline_voice), (320, mechanical_paper),
+                                    (390, mechanical_judge)):
                 page = browser.new_page(
                     viewport={"width": width, "height": 816}, is_mobile=True, has_touch=True, offline=True
                 )
@@ -620,7 +750,7 @@ def main():
                     page.add_init_script("window.manualClock = true")
                 page.on("pageerror", errors.append)
                 page.on("request", lambda req: requests.append(req.url.split(":")[0]))
-                if exercise in (event_copy, offline_voice):
+                if exercise in (event_copy, offline_voice, mechanical_paper):
                     exercise(page, Path(folder))
                 else:
                     exercise(page)

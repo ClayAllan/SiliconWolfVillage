@@ -60,7 +60,7 @@ export default function ({parentElement, data, setTriggerValue}) {
   const sheetClose = button("关闭", "", closeSheet);
   const peek = button("本席操作", "", () => state.manual ? hide() : open(true));
   const shield = button("收起", "conceal", hide);
-  const special = new Set(["guard","wolf","seer","poison","antidote",
+  const special = new Set(["guard","wolf","seer","poison","antidote","learn","mechanic_kill","pierce",
                             "shoot","transfer","vote","recommend"]);
   let pending = false, privacyDelay, releaseDelay, coverDelay, showDelay;
   let dismissal;
@@ -140,8 +140,8 @@ export default function ({parentElement, data, setTriggerValue}) {
       portrait.append(node("small", "", n));
       const wolf = state.open && info?.wolves?.find(w => w.seat === n);
       const mark = state.open && (wolf ? "狼队" :
-        info?.previous === n ? "昨守" : info?.kill === n ? "刀口" :
-        (state.manual || info?.kind === "seer" || data.phase === "wolf" ||
+        info?.previous === n ? "昨守" : (info?.kills?.includes(n) || info?.kill === n) ? "刀口" :
+        (state.manual || info?.kind === "seer" || info?.kind === "mechanic" || data.phase === "wolf" ||
           (result?.kind === "seer" && result.target === n)) && data.marks?.[n]);
       if (n === data.seat) {
         tile.classList.add("mine");
@@ -236,7 +236,7 @@ export default function ({parentElement, data, setTriggerValue}) {
   }
   function privacyTimer(reset=true) {
     clearTimeout(privacyDelay);
-    if (info?.kind === "wolf" || result?.kind === "seer" || result?.kind === "hunter") return;
+    if (info?.kind === "wolf" || ["seer","hunter","learn"].includes(result?.kind)) return;
     if (!state.open || (!state.manual && !data.night && data.phase !== "death")) return;
     if (reset || !state.until) state.until = Date.now() + 20000;
     privacyDelay = setTimeout(hide, Math.max(0, state.until - Date.now()));
@@ -260,11 +260,19 @@ export default function ({parentElement, data, setTriggerValue}) {
       const last = info.wolves.find(w => w.lastNight);
       if (last) pack.append(node("div", "", number(last.seat) + " 号 · 最后一夜"));
       identity.append(pack);
-    } else if (info.kind === "seer" && info.checks.length) {
+    } else if (info.kind === "mechanic") {
+      identity.append(node("div", "pack-count", info.learned ? "已学 · " + info.learned : "尚未学习"));
+      identity.append(node("div", "", info.hasKnife ? "已接刀" : "未接刀"));
+      if (info.learned === "狼人") identity.append(node("div", "", info.pierce ? "破盾刀 ×1" : "破盾刀已用"));
+      if (info.learned === "女巫") identity.append(node("div", "", info.poison ? "毒药 ×1" : "毒药已用"));
+      if (info.previous) identity.append(node("div", "", "昨守 " + number(info.previous) + " 号"));
+    }
+    if ((info.kind === "seer" || info.kind === "mechanic") && info.checks?.length) {
       const checks = new Map(info.checks.map(c => [c.target, c.camp]));
       const wolves = [...checks.values()].filter(v => v === "狼人").length;
       const recap = node("details", "checks");
-      recap.append(node("summary", "", "已验 " + checks.size + " 人 · " + (checks.size - wolves) + " 好 " + wolves + " 狼"));
+      recap.append(node("summary", "", data.board === "机械狼通灵师" ?
+        "查验记录 · " + info.checks.length + " 次" : "已验 " + checks.size + " 人 · " + (checks.size - wolves) + " 好 " + wolves + " 狼"));
       for (const c of info.checks) recap.append(node("div", "", "第 " + c.round + " 夜 · " + number(c.target) + " 号 · " + c.camp));
       identity.append(recap);
     } else if (info.kind === "witch") {
@@ -299,9 +307,11 @@ export default function ({parentElement, data, setTriggerValue}) {
     const selectedValue = () => state.choices.get(spec.action) ?? null;
     const commit = button(spec.label, "primary", () => {
       const value = selectedValue();
-      const prior = spec.action === "seer" && info?.checks?.find(c => c.target === value);
+      const prior = spec.action === "seer" && info?.checks?.slice().reverse().find(c => c.target === value);
       const check = {
         explode: "确认自爆",
+        learn: value ? "确认学习 " + value + " 号" : null,
+        pierce: value ? "确认破盾 " + value + " 号" : null,
         shoot: value ? "确认向 " + value + " 号开枪" : "确认不开枪",
         transfer: value ? "确认将警徽交给 " + value + " 号" : "确认撕毁警徽",
       }[spec.action] || (prior && "仍要查验 " + value + " 号");
@@ -326,7 +336,8 @@ export default function ({parentElement, data, setTriggerValue}) {
         const label = onBoard && selected?.value ? selected.value + " 号 · " +
           data.seats.find(s => s.n === selected.value).name : selected?.label;
         instruction.textContent = selected ? "已选 " + label : onBoard ?
-          ({poison:"点头像选毒药目标", antidote:"点亮起的头像救人", wolf:"商定后由一人点头像落刀"}[spec.action] || "点头像选择对象") : "请选择";
+          ({poison:"点头像选毒药目标", antidote:"点亮起的头像救人", wolf:"商定后由一人点头像落刀",
+            learn:"选择学习对象 · 仅一次", mechanic_kill:"选择普通刀目标", pierce:"选择另一人 · 破盾刀仅一次"}[spec.action] || "点头像选择对象") : "请选择";
         commit.disabled = !selected;
         if (spec.action === "wolf") commit.textContent = selected?.value === 0 ? "确认空刀" : spec.label;
         for (const pick of [...board.querySelectorAll("button"), ...grid.children]) {
@@ -364,10 +375,13 @@ export default function ({parentElement, data, setTriggerValue}) {
     card.setAttribute("role", "status");
     const target = outcome.target;
     const name = target ? number(target) + " 号 · " + data.seats[target - 1].name : "空刀";
-    if (outcome.kind === "seer") {
+    if (outcome.kind === "learn") {
       card.classList.add("vision");
-      card.classList.toggle("negative", outcome.camp === "狼人");
-      card.append(node("b", "", name), node("strong", "", outcome.camp + "阵营"));
+      card.append(node("b", "", "已学习 · " + name), node("strong", "", outcome.role));
+    } else if (outcome.kind === "seer") {
+      card.classList.add("vision");
+      card.classList.toggle("negative", ["狼人","机械狼"].includes(outcome.camp));
+      card.append(node("b", "", name), node("strong", "", outcome.camp + (data.board === "机械狼通灵师" ? "" : "阵营")));
     } else if (outcome.kind === "hunter") {
       card.classList.toggle("negative", !outcome.canShoot);
       card.append(node("span", "rifle"), node("strong", "", outcome.canShoot ? "可开枪" : "不可开枪"));

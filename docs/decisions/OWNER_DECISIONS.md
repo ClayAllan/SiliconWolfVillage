@@ -199,6 +199,13 @@
 - **Owner decision:** Leave three seconds after the closing instruction finishes before the next role sound or open-eyes instruction, including nightfall and dawn. Keep the next action covered during the transition and preserve the action window. Apply to all three in-person modes and examples, including the offline judge.
 - **Scope:** The Owner authorized the first batch of mobile results, Mandarin seat calls and night handovers for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104), followed by hosted verification. No changes to role powers, victory, saved records, access or online play in this batch.
 
+### DEC-022 — In-person mechanical wolf development
+
+- **State:** APPROVED for development with provisional defaults
+- **Recorded:** 2026-12-28 UTC
+- **Owner decision:** Prioritize the mechanical wolf and medium after the first [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) fixes. Add a rules guide and FAQs for in-person presets. The medium sees an unlearned mechanical wolf by its precise role. Learning an ordinary wolf grants one extra shield-piercing kill, usable on a chosen night after inheriting the regular knife. Learning a guard grants a recurring shield that also blocks poison without killing the witch.
+- **Scope:** The Owner allowed provisional defaults for outstanding variants. See the [playtest rules](../manuals/线下俱乐部.md#机械狼通灵师) for the current implementation. These assumptions, including the extra target and antidote interaction, are subject to group feedback. This does not authorize a production data migration, account changes, or a change to classic or online rules.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

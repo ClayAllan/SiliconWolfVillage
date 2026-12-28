@@ -9,7 +9,7 @@ import streamlit.components.v2 as components
 
 from service.club_reports import parse_report
 from ui.club_portraits import portrait_css
-from ui.club_voice import _bank, sound_bank
+from ui.club_voice import _bank, _mechanical_bank, sound_bank
 
 ROOT = Path(__file__).parent
 
@@ -32,6 +32,9 @@ def _judge_audio(offline):
     if offline:
         audio, clips = _bank()
         config = {"url": "data:audio/mpeg;base64," + b64encode(audio).decode("ascii"), "clips": clips}
+        extra, offsets = _mechanical_bank()
+        config.update(extraUrl="data:audio/mpeg;base64," + b64encode(extra).decode("ascii"),
+                      extraClips=offsets)
     return (f"<style>{style}</style><script>(() => {{\n{player}\n{bridge}\n"
             f"window.clubSound({json.dumps(config)});\n}})();</script>")
 
@@ -67,7 +70,7 @@ def judge_widget(seed, key, *, draft=None, on_draft=None, paused=False, overdue=
     digital = "roles" in seed or "round_id" in seed
     if digital and not callable(on_draft):
         raise ValueError("电子牌法官台需要本场草稿服务。")
-    data = {"source": _judge_source(seed, offline=False), "audio": sound_bank()}
+    data = {"source": _judge_source(seed, offline=False), "audio": sound_bank(include_mechanical=True)}
     if digital:
         data["draft"] = draft
         data["paused"] = paused
