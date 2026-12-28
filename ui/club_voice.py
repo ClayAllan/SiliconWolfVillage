@@ -27,6 +27,17 @@ _FIXED = {
     "预言家请闭眼。猎人请睁眼，查看开枪状态。": "hunter",
     "猎人请闭眼。天亮了，请大家睁眼。": "dawn",
     "猎人请闭眼。": "hunterOff",
+    # These transitions have different predecessors on the mechanical board.
+    # Match the combined classic prompts above before individual sentences.
+    "狼人请闭眼。": "wolfOff",
+    "机械狼请睁眼，确认状态并行动。": "mech",
+    "机械狼请闭眼。": "mechOff",
+    "女巫请睁眼，确认是否使用药剂。": "witch",
+    "女巫请闭眼。": "witchOff",
+    "通灵师请睁眼，选择查验对象并查看结果。": "medium",
+    "通灵师请闭眼。": "mediumOff",
+    "猎人请睁眼，查看开枪状态。": "hunter",
+    "机械狼请睁眼，确认开枪状态。": "mechCheck",
     "天亮了，请大家睁眼。": "dawn",
     "现在开始警长竞选，请独立选择是否上警。": "join",
     "现在开始警长复选，请独立选择是否上警。": "reElect",
@@ -60,6 +71,7 @@ _NUMBERED = {
     "昨夜出局的是#。": "dead #",
     "#被放逐。": "# exiled",
     "#猎人开枪，#出局。": "# shoot # out",
+    "#开枪，#出局。": "# fire # out",
     "请#处理警徽。": "# transfer",
     "警徽移交给#。": "move #",
     "请警长#决定发言顺序。": "# order",
@@ -130,7 +142,13 @@ def _reminder():
     return (_ASSETS / "reminder.mp3").read_bytes()
 
 
-def sound_bank():
+@lru_cache(maxsize=1)
+def _mechanical_bank():
+    return ((_ASSETS / "mechanical.mp3").read_bytes(),
+            json.loads((_ASSETS / "mechanical.json").read_text(encoding="utf-8")))
+
+
+def sound_bank(*, include_mechanical=False):
     # The same content-addressed media URL is served as for st.audio. Don't
     # resend a base64 soundtrack every time the table polls.
     try:
@@ -144,4 +162,14 @@ def sound_bank():
         )
     except (AttributeError, OSError, RuntimeError, ValueError):
         reminder = ""
-    return {"url": url, "clips": clips, "reminderUrl": reminder}
+    result = {"url": url, "clips": clips, "reminderUrl": reminder}
+    if include_mechanical:
+        try:
+            extra, offsets = _mechanical_bank()
+            result["extraUrl"] = runtime.get_instance().media_file_mgr.add(
+                extra, "audio/mpeg", "club-mechanical"
+            )
+            result["extraClips"] = offsets
+        except (AttributeError, OSError, RuntimeError, ValueError):
+            pass  # The player can still use local speech for the full prompt.
+    return result

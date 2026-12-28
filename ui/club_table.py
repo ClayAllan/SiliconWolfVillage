@@ -9,7 +9,7 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v2 as components
 
-from engine.club_boards import board_name
+from engine.club_boards import MECHANICAL, board_name
 from service.club_table import demo_focus, table_action, table_view
 from storage.club_store import ClubStoreError, MemoryStore
 from ui.club_portraits import portrait_css
@@ -103,7 +103,7 @@ def _stage(view, public):
             rest.get("phase"), "时间已到，请等主持人确认" if rest.get("overdue") else "中场休息 · 等待继续")
     else:
         title = game["winner"] + "获胜" if game.get("winner") else "本局结束"
-        badge = f"{size} 人 · {board_name(size)}" + (f" · 第 {game['round']} 天" if game.get("round") else "")
+        badge = f"{size} 人 · {board_name(size, view.get('board'))}" + (f" · 第 {game['round']} 天" if game.get("round") else "")
         prompt = "战报已保存" if view.get("archived") else "等待保存战报"
     return dict(
         stage=stage, title=title, prompt=prompt, badge=badge,
@@ -143,7 +143,7 @@ def _hand(view, key, submit, public, can_sit, demo):
             "rest": rest,
             "seats": [] if view.get("archived") else _seat_rows(view),
             "submitted": bool(game.get("submitted")), "canSit": sitting, "ready": ready,
-            "automatic": view["mode"] == "auto",
+            "automatic": view["mode"] == "auto", "board": view.get("board"),
         },
         on_move_change=lambda: None,
     )
@@ -199,9 +199,11 @@ def _voice(view, eid, round_id, public, sample):
         return
     # After another phone archives the round only the public winner remains.
     # Keep the previously mounted speaker through this last announcement.
+    mechanical = view.get("board") == MECHANICAL
     _widget("voice")(
         key=key, on_sync_change=_sync_voice,
-        data={**public_cue(view), **sound_bank(), "sync": st.session_state.get("club_voice_sync", 0)},
+        data={**public_cue(view), **sound_bank(include_mechanical=mechanical), "mechanical": mechanical,
+              "sync": st.session_state.get("club_voice_sync", 0)},
     )
 
 

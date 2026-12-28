@@ -22,6 +22,28 @@ _BACK = """
 # Skill cues deliberately omit faction counts and team assignments. Cupid's
 # links and public claims can change what a player knows during a game.
 _CARDS = {
+    "机械狼": (
+        "独自学习一次。普狼全部离场后接刀。",
+        """
+        <circle cx="60" cy="60" r="34" stroke="#749ba9" stroke-width="6" stroke-dasharray="5 6"/>
+        <path d="M60 39 45 36 28 22 33 56 29 68 43 74 51 91 60 97 69 91 77 74 91 68 87 56 92 22 75 36Z"
+              fill="#152d41"/>
+        <path d="M28 22 46 51 60 39 74 51 92 22 M60 39V75 M33 56l15 12 3 23m36-35L72 68l-3 23"/>
+        <path d="m40 53 14 6-3 5-8-3z m40 0-14 6 3 5 8-3z" fill="#fc895c"/>
+        <circle cx="60" cy="80" r="7" fill="#101f2f"/><circle cx="60" cy="80" r="2" fill="#fc895c"/>
+        """,
+    ),
+    "通灵师": (
+        "每夜查验具体身份，留意机械狼的伪装。",
+        """
+        <path d="M24 86Q42 14 60 19Q78 14 96 86L76 78 60 99 44 78Z" fill="#224556"/>
+        <path d="M36 76Q60 7 84 76L70 70 60 84 50 70Z" fill="#0a1b30"/>
+        <path d="M42 53Q60 36 78 53 60 70 42 53Z" stroke="#adcfc4"/>
+        <circle cx="60" cy="53" r="6" fill="#83d9d5"/>
+        <path d="m26 36 3 6 5 2-5 2-3 6-3-6-5-2 5-2Z M94 33v16m-6-8h12 M60 20V9" fill="#f2ce92"/>
+        <path d="M29 88Q40 81 60 97 80 81 91 88M40 92Q45 91 57 99M80 92Q75 91 63 99"/>
+        """,
+    ),
     "平民": (
         "听取发言，用选票放逐狼人。",
         """

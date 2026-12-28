@@ -9,7 +9,8 @@ import secrets
 
 import streamlit as st
 
-from engine.club_boards import SIZES, board_name, roles_for
+from engine.club_boards import MECHANICAL, board_name, roles_for
+from ui.club_rules import PRESETS, board_label as _board_label, rules_button
 from service.club import BOARD, MODES, Club, Identity, empty_club, rotation, signup_status
 from service.club_table import judge_draft, judge_seed, table_action, table_view
 from service.club_reports import battle_text, parse_report, statistics, validate_report
@@ -26,7 +27,7 @@ def _next_day():
     return today + timedelta(days=(5 - today.weekday()) % 7 or 7)
 
 
-def _demo(mode, size=12, election=True, practice=None):
+def _demo(mode, size=12, election=True, practice=None, board=None):
     """One disposable club per mode and session. Never access configured storage."""
     owner = Identity("", secrets.token_urlsafe(32))
     names = "青禾 南风 栗子 小满 墨墨 年糕 松子 阿七 橘子 初九 小舟 阿白 阿岚 我".split()
@@ -35,7 +36,8 @@ def _demo(mode, size=12, election=True, practice=None):
     seed["members"] = {p.name: sha256(p.key.encode()).hexdigest() for p in people}
     club = Club(MemoryStore(seed), secrets.token_urlsafe(32), owner.key)
     if mode == "paper":
-        eid = club.create(owner, f"{_next_day()} 18:30", "青松桌游社 · 二号厅", size=size, election=election)
+        eid = club.create(owner, f"{_next_day()} 18:30", "青松桌游社 · 二号厅",
+                          size=size, election=election, board=board)
         for p in people[:size]:
             club.signup(p, eid, "确定参加")
         club.signup(people[12], eid, "担任法官")
@@ -66,7 +68,7 @@ def _demo(mode, size=12, election=True, practice=None):
     actors = {"玩家": people[-1], "法官": people[12], "群主": owner,
               "青禾": people[0], "席位": [people[-1], *people[:size - 1]]}
     if mode != "paper":
-        eid = _deal_example(club, actors, mode, election)
+        eid = _deal_example(club, actors, mode, election, board)
         if practice and mode == "auto":
             from service.club_practice import choose_role
             rid = club.store.read()["events"][eid]["round_id"]
@@ -75,11 +77,11 @@ def _demo(mode, size=12, election=True, practice=None):
     return club, actors, eid
 
 
-def _deal_example(club, people, mode, election=True):
+def _deal_example(club, people, mode, election=True, board=None):
     """Leave only the first viewer to acknowledge the deal."""
     seats = people["席位"]
     eid = club.create(seats[0], f"{_next_day()} 19:00", "电子牌体验桌", mode=mode,
-                      size=len(seats), election=election)
+                      size=len(seats), election=election, board=board)
     for person in seats:
         club.signup(person, eid, "确定参加")
     host = seats[0]
@@ -111,26 +113,24 @@ def open_example(mode, *, from_preview=False):
     st.rerun()
 
 
-def _board_label(n):
-    roles = roles_for(n)
-    return f"{n} 人 · {roles.count('狼人')} 狼 {roles.count('平民')} 民 · {board_name(n)}"
-
-
 def _settings(key, event=None, *, title="玩家人数"):
     event = event or {}
-    size = st.selectbox(title, SIZES, index=SIZES.index(event.get("size", 12)),
-                        format_func=_board_label, key=key + "_size")
+    # Keep size and preset atomic even inside forms (no rerun on selection).
+    choices = PRESETS
+    current = (event.get("size", 12), event.get("board"))
+    size, board = st.selectbox(title + "与板子", choices, index=choices.index(current),
+                              format_func=lambda c: _board_label(*c), key=key + "_size")
     # Keep the preset and explicit on/off choices usable inside a Streamlit form.
     default = "开启" if event.get("election", True) else "关闭"
     choice = st.selectbox("警长竞选", ["随人数（10 人起开启）", "开启", "关闭"],
                           index=(1 if default == "开启" else 2) if event else 0, key=key + "_election")
-    return size, (size >= 10 if choice.startswith("随人数") else choice == "开启")
+    return size, (size >= 10 if choice.startswith("随人数") else choice == "开启"), board
 
 
-def _reset_example(mode, size, election, practice=None):
+def _reset_example(mode, size, election, practice=None, board=None):
     ss = st.session_state
-    ss.club_examples[mode] = _demo(mode, size, election, practice)
-    ss.setdefault("club_sample_settings", {})[mode] = dict(size=size, election=election)
+    ss.club_examples[mode] = _demo(mode, size, election, practice, board)
+    ss.setdefault("club_sample_settings", {})[mode] = dict(size=size, election=election, board=board)
     ss.pop("club_active_example", None)
     ss.pop("club_public_screen", None)
     st.rerun()
@@ -148,20 +148,20 @@ def _example():
         with st.popover("板子", key="club_board_" + (sample[2] if sample else mode)):
             st.caption("重开仅替换当前模式的示例，不影响正式对局。")
             with st.form("sample_config_" + mode):
-                size, election = _settings("sample_" + mode, ss.get("club_sample_settings", {}).get(mode))
+                size, election, board = _settings("sample_" + mode, ss.get("club_sample_settings", {}).get(mode))
                 role = None
                 if mode == "auto":
-                    options = ["全流程体验", *dict.fromkeys(roles_for(12))]
+                    options = ["全流程体验", *dict.fromkeys(roles_for(12) + roles_for(12, MECHANICAL))]
                     current = sample[1].get("练习") if sample else None
                     choice = st.selectbox("指定身份体验", options, index=options.index(current) if current else 0,
                                           key="club_practice_role")
                     role = None if choice == options[0] else choice
-                    st.caption("指定身份后固定在 01 号，其他人由系统模拟。守卫仅限 11、12 人。")
+                    st.caption("指定身份固定在 01 号，其余座位由系统模拟。机械狼和通灵师请选对应的 12 人板。")
                 if st.form_submit_button("按此配置重开示例"):
-                    if role and role not in roles_for(size):
-                        st.warning("这套板子没有守卫，请改选 11 人或 12 人。")
+                    if role and role not in roles_for(size, board):
+                        st.warning(f"这套板子没有{role}，请换身份或板子。")
                     else:
-                        _reset_example(mode, size, election, role)
+                        _reset_example(mode, size, election, role, board)
     if mode not in ss.club_examples:
         ss.club_examples[mode] = _demo(mode)
     club, people, eid = ss.club_examples[mode]
@@ -341,6 +341,7 @@ def _entry(club):
             open_example("auto")
         if st.button("体验电子牌真人法官", width="stretch"):
             open_example("digital")
+    rules_button("entry")
     _blank_judge()
 
 
@@ -441,18 +442,20 @@ def _delegation(club, who, data):
 
 def _publish(club, who, *, expanded=False):
     with st.expander("发布新活动", expanded=expanded):
+        rules_button("publish")
         if who.name:
             st.caption("发起活动不占名额。想上桌或当法官，发布后再报名。自动场发起人也可以组织开局。")
         with st.form("club_create", clear_on_submit=True):
             mode = st.selectbox("主持模式", list(MODES), format_func=MODES.get, key="club_new_mode")
-            size, election = _settings("club_publish", title="预计玩家人数")
+            size, election, board = _settings("club_publish", title="预计玩家人数")
             st.caption("真人法官另计 1 人。锁定名单前可按到场人数调整。")
             day = st.date_input("日期（北京时间）", _next_day())
             hour = st.time_input("开场时间", time(18, 30))
             place = st.text_input("集合地点", placeholder="桌游社或群内约定地点", max_chars=48)
             st.caption("时间和地点全群可见，请勿填写私人住址或联系方式。")
             if st.form_submit_button("发布活动", type="primary", width="stretch"):
-                eid = club.create(who, f"{day} {hour:%H:%M}", place.strip(), mode=mode, size=size, election=election)
+                eid = club.create(who, f"{day} {hour:%H:%M}", place.strip(), mode=mode, size=size,
+                                  election=election, board=board)
                 st.session_state.club_last_meet = eid
                 _notice("活动已发布，群友可从固定入口报名。")
 
@@ -567,7 +570,7 @@ def _share(event, demo):
     with st.expander("分享本局到群里"):
         st.caption("复制到微信群，最新人数以报名页为准。")
         st.code(
-            f"🐺 {_when(event)} · {board_name(capacity)} · {race} · {MODES[mode]}\n"
+            f"🐺 {_when(event)} · {board_name(capacity, event.get('board'))} · {race} · {MODES[mode]}\n"
             f"{event['place']}\n已报 {size}/{capacity}，{vacancy}，{host}\n"
             "报名、候补和取消都用这个链接。首次注册请用群里分享的邀请码。\n"
             + ("【示例 · 不对外招募】" if demo else CLUB_URL),
@@ -630,7 +633,7 @@ def _meet(club, who, data, demo):
     # Attendance order is separate from the later on-site seat selection.
     progress = "".join('<i class="filled"></i>' if n < count else "<i></i>" for n in range(size))
     st.html(
-        f'<div class="c-meet"><div><small>{tag}</small><small>{cards} · {board_name(size)} · {race}</small></div>'
+        f'<div class="c-meet"><div><small>{tag}</small><small>{cards} · {board_name(size, e.get("board"))} · {race}</small></div>'
         f'<b>{escape(_when(e))}</b><span>{escape(e["place"])}</span></div>'
     )
     with st.container(border=True, key="club_signup_card"):
@@ -673,6 +676,7 @@ def _meet(club, who, data, demo):
         )
     heading = "到场名单" if active else "报名名单"
     st.html(f'<div class="c-meta"><b>{heading}</b><span>{equipment}</span></div>')
+    rules_button("meet_" + eid, size, e.get("board"), e.get("election", True))
     _roster(players, who.name, size=size)
     if not active:
         others = _line("候补", "、".join(q[size:])) if q[size:] else ""
@@ -709,6 +713,7 @@ def _digital_table(club, who, eid, e, demo):
             return
     with st.container(key="club_play"):
         render_table(club, who, eid, e, demo)
+        rules_button("table_" + eid, len(e["roster"]), e.get("board"), e.get("election", True))
 
 
 def _reopen_digital(club, who, eid, e):
@@ -774,11 +779,11 @@ def _manage_event(club, who, eid, e):
             current = e.get("mode", "paper")
             mode_key = f"club_mode_{eid}_" + _snapshot(e)
             with st.form(mode_key + "_rules"):
-                size, election = _settings(mode_key, e, title="预计玩家人数")
+                size, election, board = _settings(mode_key, e, title="预计玩家人数")
                 st.caption("按原报名顺序重新划分正选和候补。")
                 if st.form_submit_button("保存人数和竞选设置", width="stretch"):
-                    club.configure(who, eid, size, election, previous=e)
-                    _notice("已更新人数和警长竞选设置。")
+                    club.configure(who, eid, size, election, previous=e, board=board)
+                    _notice("已更新人数、板子和警长竞选设置。")
             mode = st.selectbox("切换主持模式", list(MODES), index=list(MODES).index(current),
                                 format_func=MODES.get, key=mode_key)
             if mode != current:
@@ -868,7 +873,7 @@ def _judge_panel(club, who, eid, e):
         st.html(_line("本场", _when(e) + " · " + e["place"]))
     if e["status"] == "报名中":
         st.subheader("核对到场玩家")
-        size, election = _settings("club_final_" + context, e, title="实际玩家人数")
+        size, election, board = _settings("club_final_" + context, e, title="实际玩家人数")
         st.caption(("4 狼双爆吞警徽" if size == 12 else "单爆吞警徽") if election else "天亮公布死讯，不竞选警长")
         if "mode" in e:
             st.info("电子牌需每人一部联网手机。断线可重登，云端重启需作废重开。发牌后不能直接换人。")
@@ -886,9 +891,11 @@ def _judge_panel(club, who, eid, e):
             disabled=len(roster) != size,
             width="stretch",
         ):
-            club.start(who, eid, roster, previous=e, size=size, election=election)
+            club.start(who, eid, roster, previous=e, size=size, election=election, board=board)
             if "mode" in e:
                 _notice("名单已锁定。请大家刷新「约局」，点击「进入电子牌桌」选座。")
+            if board == MECHANICAL:
+                _notice("名单已锁定。发实体牌后，请法官私下登记全部身份再开始首夜。")
             _notice("名单已锁定。发实体牌后，按夜间口令逐个登记身份。")
         return
     report = None
@@ -910,7 +917,7 @@ def _judge_panel(club, who, eid, e):
                 return
         else:
             seed = dict(event_id=eid, judge=who.name, players=e["roster"],
-                        board=board_name(len(e["roster"])), election=e.get("election", True))
+                        board=board_name(len(e["roster"]), e.get("board")), election=e.get("election", True))
             st.caption("夜间行动只存在法官设备，结算后请核对。")
             report = judge_widget(seed, "club_judge_" + context)
             with st.expander("离线主持 · 下载本局助手"):
@@ -940,6 +947,7 @@ def _recap(data):
         return
     report = data["reports"][eid]
     st.html(_line("本场", data["events"][eid]["when"] + " · " + report["board"]))
+    rules_button("recap_" + eid, len(report["players"]), report["board"], report.get("election", True))
     _show_report(report)
     with st.expander("复制本局文字战报"):
         st.code(battle_text(report), language=None, wrap_lines=True)
@@ -963,16 +971,18 @@ def _stats(data, who):
         for k, r in data["reports"].items()
         if year == "全部年份" or data["events"][k]["when"].startswith(year)
     ]
-    sizes = sorted({len(r["players"]) for r in selected})
-    if len(sizes) > 1:
-        size = st.selectbox("按板子筛选", [None, *sizes], format_func=lambda n: _board_label(n) if n else "全部板子")
-        if size:
-            selected = [r for r in selected if len(r["players"]) == size]
+    presets = sorted({(len(r["players"]), r["board"]) for r in selected})
+    preset = presets[0]
+    if len(presets) > 1:
+        preset = st.selectbox("按板子筛选", [None, *presets],
+                              format_func=lambda c: _board_label(*c) if c else "全部板子")
+        if preset:
+            selected = [r for r in selected if (len(r["players"]), r["board"]) == preset]
     stats = statistics(selected)
     _banner(
         f'{year} · {stats["games"]} 局',
         f'好人 {stats["wins"]["好人"]} 胜　狼人 {stats["wins"]["狼人"]} 胜',
-        "全群战绩　/　" + (_board_label(len(selected[0]["players"])) if len({len(r['players']) for r in selected}) == 1 else "全部板子"),
+        "全群战绩　/　" + (_board_label(*preset) if preset else "全部板子"),
     )
     if who.name and who.name not in stats["players"]:
         st.caption("这一时段还没有你的对局记录，可以查看其他成员的战绩。")

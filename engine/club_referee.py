@@ -10,6 +10,7 @@ from math import ceil
 from random import randint
 
 from engine.club_boards import roles_for
+from engine.club_mechanical import MechanicalWolf, Medium, settle as settle_mechanical
 from engine.game_engine import GameEngine
 from engine.roles import create_role
 
@@ -22,6 +23,15 @@ _NIGHT = {
     "witch": ("女巫", 18, "狼人请闭眼。女巫请睁眼，确认是否使用药剂。"),
     "seer": ("预言家", 15, "女巫请闭眼。预言家请睁眼，选择查验对象并查看结果。"),
     "hunter": ("猎人", 10, "预言家请闭眼。猎人请睁眼，查看开枪状态。"),
+}
+_MECHANICAL_NIGHT = {
+    "guard": _NIGHT["guard"],
+    "wolf": _NIGHT["wolf"],
+    "mechanic": ("机械狼", 24, "狼人请闭眼。机械狼请睁眼，确认状态并行动。"),
+    "witch": ("女巫", 18, "机械狼请闭眼。女巫请睁眼，确认是否使用药剂。"),
+    "medium": ("通灵师", 15, "女巫请闭眼。通灵师请睁眼，选择查验对象并查看结果。"),
+    "hunter": ("猎人", 10, "通灵师请闭眼。猎人请睁眼，查看开枪状态。"),
+    "mechanic_gun": ("机械狼", 10, "猎人请闭眼。机械狼请睁眼，确认开枪状态。"),
 }
 _ELECTION = {"join", "election_speech", "withdraw", "election_pk"}
 _DISCUSSION = {"order", "speech", "recommend", "exile_pk"}
@@ -62,17 +72,23 @@ class Referee:
     counts and terminal checks. No prompts, model calls or online game saves.
     """
 
-    def __init__(self, roles, now, *, election=True, night_spacing=False):
+    def __init__(self, roles, now, *, election=True, night_spacing=False, board=None):
         if (not isinstance(roles, (list, tuple)) or not all(type(r) is str for r in roles)
-                or Counter(roles) != Counter(roles_for(len(roles))) or type(election) is not bool):
+                or Counter(roles) != Counter(roles_for(len(roles), board)) or type(election) is not bool):
             raise ValueError("请核对自动法官的身份配置与警长设置。")
         g = self._game = _ClubGame(None, memory_only=True)
         self._seats = range(1, len(roles) + 1)
         # The table has already dealt in seat order. setup() would reshuffle.
         g.players = {s: {"role": r, "alive": True} for s, r in enumerate(roles, 1)}
-        g.roles = {s: create_role(roles[s-1], s) for s in self._seats}
+        local = {"通灵师": Medium, "机械狼": MechanicalWolf}
+        g.roles = {s: local[r](s) if r in local else create_role(r, s) for s, r in enumerate(roles, 1)}
         g.role_seats = {r: s for s, r in enumerate(roles, 1) if r not in ("狼人", "平民")}
-        g.wolves = [s for s in self._seats if g.roles[s].camp == "狼人"]
+        # The pack is a visibility/action group. Victory uses the actual camp.
+        g.wolves = [s for s in self._seats if roles[s-1] == "狼人"]
+        self._wolf_count = sum(role.camp == "狼人" for role in g.roles.values())
+        self._mechanic = g.roles.get(g.role_seats.get("机械狼"))
+        self._night_roles = _MECHANICAL_NIGHT if self._mechanic else _NIGHT
+        self._seer = g.role_seats["通灵师" if self._mechanic else "预言家"]
         g.published_alive = dict.fromkeys(self._seats, True)
         self.timeline = []
         self._public = []
@@ -140,13 +156,15 @@ class Referee:
 
     def _night_step(self, phase, now):
         g = self._game
-        role, seconds, prompt = _NIGHT[phase]
+        role, seconds, prompt = self._night_roles[phase]
         self._note_start = {s: len(self._private[s]) for s in self._seats}
         alive = self._alive()
         if phase == "wolf":
             if "守卫" not in g.role_seats:
                 prompt = "天黑请闭眼。狼人请睁眼，相互确认并决定刀口。"
             required = [s for s in g.wolves if s in alive or s == self._last_wolf]
+            if self._mechanic:
+                self._mechanic.has_knife = not required
             for s in required:
                 if s == self._last_wolf:
                     self._private[s].append("自爆后，你仍可参与本夜最后一次狼队讨论与落刀。")
@@ -156,17 +174,22 @@ class Referee:
             required = [actor] if actor in alive else []
             if phase == "guard" and required:
                 self._previous_guard = g.roles[actor].last_guarded
-            if phase == "hunter" and required:
+            if phase == "mechanic" and required:
+                status = "已继承狼刀" if self._mechanic.has_knife else "尚未继承狼刀"
+                self._private[actor].append(f"第{g.day}夜 · 你{status}。")
+            if phase == "mechanic_gun" and self._mechanic.learned != "猎人":
+                required = []
+            if phase in ("hunter", "mechanic_gun") and required:
                 status = "具备开枪能力" if self._can_shoot(actor) else "不能开枪"
                 self._private[actor].append(f"第{g.day}夜 · 你{status}。")
             if phase == "witch" and required:
                 witch = g.roles[actor]
                 if not witch.antidote_available and not witch.poison_available:
                     required = []
-                kill = self._rescuable(actor)
+                kills = self._rescuable(actor)
                 if witch.antidote_available:
-                    if kill:
-                        self._private[actor].append(f"第{g.day}夜 · 刀口为{kill}号。两瓶药本夜最多用一瓶。")
+                    if kills:
+                        self._private[actor].append(f"第{g.day}夜 · 刀口为{_numbers(kills)}。两瓶药本夜最多用一瓶。")
                     else:
                         self._private[actor].append(f"第{g.day}夜 · 今晚没有可救的目标。仅首夜可以自救。")
                 else:
@@ -174,29 +197,33 @@ class Referee:
         if self._night_spacing:
             # Cover one 1.5s poll, the eye-closing clip (including the initial
             # howl at nightfall) and a full 3s gap. Preserve the action window.
-            now += (9 if prompt.startswith("天黑") else 7) + 6 * len(self._news)
+            # The two new closing calls are over 2.5 s long.
+            handoff = 8 if self._mechanic and phase in ("witch", "hunter") else 7
+            now += (9 if prompt.startswith("天黑") else handoff) + 6 * len(self._news)
         self._enter(now, phase, f"第{g.day}夜 · {role}", prompt, required, seconds=seconds)
 
     def closing(self, now):
-        return self.phase == "closing" or (self.phase in _NIGHT and now < self._started)
+        return self.phase == "closing" or (self.phase in self._night_roles and now < self._started)
 
     def _can_shoot(self, hunter):
         g = self._game
         cause = "poison" if g.night.get("witch_poison") == hunter else "wolf"
+        if self._mechanic:
+            cause = settle_mechanical(g.night).get(hunter, "wolf")
         return g.roles[hunter].has_death_action(g, cause)
 
     def _rescuable(self, witch):
         """The witch only sees a knife target she may legally save."""
         g = self._game
-        kill = g.night.get("wolf_kill")
-        if g.roles[witch].antidote_available and (kill != witch or g.day == 1):
-            return kill
-        return None
+        if not g.roles[witch].antidote_available:
+            return []
+        return sorted(target for target in (g.night.get("wolf_kill"), g.night.get("pierce"))
+                      if target and (target != witch or g.day == 1))
 
     def _role_info(self, seat):
         """Return fresh, seat-scoped night details, never an engine-owned collection."""
         phase, g = self.phase, self._game
-        if not seat or phase not in _NIGHT:
+        if not seat or phase not in self._night_roles:
             return None
         if phase == "wolf":
             if seat not in self._required:
@@ -205,19 +232,25 @@ class Referee:
                       for s in g.wolves]
             return {"kind": phase, "wolves": wolves, "total": len(wolves),
                     "alive": sum(w["alive"] for w in wolves)}
-        if seat != g.role_seats[_NIGHT[phase][0]] or not g.players[seat]["alive"]:
+        if seat != g.role_seats[self._night_roles[phase][0]] or not g.players[seat]["alive"]:
             return None
+        if phase == "mechanic":
+            return self._mechanic.info()
         if phase == "guard":
             return {"kind": phase, "previous": (self._previous_guard or 0) if g.day > 1 else None}
         if phase == "witch":
             witch = g.roles[seat]
-            return {"kind": phase, "antidote": witch.antidote_available, "poison": witch.poison_available,
-                    "kill": self._rescuable(seat)}
-        if phase == "seer":
-            return {"kind": phase, "checks": [{"round": day, "target": target, "camp": camp}
-                                              for day, target, camp in self._inspections]}
-        if phase == "hunter":
-            return {"kind": phase, "canShoot": self._can_shoot(seat)}
+            kills = self._rescuable(seat)
+            info = {"kind": phase, "antidote": witch.antidote_available, "poison": witch.poison_available,
+                    "kill": kills[0] if kills else None}
+            if self._mechanic:
+                info["kills"] = kills
+            return info
+        if phase in ("seer", "medium"):
+            return {"kind": "seer", "checks": [{"round": day, "target": target, "camp": camp}
+                                                for day, target, camp in self._inspections]}
+        if phase in ("hunter", "mechanic_gun") and seat in self._required:
+            return {"kind": "hunter", "canShoot": self._can_shoot(seat)}
 
     def _submitted(self, seat):
         # A single seat acts for the pack. Keep only the real submitter in the audit.
@@ -235,25 +268,27 @@ class Referee:
         if seat not in self._required or self._submitted(seat):
             return buttons
         others = [s for s in alive if s != seat]
+        if phase == "mechanic":
+            return self._mechanic_actions(alive, others)
         if phase == "guard":
             valid = [s for s in alive if s != g.roles[seat].last_guarded]
             return [_action("guard", "确认守护", _targets(valid, "空守"))]
         if phase == "wolf":
             buttons.append(_action("wolf", "确认落刀", _targets(alive, "空刀")))
         elif phase == "witch":
-            kill = self._rescuable(seat)
+            kills = self._rescuable(seat)
             witch = g.roles[seat]
-            if kill:
-                buttons.append(_action("antidote", "使用解药", [(kill, f"救{kill}号")]))
+            if kills:
+                buttons.append(_action("antidote", "使用解药", [(kill, f"救{kill}号") for kill in kills]))
             if witch.poison_available:
                 buttons.append(_action("poison", "使用毒药", _targets(others)))
             buttons.append(_action("skip", "今晚不用药"))
-        elif phase == "seer":
+        elif phase in ("seer", "medium"):
             if "seer_check" in g.night:
                 buttons.append(_action("ack_seer", "已知晓，结束查验"))
             else:
                 buttons.append(_action("seer", "确认查验", _targets(others)))
-        elif phase == "hunter":
+        elif phase in ("hunter", "mechanic_gun"):
             buttons.append(_action("ack_hunter", "已知晓，结束查看"))
         elif phase == "join":
             buttons.insert(0, _action("join", "确认上警选择", [(1, "上警"), (0, "不上警")]))
@@ -277,6 +312,28 @@ class Referee:
             buttons.insert(0, _action("recommend", "提交归票建议", _targets(others, "不归票")))
         return buttons
 
+    def _mechanic_actions(self, alive, others):
+        m, g = self._mechanic, self._game
+        action = m.next_action(g)
+        if action == "mechanic_kill":
+            return [_action(action, "确认落刀", _targets(alive, "空刀"))]
+        if action == "learn":
+            return [_action(action, "确认学习", _targets(others, "暂不学习"))]
+        if action == "ack_learn":
+            return [_action(action, "已知晓，结束学习")]
+        if action == "guard":
+            return [_action(action, "确认守护", _targets([s for s in alive if s != m.last_guarded], "空守"))]
+        if action == "poison":
+            return [_action(action, "使用毒药", _targets(others)), _action("skip", "今晚不用药")]
+        if action == "seer":
+            return [_action(action, "确认查验", _targets(others))]
+        if action == "ack_seer":
+            return [_action(action, "已知晓，结束查验")]
+        if action == "pierce":
+            targets = [s for s in alive if s != g.night["wolf_kill"]]
+            return [_action(action, "确认破盾刀", _targets(targets, "保留破盾刀"))]
+        return [_action("ack_mechanic", "已知晓，结束行动")]
+
     def view(self, seat, now):
         if seat is not None:
             self._seat(seat)
@@ -285,22 +342,29 @@ class Referee:
         # Project only information already disclosed to this seat. The current
         # cue must not contain an earlier role action or a previous night's news.
         notes, marks, result = [], {}, None
-        if seat and self.phase in _NIGHT:
+        if seat and self.phase in self._night_roles:
             offset = getattr(self, "_note_start", {}).get(seat, len(private))
             notes = private[offset:]
             if self.phase == "wolf" and seat in self._required:
                 marks = {s: "狼队" for s in self._required if s != seat}
                 if self._answers:
                     result = {"kind": "wolf", "target": g.night["wolf_kill"] or 0}
-            if seat in self._required and self.phase in ("seer", "hunter"):
+            if seat in self._required and self.phase in ("seer", "medium", "hunter", "mechanic_gun"):
                 if self._submitted(seat):
                     notes = []
-                elif self.phase == "hunter":
+                elif self.phase in ("hunter", "mechanic_gun"):
                     result = {"kind": "hunter", "canShoot": self._can_shoot(seat)}
                 elif "seer_check" in g.night:
                     target, camp = g.night["seer_check"]
                     result = {"kind": "seer", "target": target, "camp": camp}
-        if seat and self._game.role_seats["预言家"] == seat:
+            if self.phase == "mechanic" and seat in self._required and not self._submitted(seat):
+                if "learn_target" in g.night:
+                    result = dict(kind="learn", target=g.night["learn_target"], role=self._mechanic.learned)
+                elif "mechanic_check" in g.night:
+                    target, identity = g.night["mechanic_check"]
+                    result = dict(kind="seer", target=target, camp=identity)
+                marks = {target: identity for _, target, identity in self._mechanic.checks}
+        if seat == self._seer:
             marks = {target: camp for _, target, camp in self._inspections}
         progress = None
         if self.phase in _PROGRESS:
@@ -316,7 +380,7 @@ class Referee:
             "result": None if covered else result, "role_info": None if covered else self._role_info(seat),
             "turn": self.turn, "phase": "closing" if covered else self.phase,
             "title": "请闭眼" if covered else self.title, "prompt": self.prompt,
-            "round": g.day, "night": covered or self.phase in _NIGHT, "speaker": self.speaker,
+            "round": g.day, "night": covered or self.phase in self._night_roles, "speaker": self.speaker,
             "next_speaker": self._queue[0] if self.phase in _SPEECHES and self._queue else None,
             "progress": progress, "tally": tally,
             "remaining": None if covered or deadline is None else max(0, ceil(deadline - now)),
@@ -342,7 +406,10 @@ class Referee:
         if action == "explode":
             self._explode(seat, now)
             return
-        if self.phase in _NIGHT and action not in ("ack_seer", "ack_hunter"):
+        if self.phase == "mechanic":
+            if not self._mechanic_choice(seat, action, value):
+                return
+        elif self.phase in self._night_roles and action not in ("ack_seer", "ack_hunter"):
             self._night_choice(seat, action, value)
             if action == "seer":
                 # Expose the result on the same turn, even after the minimum
@@ -356,7 +423,7 @@ class Referee:
         self._answers[seat] = value
         # Sample once, only for a valid final night action after the public
         # minimum. Keep this hold separate from the countdown and voice cues.
-        if (self.phase in _NIGHT and not self.fast_demo and now >= self._until
+        if (self.phase in self._night_roles and not self.fast_demo and now >= self._until
                 and all(self._submitted(s) for s in self._required)):
             self._transition_at = max(self._transition_at or now, now + randint(2, 5))
         self.tick(now)
@@ -364,7 +431,7 @@ class Referee:
     def _deadline(self):
         # Keep the original deadline intact when switching demo speed mid-turn.
         # An empty window spans a poll so the cue still reaches the example.
-        if not self.fast_demo or (self.phase not in _NIGHT and self.phase != "death"):
+        if not self.fast_demo or (self.phase not in self._night_roles and self.phase != "death"):
             return self._until
         if self.phase == "wolf" and self._answers:
             return self._wolf_time + 2
@@ -381,13 +448,13 @@ class Referee:
         if self.winner or not all(self._submitted(seat) for seat in self._required):
             return False
         phase = self.phase
-        if phase in _NIGHT or phase == "death":
+        if phase in self._night_roles or phase == "death":
             deadline = self._deadline()
             if deadline is not None and now < deadline:
                 return False
             if not self.fast_demo and self._transition_at is not None and now < self._transition_at:
                 return False
-        if phase in _NIGHT:
+        if phase in self._night_roles:
             self._next_night_step(now)
         elif phase == "join":
             self._after_join(now)
@@ -409,6 +476,43 @@ class Referee:
                 self._publish(f"{self.speaker}号建议放逐{target}号。")
             self._ballot("vote", self._alive(), self._alive(), now)
         return True
+
+    def _mechanic_choice(self, seat, action, value):
+        """Return whether this private step completes the entire mechanical turn."""
+        m, g = self._mechanic, self._game
+        if action.startswith("ack_"):
+            return True
+        if action == "mechanic_kill":
+            g.night["wolf_kill"] = value or None
+            note = f"落刀{value}号" if value else "空刀"
+        elif action == "learn":
+            if value:
+                m.learn(g, value)
+            note = f"学习{value}号，目标身份为{m.learned}" if value else "暂不学习"
+        elif action == "guard":
+            m.last_guarded = g.night["mechanic_guard"] = value or None
+            note = f"守护{value}号" if value else "空守"
+        elif action == "seer":
+            identity = g.players[value]["role"]
+            g.night["mechanic_check"] = (value, identity)
+            m.checks.append((g.day, value, identity))
+            note = f"查验{value}号，结果为{identity}"
+        elif action == "poison":
+            m.poison = False
+            g.night["mechanic_poison"] = value
+            note = f"毒药给{value}号"
+        elif action == "skip":
+            note = "未用药"
+        elif action == "pierce":
+            if value:
+                m.pierce = False
+                g.night["pierce"] = value
+            note = f"破盾刀给{value}号" if value else "保留破盾刀"
+        self._private[seat].append(f"第{g.day}夜 · {note}。")
+        self._record(f"{seat}号机械狼{note}。")
+        if action == "mechanic_kill":
+            return m.next_action(g) is None
+        return action != "seer" and not (action == "learn" and value)
 
     def _night_choice(self, seat, action, value):
         g = self._game
@@ -434,6 +538,10 @@ class Referee:
             note = "未用药"
         else:
             camp = g.roles[value].camp
+            if self.phase == "medium":
+                camp = g.players[value]["role"]
+                if value == self._mechanic.seat and self._mechanic.learned:
+                    camp = self._mechanic.learned
             g.night["seer_check"] = (value, camp)
             self._inspections.append((g.day, value, camp))
             note = f"查验{value}号，结果为{camp}"
@@ -441,22 +549,22 @@ class Referee:
         self._record(f"{seat}号{note}。")
 
     def _next_night_step(self, now):
-        g = self._game
         if self.phase == "wolf":
             self._last_wolf = None
-        if self.phase != "hunter":
-            order = list(_NIGHT)
+        order = list(self._night_roles)
+        if self.phase != order[-1]:
             self._night_step(order[order.index(self.phase) + 1], now)
             return
+        close = self._night_roles[self.phase][0] + "请闭眼。"
         if self._night_spacing:
-            self._enter(now, "closing", "请闭眼", "猎人请闭眼。", seconds=7)
+            self._enter(now, "closing", "请闭眼", close, seconds=8 if self._mechanic else 7)
             return
-        self._news.append("猎人请闭眼。天亮了，请大家睁眼。")
+        self._news.append(close + "天亮了，请大家睁眼。")
         self._settle_dawn(now)
 
     def _settle_dawn(self, now):
         g = self._game
-        self._deaths = g.settle_night()
+        self._deaths = settle_mechanical(g.night) if self._mechanic else g.settle_night()
         self._record("夜间结算，" + (_numbers(sorted(self._deaths)) + "出局。" if self._deaths else "平安夜。"))
         # Election days keep even the night's victims eligible until the result
         # is public. Check terminal batches first, before hunter or last words.
@@ -615,23 +723,33 @@ class Referee:
     def _death_window(self, now):
         # Always show the same neutral phase, even for non-hunters and poisoned
         # hunters. Not shooting never publishes the dying player's identity.
-        hunter = self._game.role_seats["猎人"]
         deaths = {self._exiled: "vote"} if self._exiled else self._deaths
-        may_shoot = (hunter in deaths and
-                     self._game.roles[hunter].has_death_action(self._game, deaths[hunter]))
+        self._pending_guns = [s for s in sorted(deaths)
+                              if self._game.roles[s].has_death_action(self._game, deaths[s])]
+        self._next_gun(now)
+
+    def _next_gun(self, now):
+        shooter = [self._pending_guns.pop(0)] if self._pending_guns else []
         self._enter(now, "death", "出局结算", "请出局玩家查看手机，其他玩家稍候。",
-                    [hunter] if may_shoot else [], seconds=14)
+                    shooter, seconds=14)
 
     def _after_shot(self, now):
-        hunter = self._game.role_seats["猎人"]
+        hunter = self._required[0] if self._required else None
         target = self._answers.get(hunter)
         if target:
             self._remove([target])
-            self._publish(f"{hunter}号猎人开枪，{target}号出局。")
+            label = "" if self._mechanic else "猎人"
+            self._publish(f"{hunter}号{label}开枪，{target}号出局。")
             if self._end_if_won(now):
                 return
+            if self._mechanic and self._game.roles[target].has_death_action(self._game, "shot"):
+                self._pending_guns.append(target)
         elif self._required:
-            self._record(f"{hunter}号猎人未开枪。")
+            self._record(f"{hunter}号{self._game.players[hunter]['role']}未开枪。")
+        # Every shot on a two-gun board gets the same public response window.
+        if self._pending_guns or (target and self._mechanic):
+            self._next_gun(now)
+            return
         words = sorted(s for s in self._deaths if s != self._last_wolf)
         if not self._exiled and self._game.day == 1 and words:
             self._speeches("last_words", words, now)
@@ -641,7 +759,7 @@ class Referee:
     def _badge_or_continue(self, now):
         sheriff = self._game.sheriff
         if self._last_wolf and self._election:
-            if len(self._game.wolves) == 4 and self._election == "first":
+            if self._wolf_count == 4 and self._election == "first":
                 self._election = "resumed"
                 self._publish("警长竞选顺延至明天。")
             else:

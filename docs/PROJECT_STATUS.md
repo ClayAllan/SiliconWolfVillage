@@ -2,11 +2,13 @@
 
 > Snapshot date: 2026-12-28 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `1de720c94e539836e82019137719edc7b0297563`
+> Main SHA at snapshot: `46615a1280334b2e1ccabfc5fc9c4bcf907070f5`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
+
+- [#122](https://github.com/ClayAllan/SiliconWolfVillage/pull/122) shipped mobile results, recorded seat calls and three-second handovers. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52350998174) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52351372315) passed. [Hosted example](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8159272429) verified the new audio, timing and recap after one Owner-authorized reboot.
 
 - [#121](https://github.com/ClayAllan/SiliconWolfVillage/pull/121) shipped breaks, private cues and role practice. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52177472024), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52177723565) and [hosted example evidence](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8131507948) cover that release.
 
@@ -118,7 +120,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 5. Next actions
 
-1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). Verify DEC-021 handovers, mobile results and Mandarin seat calls in the hosted example after merge. WeChat, screen wake and table audibility still need group feedback. Next, prepare the mechanical wolf board and rules guide separately. Keep #103 separate.
+1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). DEC-023 authorizes [#123](https://github.com/ClayAllan/SiliconWolfVillage/pull/123) after backup and compatibility checks. Both readers passed the pre-release snapshot. Check the issue for the latest hosted verification and group feedback on provisional rules. Retain the new reader once any mechanical event exists. WeChat, screen wake and table audibility still need group feedback. Keep #103 separate.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.

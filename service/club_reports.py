@@ -39,11 +39,11 @@ def validate_report(report: dict) -> dict:
     size = len(seated)
     if type(report.get("election", True)) is not bool:
         raise ValueError("请核对警长竞选设置。")
-    if type(report["board"]) is not str or report["board"] != board_name(size):
+    if type(report["board"]) is not str:
         raise ValueError("战报板子与本局人数不符。")
     if type(report["winner"]) is not str or report["winner"] not in ("好人", "狼人"):
         raise ValueError("请确认好人或狼人获胜。")
-    roles = Counter(roles_for(size))
+    roles = Counter(roles_for(size, report["board"]))
     auto = report["schema"] == 2
     if auto and report["judge"] is not None:
         raise ValueError("自动法官战报不能指定真人法官。")
@@ -151,7 +151,7 @@ def statistics(reports: list[dict]) -> dict:
         for player in game["players"]:
             member = players[player["name"]]
             role = player["role"]
-            side = "狼人" if role == "狼人" else "好人"
+            side = "狼人" if role in ("狼人", "机械狼") else "好人"
             won = side == winner
             _score(member, won)
             _score(member["sides"][side], won)

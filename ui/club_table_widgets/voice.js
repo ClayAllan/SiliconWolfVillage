@@ -46,6 +46,7 @@ function mount(root) {
   };
   const accentsByClip = {
     guard:"fxGuard", wolf:"fxWolf", witch:"fxWitch", seer:"fxSeer", hunter:"fxHunter",
+    mech:"fxMech", medium:"fxMedium", mechCheck:"fxMech", fire:"gun",
     dawn:"birds", dead:"bell", shoot:"gun", boom:"blast", boomElection:"blast",
   };
   const synth = window.speechSynthesis;
@@ -71,7 +72,7 @@ function mount(root) {
     refresh();
   }
   let data, ctx, bank, loading, bed, spoken, lock, lockPending;
-  let syncing = false, trigger, reminderBank, reminded = false;
+  let syncing = false, trigger, reminderBank, extraBank, reminded = false;
   let requested = false, speechUntil = 0;
   let enabled = false, disposed = false, generation = 0, warned = false, problem = "";
   const active = () => enabled && !syncing && !data.paused && !document.hidden && !disposed;
@@ -136,7 +137,7 @@ function mount(root) {
   // Unlock audio synchronously during the user's tap, then fetch one
   // same-origin sprite. No microphone, remote synthesis or private text.
   async function prepare() {
-    if (bank && ctx.state === "running") return;
+    if (bank && ctx.state === "running" && (!data.mechanical || extraBank)) return;
     if (!data.url) return;
     if (loading) return loading;
     const controller = new AbortController();
@@ -155,11 +156,17 @@ function mount(root) {
     async function load() {
       ctx ??= new (window.AudioContext || window.webkitAudioContext)();
       if (ctx.state !== "running") await ctx.resume();
-      if (bank) return bank;
       if (data.reminderUrl && !reminderBank) {
         decode(data.reminderUrl).then(buffer => { reminderBank = buffer; }).catch(() => {});
       }
-      return decode(data.url);
+      // Only mechanical games fetch the extra sprite. Keep the original
+      // recordings byte-identical and usable independently on classic boards.
+      const [main, extra] = await Promise.all([
+        bank || decode(data.url),
+        data.mechanical && !extraBank && data.extraUrl ? decode(data.extraUrl).catch(() => null) : null,
+      ]);
+      if (extra) extraBank = extra;
+      return main;
     }
     try {
       loading = Promise.race([load(), new Promise((_, reject) => {
@@ -171,9 +178,10 @@ function mount(root) {
   }
   function sound(id, time, volume = 1, loop = false) {
     const reminder = id === "reminder";
-    const [offset, length] = reminder ? [0, reminderBank.duration] : data.clips[id];
+    const extra = data.extraClips?.[id];
+    const [offset, length] = reminder ? [0, reminderBank.duration] : extra || data.clips[id];
     const source = ctx.createBufferSource(), gain = ctx.createGain();
-    source.buffer = reminder ? reminderBank : bank;
+    source.buffer = reminder ? reminderBank : extra ? extraBank : bank;
     source.connect(gain).connect(ctx.destination);
     gain.gain.setValueAtTime(volume, time);
     if (loop) {
@@ -278,14 +286,15 @@ function mount(root) {
     if (!lines.length) { ambience(); refresh(); return; }
     try {
       ambience();
-      if (!bank || ctx.state !== "running") {
+      if (!bank || ctx.state !== "running" || (data.mechanical && !extraBank)) {
         fallback(lines.map(l => l.text).join(""));
         return;
       }
       let t = ctx.currentTime + .04, openAt;
       for (const line of lines) {
         let ids = line.clips;
-        if (!ids.length || ids.some(id => id === "reminder" ? !reminderBank : !data.clips[id])) {
+        if (!ids.length || ids.some(id => id === "reminder" ? !reminderBank :
+            !(data.clips[id] || (extraBank && data.extraClips?.[id])))) {
           if (local()) {
             stop(false);
             if (closing) holdEyes(true);

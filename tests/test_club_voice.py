@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from engine.club_referee import Referee
 from ui.club_table import _voice
-from ui.club_voice import _bank, _FIXED, _NUMBERED, _LEAD, public_cue
+from ui.club_voice import _bank, _mechanical_bank, _FIXED, _NUMBERED, _LEAD, public_cue
 
 
 def cue(prompt, **extra):
@@ -105,6 +105,19 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual([x["clips"] for x in cue("3号狼人自爆。请3号进行遗言，说完请点结束发言。")["lines"]],
                          [["s3", "boomElection"], ["s3", "last"]])
 
+    def test_mechanical_night_uses_public_cues_and_neutral_gun(self):
+        from engine.club_referee import _MECHANICAL_NIGHT
+        for phase, expected in zip(_MECHANICAL_NIGHT.values(), [
+            ["dark", "guard"], ["guardOff", "wolf"], ["wolfOff", "mech"],
+            ["mechOff", "witch"], ["witchOff", "medium"], ["mediumOff", "hunter"],
+            ["hunterOff", "mechCheck"],
+        ], strict=True):
+            lines = cue(phase[2], private=["学习了猎人"], role_info={"learned": "猎人"})["lines"]
+            self.assertEqual([c for line in lines for c in line["clips"]], expected)
+            self.assertNotIn("学习了猎人", str(lines))
+        self.assertEqual(cue("机械狼请闭眼。")["lines"][0]["clips"], ["mechOff"])
+        self.assertEqual(cue("10号开枪，12号出局。")["lines"][0]["clips"], ["s10", "fire", "s12", "out"])
+
     def test_packaged_sound_cues(self):
         audio, clips = _bank()
         self.assertTrue(audio.startswith((b"ID3", b"\xff")))
@@ -116,7 +129,17 @@ class VoiceTests(unittest.TestCase):
         required.update(_LEAD.values())
         required.update({"request", "closing", "rest", "breakDone", "resuming", "resumeDay",
                          "fxGuard", "fxWolf", "fxWitch", "fxSeer", "fxHunter", "bell", "gun", "blast"})
-        self.assertEqual(required, set(clips))
+        more, offsets = _mechanical_bank()
+        self.assertTrue(more.startswith((b"ID3", b"\xff")))
+        self.assertLess(len(more), 240_000)
+        self.assertFalse(set(clips) & set(offsets))
+        self.assertEqual(required | {"fxMech", "fxMedium"}, set(clips) | set(offsets))
+        end = 0
+        for start, duration in sorted(offsets.values()):
+            self.assertGreater(start, end)
+            self.assertGreater(duration, .2)
+            end = start + duration
+        self.assertLess(end, len(more) / 8000)
         for clip in ("closing", "resuming"):
             self.assertLess(clips[clip][1], 5)
         previous_end = 0

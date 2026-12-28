@@ -247,6 +247,16 @@
 - [#121](https://github.com/ClayAllan/SiliconWolfVillage/pull/121) merged as `1de720c94e539836e82019137719edc7b0297563`. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52177472024), [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52177723565) and [hosted checks](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8131507948) apply to that base.
 - The [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up separates archived results from the live polling grid, replaces the twelve seat calls and adds DEC-021 night handovers. Synthetic Chrome checks covered 320–430 px, the last public announcement, refresh, recap navigation, audio timing and local speech fallback. See the issue for release checks. WeChat playback and live group use require separate observation.
 
+### 2026-12-28 UTC — Hosted handovers verified and mechanical board in development
+
+- [#122](https://github.com/ClayAllan/SiliconWolfVillage/pull/122) merged as `46615a1280334b2e1ccabfc5fc9c4bcf907070f5`. [Reviewed](https://github.com/ClayAllan/SiliconWolfVillage/pull/122#issuecomment-8158937327) HEAD `fc14a9d44f63494ee4fe32de8cf485c7c9bbf978`, [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52350226908) and [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52350998174) passed 531 tests per Python 3.11/3.12/3.14 job. [Smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52351372315) passed while the club still showed old assets. After one authorized reboot, the [hosted example](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8159272429) confirmed the audio bytes, 3 s handovers, mobile result and recap.
+- DEC-022 adds a separate 12-seat preset for three hosting modes, practice and public rules. Only new mechanical events need a board field. Keep production writes and deployment separate from synthetic checks. See [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) for review and test evidence.
+
+### 2026-12-28 UTC — Mechanical board release preparation
+
+- [#123](https://github.com/ClayAllan/SiliconWolfVillage/pull/123) code HEAD `d4a9ffbc7ff15319b4482d677ad4c63d2e7afe4e` against `46615a1280334b2e1ccabfc5fc9c4bcf907070f5` passed [551 tests and wheel builds per Python version](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52355991463), [preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52355991474) and [synthetic browser checks](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8159932044).
+- DEC-023 preflight verified encrypted backup recovery, byte equality and identical normalized reads using both revisions, without a production write. Synthetic checks showed old readers reject even cancelled mechanical events. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks final review, merge and deployment evidence.
+
 ## Append new entries
 
 For each meaningful milestone, record:

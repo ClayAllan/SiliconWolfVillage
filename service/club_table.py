@@ -97,8 +97,8 @@ class _Runtime:
         return table if table and table.matches(e) else None
 
 
-def _deal(size):
-    roles = roles_for(size)
+def _deal(size, board=None):
+    roles = roles_for(size, board)
     secrets.SystemRandom().shuffle(roles)
     return roles
 
@@ -113,6 +113,7 @@ class _Table:
         self.mode = e["mode"]
         self.judge = e["judge"]
         self.roster = tuple(e["roster"])
+        self.board = e.get("board")
         self.election = e.get("election", True)
         self.seats = [None] * len(self.roster)
         self.ready = set()
@@ -138,6 +139,7 @@ class _Table:
 
     def matches(self, e):
         return (e.get("round_id") == self.round_id and e.get("status") == "进行中"
+                and e.get("board") == self.board
                 and e.get("election", True) == self.election and e["mode"] == self.mode
                 and tuple(e["roster"]) == self.roster and e["judge"] == self.judge)
 
@@ -266,7 +268,8 @@ class _Table:
             if action == "ready":
                 self.ready.add(seat)
                 if len(self.ready) == len(self.seats):
-                    self.roles = _deal(len(self.seats))
+                    size = len(self.seats)
+                    self.roles = _deal(size) if self.board is None else _deal(size, self.board)
             else:
                 self.ready.remove(seat)
         elif action == "read" and self.stage == "cards":
@@ -274,7 +277,8 @@ class _Table:
             self.read.add(seat)
             if self.mode == "auto" and len(self.read) == len(self.seats):
                 from engine.club_referee import Referee
-                self.game = Referee(self.roles.copy(), self.time(), election=self.election, night_spacing=True)
+                self.game = Referee(self.roles.copy(), self.time(), election=self.election, night_spacing=True,
+                                    board=self.board)
                 self.game.fast_demo = self.fast_demo
         elif action.startswith("game:") and self.stage == "playing":
             self.game.act(seat, action[5:], value, self.time())
@@ -315,7 +319,8 @@ def _archive(club, who, eid, table):
         _require(table.matches(event) and table.mode == "auto" and table.stage == "ended")
         if who.name not in table.roster and not controller(data, who, event):
             raise PermissionError("已无本场访问权限。")
-        report = validate_report(dict(schema=2, event_id=eid, judge=None, board=board_name(len(table.seats)),
+        report = validate_report(dict(schema=2, event_id=eid, judge=None,
+                                      board=board_name(len(table.seats), table.board),
                                       election=table.election,
                                       players=table.players(), winner=table.game.winner,
                                       timeline=_report_lines(table.game.timeline)))
@@ -382,7 +387,9 @@ def table_view(club, who, eid, rid, public=False):
                                        requested=False, can_request=False))
         if not table:
             data = club.tables.read(club)
-            result["seats"] = [None] * data["events"].get(eid, {}).get("size", 12)
+            event = data["events"].get(eid, {})
+            result["seats"] = [None] * event.get("size", 12)
+            result["board"] = event.get("board")
             report = data.get("reports", {}).get(eid)
             if stage == "closed" and report and report["schema"] == 2:
                 winner = report["winner"]
@@ -397,7 +404,8 @@ def table_view(club, who, eid, rid, public=False):
         table.tick()
         seat = None if public else table.seat(who.name)
         paused = table.pause_at is not None
-        result.update(stage=table.stage, mode=table.mode, seats=table.seats.copy(), ready=sorted(table.ready),
+        result.update(stage=table.stage, mode=table.mode, board=table.board,
+                      seats=table.seats.copy(), ready=sorted(table.ready),
                       read=sorted(table.read), seat=seat, controller=admin and not public,
                       role=table.roles[seat - 1] if seat and table.roles and not paused else None,
                       paused=paused, token="" if public else table.token(who.name, admin),
@@ -442,7 +450,7 @@ def judge_seed(club, who, eid, rid):
         table, _, stage = _access(club, who, eid, rid)
         if stage != "judge" or not table or table.mode != "digital" or table.judge != who.name:
             raise PermissionError("需要本场真人法官身份和全员看牌确认。")
-        return dict(event_id=eid, judge=who.name, board=board_name(len(table.seats)),
+        return dict(event_id=eid, judge=who.name, board=board_name(len(table.seats), table.board),
                     election=table.election, round_id=rid, players=table.seats.copy(), roles=table.roles.copy())
 
 
