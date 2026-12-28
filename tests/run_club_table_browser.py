@@ -403,6 +403,33 @@ def exercise_seat_speech(browser):
     page.wait_for_function("spoken[0] === '天亮了，请大家睁眼。昨夜出局的是十二号。'", timeout=5500)
     page.evaluate("utterance.onend()")
     assert page.evaluate("spoken[0]") == "请十二号进行遗言。"
+    # A late failure loading the recorded close must preserve the report
+    # received during decoding, even if the local voice starts a turn later.
+    page.evaluate("""() => {
+        window.AudioContext = class {
+            state = "running";
+            decodeAudioData() {
+                return new Promise((resolve, reject) => { window.failDecode = reject; });
+            }
+        };
+        renderVoice({parentElement:document.body, data:{turn:7, url:"data:audio/mpeg;base64,AA==",
+            lines:[{text:"机械狼请闭眼。", clips:["mechOff"]}]}});
+    }""")
+    page.wait_for_function("!!window.failDecode")
+    page.evaluate("""() => {
+        renderVoice({parentElement:document.body, data:{turn:8,
+            lines:[{text:"昨夜是平安夜。", clips:["safe"]}]}});
+        failDecode();
+    }""")
+    page.wait_for_function("spoken[0] === '机械狼请闭眼。'")
+    page.evaluate("""() => {
+        renderVoice({parentElement:document.body, data:{turn:9,
+            lines:[{text:"请8号发言。", clips:["s8","speak"]}]}});
+        utterance.onend();
+    }""")
+    page.wait_for_function("spoken[0] === '昨夜是平安夜。'", timeout=5500)
+    page.evaluate("utterance.onend()")
+    assert page.evaluate("spoken[0]") == "请八号发言。"
     page.close()
 
 

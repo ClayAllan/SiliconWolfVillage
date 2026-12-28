@@ -307,11 +307,14 @@ function mount(root) {
     morning = report >= 0;
     const closing = lines.some(line => line.text.includes("请闭眼。"));
     function speakLocally() {
-      const pending = nextTurn;
+      // Decoding can fail after the next turn arrived. Changing playback
+      // method for this cue must not discard the waiting public result.
+      const pending = nextTurn, queued = following;
       stop(false);
       const localToken = generation;
       morning = report >= 0;
       nextTurn = pending;
+      following = queued;
       if (closing) holdEyes(true);
       const text = lines.map(l => l.text);
       if (!morning) return fallback(text.join(""));
