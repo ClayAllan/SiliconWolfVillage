@@ -98,7 +98,9 @@ class ClubUITest(TestCase):
         self.assertEqual(demo_focus(club, eid, rid), 1)
         view = table_view(club, options[1], eid, rid)
         table_action(club, options[1], eid, rid, view["token"], "read")
-        self.assertEqual(demo_focus(club, eid, rid), 4)
+        self.assertIsNone(demo_focus(club, eid, rid))
+        with patch("service.club_table.monotonic", return_value=club.tables.tables[eid].time() + 10):
+            self.assertEqual(demo_focus(club, eid, rid), 4)
         self.assertFalse(table_view(club, options[4], eid, rid)["game"]["submitted"])
         self.assertIsNone(demo_focus(club, eid, "a previous round"))
         with patch.object(club, "store", object()), self.assertRaises(PermissionError):

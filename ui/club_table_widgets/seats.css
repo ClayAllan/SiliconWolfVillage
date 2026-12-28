@@ -109,7 +109,15 @@
     box-shadow:0 0 22px #ffd98c73,0 0 0 5px #ffd98c10,0 0 0 6px #ffd98c40;margin:8px auto 12px;
 }
 .night .orb {background:none;box-shadow:inset -10px -6px #f8e5b4,0 0 15px #89d0ff1a;transform:rotate(22deg)}
-.village[data-phase=end] .center,.village[data-phase=ended] .center:only-of-type {max-width:320px}
+/* Once archived there are no seat columns. Leave the live and retry grids intact. */
+.village[data-phase=ended] .field:has(.ct-seats:empty) {
+    grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+    height:clamp(270px,52dvh,480px);padding:16px;
+}
+.village[data-phase=ended] .ct-seats:empty + .center {
+    grid-area:1/1;max-width:320px;padding:20px 10px;
+}
+.village[data-phase=ended] .ct-phase h2 {font-size:clamp(25px,7vw,32px);margin:8px 0}
 .village .speaker {height:clamp(58px,17vw,100px);margin:5px auto 9px}
 .village .victory {font-size:42px;color:#ffda85}
 .ct-phase small {color:#b9d6d9;letter-spacing:.1em;font-size:12px}

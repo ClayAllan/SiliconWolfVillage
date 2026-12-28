@@ -244,7 +244,7 @@ class _Table:
                 self._finish_break(now)
                 return
             self.break_phase = "resuming"
-            self.break_until = now + _COVER_SECONDS
+            self.break_until = now + 9  # resume instruction, 3s silence and one poll
         self.epoch += 1
 
     def apply(self, name, admin, action, value):
@@ -274,7 +274,7 @@ class _Table:
             self.read.add(seat)
             if self.mode == "auto" and len(self.read) == len(self.seats):
                 from engine.club_referee import Referee
-                self.game = Referee(self.roles.copy(), self.time(), election=self.election)
+                self.game = Referee(self.roles.copy(), self.time(), election=self.election, night_spacing=True)
                 self.game.fast_demo = self.fast_demo
         elif action.startswith("game:") and self.stage == "playing":
             self.game.act(seat, action[5:], value, self.time())
@@ -406,6 +406,8 @@ def table_view(club, who, eid, rid, public=False):
             # Discard all role-specific actions, signals and old private messages
             # while the phone is on the rest screen, including on reconnection.
             result["game"] = copy.deepcopy(table.game.view(None if paused else seat, table.time()))
+            if result["game"]["phase"] == "closing":
+                result["role"] = None
         if table.stage == "ended":
             if not table.error:
                 result["archived"] = _archive(club, who, eid, table)

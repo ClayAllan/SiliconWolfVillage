@@ -17,8 +17,8 @@ def exercise(page, url, folder):
     def click(label):
         page.get_by_text(label, exact=True).first.click()
 
-    def check(text):
-        page.get_by_text(text, exact=False).first.wait_for()
+    def check(text, *, timeout=None):
+        page.get_by_text(text, exact=False).first.wait_for(timeout=timeout)
         assert not page.locator("[data-testid=stException]").count()
 
     def shot(label):
@@ -91,7 +91,8 @@ def exercise(page, url, folder):
                 click("确认空刀")
                 check("狼队已行动")
                 shot("practice-wolves")
-                page.locator(".ct-seat.speaking").first.wait_for(timeout=35000)
+                # Fast practice still observes each night handoff, including dawn.
+                page.locator(".ct-seat.speaking").first.wait_for(timeout=65000)
                 if page.locator(".ct-seat.speaking.mine").count():
                     click("结束发言")
                 page.locator(".ct-seat.speaking:not(.mine)").first.wait_for()
@@ -334,13 +335,13 @@ def exercise(page, url, folder):
             # A late acknowledgment must keep both the result and the seat.
             check("等待操作")
             click("已知晓，结束查验")
-            check("第1夜 · 猎人")
+            check("第1夜 · 猎人", timeout=25000)
             check("已知晓，结束查看")
             expect(page.locator(".outcome.hunter strong")).to_have_text("可开枪")
             shot("club-hunter")
             check("等待操作")
             click("已知晓，结束查看")
-            check("确认上警选择")
+            check("确认上警选择", timeout=25000)
             expect(hold).to_contain_text("01 号")
             expect(page.locator(".ballot-meter")).to_contain_text("0 / 12")
             click("设置")

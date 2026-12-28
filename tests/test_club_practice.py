@@ -77,7 +77,7 @@ class PracticeTest(TestCase):
         self.assertEqual(self.view()["game"]["phase"], "wolf")
         self.assertFalse(self.view()["game"]["submitted"])
         self.act("game:wolf", 0)
-        for _ in range(15):
+        for _ in range(25):
             self.now += 3
             practice_step(*self.args, fast=True)
             view = self.view()["game"]
@@ -85,6 +85,11 @@ class PracticeTest(TestCase):
                 break
             if view["speaker"] == 1:
                 self.act("game:speak")
+                # If the learner spoke first, measure the next speaker's
+                # protected window from the actual handover, not one poll later.
+                view = self.view()["game"]
+                if view["phase"] == "speech" and view["speaker"] != 1:
+                    break
         else:
             self.fail("未进入白天")
         self.now += 3
@@ -116,6 +121,7 @@ class PracticeTest(TestCase):
             practice_step(*self.args, fast=True)
             self.assertEqual(self.view()["game"]["result"]["target"], 2)
         self.act("game:ack_seer")
+        self.now += 7
         self.assertEqual(self.view()["game"]["phase"], "hunter")
 
     def test_computers_and_explicit_human_decisions_can_reach_settlement(self):

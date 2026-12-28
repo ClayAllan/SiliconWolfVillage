@@ -94,6 +94,8 @@ def _stage(view, public):
         title, prompt = "已发牌", "请听现场法官口令"
     elif stage == "playing":
         title, prompt = game["title"], game["prompt"]
+        if game["phase"] == "closing":
+            prompt = "请保持闭眼，等待下一条口令"
     elif stage == "paused":
         rest = view.get("break_state", {})
         title = "已暂停"
@@ -249,17 +251,42 @@ def _demo_actor(club, eid, rid, players, practice=None):
     return ss.club_demo_actor
 
 
+def render_table(club, who, eid, event, demo, public=False, *, archived=False):
+    if archived:
+        # Match the live fragment's container so the audio widget survives.
+        # Result navigation belongs to the full page, with no table timer.
+        with st.container():
+            _table_contents(club, who, eid, event, demo, public, archived=True)
+    else:
+        _table_fragment(club, who, eid, event, demo, public)
+
+
 @st.fragment(run_every=1.5)
-def render_table(club, who, eid, event, demo, public=False):
+def _table_fragment(club, who, eid, event, demo, public):
     """Poll the table in memory; the outer event page owns navigation and enrollment."""
+    _table_contents(club, who, eid, event, demo, public, archived=False)
+
+
+def _open_recap(eid, menu):
+    ss = st.session_state
+    ss.pop("club_result", None)
+    ss.pop("club_hosting", None)
+    ss.club_last_recap = eid
+    ss[menu] = "复盘"
+
+
+def _table_contents(club, who, eid, event, demo, public, archived):
     round_id = event["round_id"]
     sample = demo and type(club.store) is MemoryStore
     auto = event["mode"] == "auto"
     try:
         if sample and auto and not public:
             example = st.session_state.get("club_examples", {}).get("auto")
-            if example and example[0] is club and example[2] == eid:
-                who = _demo_actor(club, eid, round_id, example[1]["席位"], example[1].get("练习"))
+            # Keep the audio component in its existing slot for the victory cue.
+            controls = st.empty()
+            if not archived and example and example[0] is club and example[2] == eid:
+                with controls.container():
+                    who = _demo_actor(club, eid, round_id, example[1]["席位"], example[1].get("练习"))
         view = table_view(club, who, eid, round_id, public=public)
     except PermissionError:
         st.warning("当前账号无法查看本场，请返回约局并刷新。")
@@ -268,6 +295,16 @@ def render_table(club, who, eid, event, demo, public=False):
         st.warning("牌局暂时无法读取。请保持页面打开，或返回约局刷新。")
         return
     stage, game = view["stage"], view.get("game")
+    if stage == "ended" and view.get("archived") and not public:
+        if not archived and st.session_state.get("club_hosting") == eid:
+            # The archive reader only has a winner summary. Carry the last
+            # public announcement and tally over the full navigation, never a hand.
+            final = {k: game.get(k) for k in ("winner", "round", "prompt", "tally")}
+            st.session_state.club_result = (eid, round_id, final)
+            st.rerun()
+        result = st.session_state.get("club_result")
+        if archived and result and result[:2] == (eid, round_id) and result[2].get("winner") == game["winner"]:
+            game.update(result[2])
     if stage in ("closed", "lost"):
         if stage == "lost":
             st.warning("当前牌局已中断。请返回约局刷新，与组织者核对后再处理。")
@@ -276,7 +313,7 @@ def render_table(club, who, eid, event, demo, public=False):
         return
 
     room = "club_table_" + _scope(eid, round_id, who.name, public)
-    key = room + "_" + _scope(stage, view.get("token"), (game or {}).get("turn"))
+    key = room + "_" + _scope(stage, view.get("token"), (game or {}).get("turn"), (game or {}).get("phase"))
     status = st.empty()
 
     def submit(action, value=None):
@@ -305,11 +342,9 @@ def render_table(club, who, eid, event, demo, public=False):
         _voice(view, eid, round_id, public, sample)
     if stage == "ended" and not public:
         if view.get("archived"):
-            if st.button("揭晓身份与战报", key=room + "_recap", width="stretch"):
-                st.session_state.pop("club_hosting", None)
-                st.session_state.club_last_recap = eid
-                st.session_state["club_menu" if who.name else "club_owner_menu"] = "复盘"
-                st.rerun()
+            menu = "club_menu" if who.name else "club_owner_menu"
+            st.button("揭晓身份与战报", key=room + "_recap", type="primary", width="stretch",
+                      on_click=_open_recap, args=(eid, menu))
         elif view.get("error"):
             st.warning("战报尚未归档，请核对网络后重试。")
             if st.button("重试保存战报", key=key + "_archive", width="stretch"):

@@ -32,7 +32,9 @@ def play(page: Page, *actions):
         else:
             selector = f'[data-do="{step}"]'
         page.locator(selector).first.click()
-        if step == "next":
+        if step in ("start", "next") and page.locator("#eyes").is_visible():
+            if page.evaluate("window.manualClock"):
+                page.clock.fast_forward(3001)
             page.locator("#eyes").wait_for(state="hidden")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), step
 
@@ -150,7 +152,7 @@ def pause_and_privacy(page: Page):
     play(page, "manualBreak", "resumeBreak")
     assert "闭眼" in page.locator("#break-tip").inner_text()
     assert page.locator("#resume-break").is_disabled()
-    page.evaluate("() => {const now=Date.now(); Date.now=()=>now+6000}")
+    page.evaluate("() => {const now=Date.now(); Date.now=()=>now+8000}")
     play(page, "resumeBreak")
     assert page.locator('[data-do="seat"][data-value="2"]').get_attribute("aria-pressed") == "true"
     play(page, "next", 3, 4, 5, 6, "identify")
@@ -239,6 +241,46 @@ def all_tied(page: Page):
     assert any("无人可复投" in line for line in state["timeline"])
 
 
+def fallback_eyes(page: Page):
+    """The phone clock starts on the end event, not on submission to its TTS."""
+    page.clock.install()
+    page.set_content('<div class="table-widget"></div>')
+    source = (ROOT / "ui/club_table_widgets/voice.js").read_text(encoding="utf8")
+    page.add_script_tag(content=source.replace("export default function", "window.renderVoice = function"))
+    page.evaluate("""() => {
+        window.calls = [];
+        Object.defineProperty(window, "speechSynthesis", {value: {
+            getVoices: () => [{lang:"zh-CN",localService:true}],
+            speak: u => { window.voice = u; calls.push([u.text, performance.now()]); },
+            cancel: () => {}
+        }});
+        window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+        window.turn = (turn, text, paused = false) => renderVoice({
+            parentElement:document.body, data:{turn, paused, breakPhase:"live", lines:[{text, clips:[]}]}
+        });
+        turn(1, "天黑请闭眼。守卫请睁眼。");
+        document.querySelector("button").click();
+    }""")
+    page.clock.fast_forward(8000)
+    assert page.evaluate("calls.map(c => c[0])") == ["天黑请闭眼。"]
+    ended = page.evaluate("() => { voice.onend(); return performance.now(); }")
+    page.clock.fast_forward(2500)
+    assert page.evaluate("calls.length") == 1
+    page.clock.fast_forward(550)
+    assert page.evaluate("calls[1][0]") == "守卫请睁眼。"
+    assert page.evaluate("calls[1][1]") - ended >= 2999
+    page.evaluate('turn(2, "守卫请闭眼。狼人请睁眼。")')
+    page.evaluate('() => { voice.onend(); turn(2, "", true); }')
+    page.clock.fast_forward(4000)
+    assert page.evaluate("calls.at(-1)[0]") == "守卫请闭眼。"
+    page.evaluate('turn(3, "猎人请闭眼。")')
+    page.evaluate('() => { voice.onend(); turn(4, "天亮了，请大家睁眼。"); }')
+    page.clock.fast_forward(2500)
+    assert page.evaluate("calls.at(-1)[0]") == "猎人请闭眼。"
+    page.clock.fast_forward(550)
+    assert page.evaluate("calls.at(-1)[0]") == "天亮了，请大家睁眼。"
+
+
 def offline_voice(page: Page, directory: Path):
     from ui.club_voice import _bank
 
@@ -247,10 +289,12 @@ def offline_voice(page: Page, directory: Path):
     offline.write_text(judge_html(), encoding="utf-8")
     page.add_init_script("""
         window.played = [];
+        window.scheduled = {};
         const start = AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start = function(...args) {
             start.apply(this, args);
             window.played.push(args[1]);
+            window.scheduled[args[1]] = args[0];
         };
     """)
     page.goto(offline.as_uri())
@@ -260,6 +304,13 @@ def offline_voice(page: Page, directory: Path):
         page.wait_for_function("n => played.includes(n)", arg=offsets[-1])
         played = page.evaluate("played.splice(0)")
         assert [n for n in played if n in offsets] == offsets, names
+        if len(names) == 2:
+            closing, opening = names
+            start = page.evaluate("scheduled")
+            end = start[str(clips[closing][0])] + clips[closing][1]
+            assert start[str(clips[opening][0])] - end >= 2.9999
+            accent = "birds" if opening == "dawn" else "fx" + opening.capitalize()
+            assert start[str(clips[accent][0])] - end >= 2.9999
 
     page.locator("#judge-audio summary").click()
     page.get_by_role("button", name="开启语音").click()
@@ -273,7 +324,7 @@ def offline_voice(page: Page, directory: Path):
     heard("breakDone")
     play(page, "resumeBreak")
     heard("resuming")
-    page.evaluate("() => {const now=Date.now(); Date.now=()=>now+6000}")
+    page.evaluate("() => {const now=Date.now(); Date.now=()=>now+8000}")
     play(page, "resumeBreak")
     heard("guard")
     play(page, "next")
@@ -558,11 +609,15 @@ def main():
         requests = []
         try:
             for width, exercise in ((320, stage_layout), (390, stage_layout), (1024, stage_layout), (320, standalone), (320, ballot_recovery), (390, event_copy),
-                                    (320, smaller_boards), (320, digital_frame), (320, pause_and_privacy), (320, exile_runoff), (320, all_tied), (320, offline_voice)):
+                                    (320, smaller_boards), (320, digital_frame), (320, pause_and_privacy), (320, exile_runoff), (320, all_tied),
+                                    (320, fallback_eyes), (320, offline_voice)):
                 page = browser.new_page(
                     viewport={"width": width, "height": 816}, is_mobile=True, has_touch=True, offline=True
                 )
-                page.set_default_timeout(8_000)
+                page.set_default_timeout(14_000)
+                if exercise not in (digital_frame, fallback_eyes, offline_voice):
+                    page.clock.install()
+                    page.add_init_script("window.manualClock = true")
                 page.on("pageerror", errors.append)
                 page.on("request", lambda req: requests.append(req.url.split(":")[0]))
                 if exercise in (event_copy, offline_voice):
