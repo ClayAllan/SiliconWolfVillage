@@ -28,11 +28,14 @@ export default function ({parentElement, data, setTriggerValue}) {
   const privacyKey = "swv.club.manualActions";
   const localPreference = Symbol.for(privacyKey);
   let manualOnly = document[localPreference] || false;
-  try { manualOnly = sessionStorage.getItem(privacyKey) === "1"; } catch { /* blocked storage */ }
+  try { manualOnly ||= sessionStorage.getItem(privacyKey) === "1"; } catch { /* blocked storage */ }
   const privateSeat = !!data.seat && !!data.back;
+  const art = data.sheets && avatarBook({sheets:data.sheets});
   const wrap = node("div", "village " + (data.night ? "night" : "day"));
   const dimKey = "swv.club.dimNight";
-  try { wrap.classList.toggle("dim", sessionStorage.getItem(dimKey) === "1"); } catch {}
+  let dimNight = document[Symbol.for(dimKey)] || false;
+  try { dimNight = sessionStorage.getItem(dimKey) === "1"; } catch {}
+  wrap.classList.toggle("dim", dimNight);
   wrap.classList.toggle("demo", !!data.demo);
   wrap.classList.toggle("screen", !!data.public);
   wrap.dataset.phase = data.phase;
@@ -115,7 +118,7 @@ export default function ({parentElement, data, setTriggerValue}) {
 
   function paintSeats(spec, select) {
     board.replaceChildren();
-    for (const {n, name, status, style} of data.seats) {
+    for (const {n, name, avatar, status, style} of data.seats) {
       const sitting = data.canSit && !data.ready;
       const vacant = style.split(" ").includes("empty");
       const exchange = sitting && data.swap && n !== data.seat && !vacant && !data.confirmed.includes(n);
@@ -138,6 +141,7 @@ export default function ({parentElement, data, setTriggerValue}) {
       }
       const portrait = node("div", "ct-avatar");
       portrait.dataset.n = n;
+      if (!vacant) art?.paint(portrait, avatar);
       portrait.append(node("small", "", n));
       const wolf = state.open && info?.wolves?.find(w => w.seat === n);
       const mark = state.open && (wolf ? "狼队" :
@@ -165,8 +169,7 @@ export default function ({parentElement, data, setTriggerValue}) {
       if (state.open && result?.kind === "wolf" && result.target === n) tile.classList.add("locked-target");
       if (["已就绪","已阅"].includes(status)) portrait.append(node("i", "ready", "✓"));
       if (style.includes("speaking")) portrait.append(node("i", "wave", "▮▍▮"));
-      const displayName = data.demo && name === "我" && n !== data.seat ? "发起人" : name;
-      tile.append(portrait, node("b", "", n === data.seat && displayName !== "我" ? "我·" + displayName : displayName));
+      tile.append(portrait, node("b", "", n === data.seat && name !== "我" ? "我·" + name : name));
       if (status) tile.append(node("span", "sr", status));
       board.append(tile);
     }
@@ -207,6 +210,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     box.checked = wrap.classList.contains("dim");
     box.onchange = () => {
       wrap.classList.toggle("dim", box.checked);
+      document[Symbol.for(dimKey)] = box.checked;
       try { sessionStorage.setItem(dimKey, box.checked ? "1" : "0"); } catch {}
     };
     dim.append(box, node("strong", "", "夜间暗光模式"));
@@ -449,6 +453,7 @@ export default function ({parentElement, data, setTriggerValue}) {
   if (data.speaker) {
     const avatar = node("div", "ct-avatar speaker");
     avatar.dataset.n = data.speaker;
+    art?.paint(avatar, data.seats[data.speaker - 1].avatar);
     emblem.append(avatar, node("strong", "", data.speaker + " 号 · " + data.seats[data.speaker - 1].name));
   } else if (data.stage === "ended") {
     emblem.append(node("span", "victory", "♛"));

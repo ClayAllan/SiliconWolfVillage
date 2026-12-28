@@ -303,6 +303,11 @@
 - [#131](https://github.com/ClayAllan/SiliconWolfVillage/pull/131) landed at `9e65c5e5e2002635dc63db1c67f2eb19f87247c1`. [Main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52394315809) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52394699543) succeeded. Anonymous hosted guide and picker verification passed separately.
 - DEC-027 approves staged development. Synthetic tests cover normalized registration, credential continuity, conflict recovery, locked rosters, schema 3 and 4, swapped seats, old exports and ID totals. The protected V2 preflight uses read-only operations. Production backup, rollout and real-device checks remain separate.
 
+## 2026-12-29 (Beijing) — Club profile reader and mobile UI
+
+- [#132](https://github.com/ClayAllan/SiliconWolfVillage/pull/132) merged as `6be098d8c608eca78f431886e9a55791ec2d2aca`. On `453e38503fd32109166d5d9d06c91a352878eb52` the Codex review completed without findings. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52404330193) passed Python 3.11/3.12/3.14 (614 each), wheels and browser checks.
+- Companion work for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) covers 36 presets, the personal centre, public table cards and offline exports. Synthetic Chrome checks exercised 320/360/390/430 widths, decoded WebP, fallback, duplicate portraits, swaps, local preferences and two polling intervals. WeChat hardware, hosted release, live backup and staged enablement remain unverified. No production configuration or data operation.
+
 ## Append new entries
 
 For each meaningful milestone, record:

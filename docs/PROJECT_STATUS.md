@@ -2,11 +2,13 @@
 
 > Snapshot date: 2026-12-28 (UTC), 2026-12-29 in Beijing
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `9e65c5e5e2002635dc63db1c67f2eb19f87247c1`
+> Main SHA at snapshot: `6be098d8c608eca78f431886e9a55791ec2d2aca`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
+
+- [#132](https://github.com/ClayAllan/SiliconWolfVillage/pull/132) merged the V2 profile reader, gated writes and per-game snapshots. [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52404330193) passed 614 tests per Python version, wheels and browser checks. Exact head review completed without findings. Companion UI for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) adds 36 avatars, personal stats, editor and table rendering. Verify the deployed reader and image decoding with `python tests/run_club_personal_browser.py --hosted` after merge. No production configuration change or reboot. [Rollout steps](manuals/俱乐部数据升级.md) require a separate protected V2 backup before enabling profile writes.
 
 - [#131](https://github.com/ClayAllan/SiliconWolfVillage/pull/131) only synchronized records. [Tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52394315809) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52394699543) succeeded. A separate anonymous hosted check confirmed the club marker, both decoded guide sheets and the example picker. DEC-027 profile development continues on #104. No production profile writes have been enabled by this work. Keep the compatible service and display layers together before rollout.
 

@@ -69,6 +69,11 @@
     background:#9ce8cf;color:#0c2731;border-radius:50%;font:700 12px/19px sans-serif;
 }
 .ct-avatar i.sheriff {top:-6px;left:-6px;right:auto;background:#ffdb89;clip-path:polygon(0 0,100% 0,95% 80%,50% 100%,5% 80%);border-radius:2px}
+.ct-avatar i.wave {width:20px;height:19px;font-size:0;display:grid;place-items:center}
+.ct-avatar i.wave::before {
+    content:"";display:block;width:2px;height:11px;border-radius:2px;background:currentColor;
+    box-shadow:-4px 2px 0 -0.3px currentColor,4px -1px 0 -0.3px currentColor
+}
 .ct-avatar i.mark {top:auto;bottom:0;right:-8px;border-radius:5px;color:#fff;background:#752e48;padding:0 2px}
 .table-widget .village button.ct-seat:disabled {opacity:.58}
 .table-widget .village button.ct-seat:enabled:not(.mine) .ct-avatar {border-color:#a3e3d7}

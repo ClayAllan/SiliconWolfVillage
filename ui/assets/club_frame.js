@@ -13,6 +13,14 @@ export default function({data, parentElement, setStateValue, setTriggerValue}) {
       frame.contentWindow.clubRestore?.(draft);
       frame.contentWindow.postMessage({type:"club-pause", paused:!!paused, resuming:!!resuming}, "*");
     }
+    // The digital judge mounts the sound controls on its first authorized restore.
+    const mixKey = "swv.club.mix.v1";
+    frame.contentWindow.clubBindMixer?.(() => localStorage.getItem(mixKey), values => {
+      if (Array.isArray(values) && values.length === 3 && typeof values[0] === "boolean" &&
+          values.slice(1).every(n => Number.isInteger(n) && n >= 0 && n <= 100)) {
+        localStorage.setItem(mixKey, JSON.stringify([values[0], values[1], values[2]]));
+      }
+    });
     const fit = () => {
       const height = Math.ceil(page.body.getBoundingClientRect().bottom) + 12;
       if (height > 40 && height < 32000 && Math.abs(frame.offsetHeight-height)>1) {

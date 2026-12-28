@@ -10,13 +10,16 @@ from playwright.sync_api import expect, sync_playwright
 import run_club_browser
 
 
-def visit(page, url, label):
+def visit(page, url, label, *, profile_reader=False):
     page.goto(url, wait_until="domcontentloaded", timeout=60000)
     limit = time.monotonic() + 60
     while time.monotonic() < limit:
         for frame in page.frames:
             link = frame.get_by_text(label, exact=True)
             if link.count() and link.first.is_visible():
+                if profile_reader:
+                    expect(frame.locator('.c-welcome[data-club-release="series-v2-1"]')).to_have_attribute(
+                        "data-profile-reader", "1", timeout=5000)
                 if "--hosted-v2" in sys.argv and "?play=club" in url:
                     expect(frame.locator(".c-welcome")).to_have_attribute(
                         "data-club-release", "series-v2-1", timeout=5000)

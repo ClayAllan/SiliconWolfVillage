@@ -9,6 +9,7 @@ import streamlit as st
 
 from service.club_reports import statistics
 from service.club_series import reseat
+from ui import club_personal as personal
 
 
 def gathering(data, gid):
@@ -89,6 +90,7 @@ def _open_recap(gid, who):
     ss.pop("club_result", None)
     ss.pop("club_hosting", None)
     ss.club_last_recap = gid
+    ss.pop("club_mine_only", None)
     ss["club_menu" if who.name else "club_owner_menu"] = "复盘"
 
 
@@ -111,7 +113,7 @@ def break_panel(club, who, data, gid, *, result=False):
     intentions(club, who, data, gid)
     if data["can_organize"] or gid in data["created_events"]:
         changes = [("休息", "resting"), ("离场", "away"), ("申请加入", "waiting")]
-        lines = "".join(_line(label, "、".join(series[field])) for label, field in changes if series[field])
+        lines = "".join(personal.member_line(data, label, series[field]) for label, field in changes)
         if lines:
             st.html(lines)
         if st.button("再来一局", key=key + "_next", type="primary", width="stretch"):
@@ -143,19 +145,20 @@ def seats_for(event, size):
     return [name or next(extras, None) for name in seats]
 
 
-def seating_editor(club, who, gid, event):
+def seating_editor(club, who, gid, event, data):
     size = event.get("size", 12)
     seats = seats_for(event, size)
-    key = "club_plan_" + _key(gid, event)
+    pool = event["queue"] + event["maybe"]
+    key = "club_plan_" + _key(gid, [event, personal.scope(data, pool)])
     with st.expander("安排座次"):
         st.caption("空位按报名顺序补齐。电子牌每局都需本人重新准备。")
-        pool = event["queue"] + event["maybe"]
         if not pool:
             st.caption("还没有玩家报名。")
             return
         with st.form(key + "_seating"):
             edited = []
-            options = [None, *pool]
+            by_label = {personal.label(data, n): n for n in pool}
+            options = [None, *by_label]
             # Row-major DOM order also keeps narrow screens and keyboard navigation in seat order.
             with st.container(key="club_seat_grid"):
                 for start in range(0, size, 2):
@@ -163,10 +166,12 @@ def seating_editor(club, who, gid, event):
                     for index in range(start, min(start + 2, size)):
                         seat = index + 1
                         with columns[index - start]:
-                            edited.append(st.selectbox(
-                                f"{seat:02} 号", options, index=options.index(seats[index]),
+                            default = personal.label(data, seats[index]) if seats[index] else None
+                            display = st.selectbox(
+                                f"{seat:02} 号", options, index=options.index(default),
                                 format_func=lambda item: item or "空位", key=f"{key}_{seat}",
-                            ))
+                            )
+                            edited.append(by_label.get(display))
             if st.form_submit_button("保存座次", width="stretch"):
                 club.arrange(who, gid, edited, previous=event)
                 _notice("已保存本局建议座次。")
@@ -180,25 +185,29 @@ def summary(data, series):
     reports = [data["reports"][gid] for gid in series["games"] if gid in data["reports"]]
     if not reports:
         return
-    score = statistics(reports)
+    ids = data.get("ids")
+    logins = {mid: login for login, mid in (ids or {}).items()}
+    score = statistics(reports, ids=ids)
     wins, players = score["wins"], score["players"]
     st.html(f'<div class="c-meta"><b>本晚 {len(reports)} 局 · {len(players)} 人</b>'
             f'<span>好人 {wins["好人"]} 胜 · 狼人 {wins["狼人"]} 胜</span></div>')
     with st.expander("本晚战绩"):
-        rows = "".join(
-            f'<tr><td>{escape(name)}</td><td>{p["games"]}</td><td>{p["wins"]}</td>'
-            f'<td>{p["losses"]}</td><td>{p["judged"]}</td></tr>'
-            for name, p in sorted(players.items(), key=lambda item: (-item[1]["games"], item[0]))
-        )
+        rows = ""
+        named = [(logins[key] if ids else key, p) for key, p in players.items()]
+        for name, p in sorted(named, key=lambda item: (-item[1]["games"], personal.label(data, item[0]))):
+            photo = personal.face(data.get("cards", {}).get(name), 24)
+            rows += (f'<tr><td>{photo}{escape(personal.label(data, name))}</td>'
+                     f'<td>{p["games"]}</td><td>{p["wins"]}</td>'
+                     f'<td>{p["losses"]}</td><td>{p["judged"]}</td></tr>')
         st.html('<table class="c-table"><thead><tr><th>成员</th><th>参局</th><th>胜</th><th>负</th>'
                 f'<th>法官</th></tr></thead><tbody>{rows}</tbody></table>')
 
 
-def select_game(data):
+def select_game(data, mine=None):
     """Choose an evening first. Entering via a result always focuses that exact game."""
     ss = st.session_state
     groups = {
-        key: [gid for gid in series["games"] if gid in data["reports"]]
+        key: [gid for gid in series["games"] if gid in data["reports"] and (mine is None or gid in mine)]
         for key, series in data["gatherings"].items()
     }
     roots = sorted((k for k, games in groups.items() if games),

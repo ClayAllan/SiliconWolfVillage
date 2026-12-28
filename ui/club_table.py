@@ -8,6 +8,7 @@ from pathlib import Path
 
 import streamlit as st
 import streamlit.components.v2 as components
+from streamlit import runtime
 
 from engine.club_boards import MECHANICAL, board_name
 from service.club_table import demo_focus, table_action, table_view
@@ -25,14 +26,22 @@ def _scope(*values):
     return sha256(json.dumps(values, ensure_ascii=False).encode()).hexdigest()
 
 
-@lru_cache(maxsize=2)
 def _widget(name):
+    # Component registration belongs to the current Streamlit runtime.
+    return _registered_widget(name, runtime.get_instance() if runtime.exists() else None)
+
+
+@lru_cache(maxsize=2)
+def _registered_widget(name, _runtime):
+    script = (ASSETS / (name + ".js")).read_text(encoding="utf-8")
+    if name == "hand":
+        script += "\n" + (ASSETS / "avatars.js").read_text(encoding="utf-8")
     component = components.component(
         "club_" + name,
         html='<div class="table-widget"></div>',
         css=(ASSETS / "widgets.css").read_text(encoding="utf-8")
         + (stylesheet() + _seats_css() if name == "hand" else (ASSETS / "voice.css").read_text(encoding="utf-8")),
-        js=(ASSETS / (name + ".js")).read_text(encoding="utf-8"),
+        js=script,
     )
     # Both payloads are plain JSON. Bypass Streamlit's per-field dataframe
     # detection on every timer update, as in the offline judge bridge.
@@ -40,6 +49,11 @@ def _widget(name):
         return component(data=json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode(), **kwargs)
 
     return render
+
+
+def render_preferences():
+    """Store device settings exclusively in browser storage."""
+    _widget("voice")(key="club_device_preferences", data={"preferences": True})
 
 
 @lru_cache(maxsize=1)
@@ -52,7 +66,7 @@ def table_style():
     return "<style>" + (ASSETS / "table.css").read_text(encoding="utf-8") + "</style>"
 
 
-def _seat_rows(view):
+def _seat_rows(view, *, demo=False):
     """Public table markers only, identical for observers and players."""
     game = view["game"] or {}
     seats = []
@@ -73,7 +87,12 @@ def _seat_rows(view):
                 status = "警长 " + status
         if n == view.get("seat"):
             cls += " mine"
-        seats.append(dict(n=n, name=name or "空位", status=status.strip(), style=cls.strip()))
+        label = "发起人" if demo and name == "我" and n != view.get("seat") else name
+        row = dict(n=n, name=label or "空位", status=status.strip(), style=cls.strip())
+        avatar = view.get("avatars", {}).get(name)
+        if name and avatar:
+            row["avatar"] = avatar
+        seats.append(row)
     return seats
 
 
@@ -130,6 +149,10 @@ def _hand(view, key, submit, public, can_sit, demo):
     ready = sitting and seat in view["ready"]
     controller = not public and view["controller"] and stage["stage"] in ("playing", "paused", "judge")
     rest = view.get("break_state", {})
+    sheets = {}
+    if view.get("avatars") and not view.get("archived"):
+        from ui.club_avatars import sheets as avatar_sheets
+        sheets = avatar_sheets()
     result = _widget("hand")(
         key=key + "_hand",
         data={
@@ -141,7 +164,8 @@ def _hand(view, key, submit, public, can_sit, demo):
             "notes": game.get("notes", []), "marks": game.get("marks", {}),
             "result": game.get("result"), "roleInfo": game.get("role_info"),
             "rest": rest,
-            "seats": [] if view.get("archived") else _seat_rows(view),
+            "seats": [] if view.get("archived") else _seat_rows(view, demo=demo),
+            "sheets": sheets,
             "submitted": bool(game.get("submitted")), "canSit": sitting, "ready": ready,
             "swap": view.get("swap"), "confirmed": view["ready"],
             "automatic": view["mode"] == "auto", "board": view.get("board"),
