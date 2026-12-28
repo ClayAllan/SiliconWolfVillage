@@ -242,6 +242,11 @@
 - [#120](https://github.com/ClayAllan/SiliconWolfVillage/pull/120) merged as `de99c3833e567f228fe00c5dac931d09f17137c5`. Reviewed HEAD `2f3023547fca0a152cf0545cf7cf05f6235593b2`, [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52170400251) and [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52170709263) passed 516 tests per Python 3.11/3.12/3.14 job. [Smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52170980739) and [hosted evidence](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8130454011) cover the previous release.
 - DEC-020 adds timed breaks, role practice, night cues and exile PK interruption. Synthetic verification covers individual confirmations, concealed hands during breaks, 8–12 player practice and multi-session Chrome. See [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) for exact release evidence and open group acceptance.
 
+### 2026-12-28 UTC — Mobile results and spoken seat numbers
+
+- [#121](https://github.com/ClayAllan/SiliconWolfVillage/pull/121) merged as `1de720c94e539836e82019137719edc7b0297563`. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52177472024), [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52177723565) and [hosted checks](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8131507948) apply to that base.
+- The [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up separates archived results from the live polling grid, replaces the twelve seat calls and adds DEC-021 night handovers. Synthetic Chrome checks covered 320–430 px, the last public announcement, refresh, recap navigation, audio timing and local speech fallback. See the issue for release checks. WeChat playback and live group use require separate observation.
+
 ## Append new entries
 
 For each meaningful milestone, record:

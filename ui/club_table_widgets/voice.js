@@ -49,9 +49,27 @@ function mount(root) {
     dawn:"birds", dead:"bell", shoot:"gun", boom:"blast", boomElection:"blast",
   };
   const synth = window.speechSynthesis;
-  const local = () => synth?.getVoices().find(v => v.localService && /^zh([-_]|$)/i.test(v.lang));
+  const local = () => {
+    const voices = synth?.getVoices().filter(v => v.localService && /^zh([-_]|$)/i.test(v.lang)) || [];
+    return voices.find(v => /^zh[-_](CN|Hans)([-_]|$)/i.test(v.lang)) || voices[0];
+  };
   const sources = new Set();
   const accents = new Set();
+  const eyeGap = 3;
+  let eyeLock = false, eyeTimer, following;
+  // The human judge may advance by tapping. Keep that page covered until
+  // the speaker has actually finished the closing call and its silent gap.
+  function holdEyes(locked) {
+    eyeLock = locked;
+    root.onEyeLock?.(locked);
+  }
+  function releaseEyes() {
+    holdEyes(false);
+    const queued = following;
+    following = null;
+    if (queued) play(queued);
+    refresh();
+  }
   let data, ctx, bank, loading, bed, spoken, lock, lockPending;
   let syncing = false, trigger, reminderBank, reminded = false;
   let requested = false, speechUntil = 0;
@@ -66,7 +84,7 @@ function mount(root) {
     toggle.textContent = enabled ? "关闭语音" : "开启语音";
     toggle.setAttribute("aria-pressed", String(enabled));
     toggle.disabled = !enabled && (syncing || data.paused);
-    replay.disabled = test.disabled = syncing || data.paused;
+    replay.disabled = test.disabled = syncing || data.paused || eyeLock;
     hint.textContent = syncing ? "正在核对最新口令，请稍候。若长时间无响应，请刷新牌桌。" :
       data.paused ? "休息中，等待主持人继续。" :
       problem || (loading && !bank ? "正在加载主持语音…" :
@@ -106,6 +124,9 @@ function mount(root) {
   }
   function stop(all = true) {
     generation++;
+    clearTimeout(eyeTimer);
+    following = null;
+    holdEyes(false);
     if (spoken) { spoken = null; synth.cancel(); }
     for (const source of sources) source.stop();
     sources.clear();
@@ -194,20 +215,46 @@ function mount(root) {
       refresh();
       return;
     }
-    const u = spoken = new SpeechSynthesisUtterance(text);
+    // Avoid digit-by-digit readings of 10–12 on phone speech engines.
+    const seats = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
+    const script = text.replace(/\d+号/g, value => {
+      const n = Number(value.slice(0, -1));
+      return seats[n] ? seats[n] + "号" : value;
+    });
+    const token = generation;
+    const boundary = script.indexOf("请闭眼。");
+    const cut = boundary < 0 ? script.length : boundary + "请闭眼。".length;
+    const u = spoken = new SpeechSynthesisUtterance(script.slice(0, cut));
     u.voice = voice;
     u.lang = voice.lang;
     u.rate = .94;
-    u.onend = () => { if (spoken === u) spoken = null; };
+    u.onend = () => {
+      if (spoken !== u || !valid(token)) return;
+      spoken = null;
+      if (boundary < 0) return;
+      // Local voices have unpredictable durations. Start the clock on end.
+      eyeTimer = setTimeout(() => {
+        if (!valid(token)) return;
+        releaseEyes();
+        if (valid(token) && cut < script.length) fallback(script.slice(cut));
+      }, eyeGap * 1000);
+    };
     u.onerror = () => {
       if (spoken !== u) return;
       spoken = null;
+      releaseEyes();
       problem = "播报中断，请查看屏幕并点「重播口令」。";
       refresh();
     };
     synth.speak(u);
   }
   async function play(kind = "turn") {
+    // Resume and dawn can arrive as separate projections before a slow
+    // local voice finishes. Only play the latest projection after the gap.
+    if (eyeLock && (kind === "turn" || kind === "resume")) {
+      following = kind;
+      return;
+    }
     stop(false);
     const token = generation;
     problem = "";
@@ -220,9 +267,12 @@ function mount(root) {
       // A new night can share its prompt with the previous day's outcome.
       // After a break only the current actor should open their eyes.
       lines = lines.slice(-1).map(line => ({
-        text:line.text.split("请闭眼。").at(-1), clips:line.clips.filter(id => !id.endsWith("Off")),
-      }));
+        text:line.text.split("请闭眼。").at(-1),
+        clips:line.clips.filter(id => !id.endsWith("Off") && id !== "dark"),
+      })).filter(line => line.text);
     }
+    const closing = lines.some(line => line.text.includes("请闭眼。"));
+    if (closing) holdEyes(true);
     await prepare();
     if (!valid(token)) return;
     if (!lines.length) { ambience(); refresh(); return; }
@@ -232,12 +282,13 @@ function mount(root) {
         fallback(lines.map(l => l.text).join(""));
         return;
       }
-      let t = ctx.currentTime + .04;
+      let t = ctx.currentTime + .04, openAt;
       for (const line of lines) {
         let ids = line.clips;
         if (!ids.length || ids.some(id => id === "reminder" ? !reminderBank : !data.clips[id])) {
           if (local()) {
             stop(false);
+            if (closing) holdEyes(true);
             fallback(lines.map(l => l.text).join(""));
             return;
           }
@@ -251,13 +302,27 @@ function mount(root) {
           }
           const accent = accentsByClip[id];
           if (fx() && accent) sound(accent, t + (id === "dawn" ? 1.1 : .06), .32);
-          t += sound(id, t) + (id === "dark" ? 1.25 : .12);
+          t += sound(id, t);
+          if (id === "dark" || id.endsWith("Off") || id === "resuming") {
+            t += eyeGap;
+            openAt = t;
+          } else t += .12;
         }
+      }
+      if (eyeLock) {
+        const unlock = () => {
+          if (!valid(token)) return;
+          const left = (openAt ?? t) - ctx.currentTime;
+          if (left > 0) eyeTimer = setTimeout(unlock, Math.ceil(left * 1000));
+          else releaseEyes();
+        };
+        unlock();
       }
       speechUntil = t;
       ambience();
     } catch {
       stop(false);
+      if (closing) holdEyes(true);
       fallback(lines.map(l => l.text).join(""));
     } finally { refresh(); }
   }
@@ -309,6 +374,8 @@ function mount(root) {
         keepAwake();
         play(restart ? data.night ? "resume" : "resumeDay" : "turn");
       }
+    } else if (active() && eyeLock) {
+      // Keep reminders and requests out of the silent interval.
     } else if (active() && data.requested && !requested && !sources.size && !loading && !spoken) {
       requested = true;
       play("request");

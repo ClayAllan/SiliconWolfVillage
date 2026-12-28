@@ -192,6 +192,13 @@
 - **Practice:** Allow a selected role in the isolated automatic example. Simulate the other seats and retain the existing whole-table walkthrough. Never assign a requested role or automate a participant on a real table.
 - **Scope:** Apply cues, turn indicators and applicable controls to the in-person modes and their examples. No changes to the online engine, production credentials, club data format or retention. Owner confirmed these choices for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
 
+### DEC-021 — In-person night handovers
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-28 UTC
+- **Owner decision:** Leave three seconds after the closing instruction finishes before the next role sound or open-eyes instruction, including nightfall and dawn. Keep the next action covered during the transition and preserve the action window. Apply to all three in-person modes and examples, including the offline judge.
+- **Scope:** The Owner authorized the first batch of mobile results, Mandarin seat calls and night handovers for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104), followed by hosted verification. No changes to role powers, victory, saved records, access or online play in this batch.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

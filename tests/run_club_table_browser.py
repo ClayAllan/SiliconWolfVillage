@@ -52,6 +52,28 @@ def fixture():
     return club, people, eid, rid
 
 
+if st.query_params.get("play") == "club":
+    from ui.club_ui import _demo, render_club
+
+    if "club_examples" not in st.session_state:
+        club, actors, eid = _demo("auto")
+        st.session_state.club_examples = {"auto": (club, actors, eid)}
+        st.session_state.club_example_start = "auto"
+        rid = club.store.read()["events"][eid]["round_id"]
+        act(club, actors["席位"][0], eid, rid, "read")
+        game = club.tables.tables[eid].game
+
+        def finish_on_fast(now):
+            if game.fast_demo and not game.winner:
+                game._game.day = 5
+                game._remove([s for s, p in game._game.players.items() if p["role"] == "平民"])
+                game._publish("昨夜出局的是4号、10号、11号、12号。")
+                game._end_if_won(now)
+
+        game.tick = finish_on_fast
+    render_club()
+    st.stop()
+
 club, people, eid, rid = fixture()
 page = st.query_params["fixture"]
 if page == "deal":
@@ -98,6 +120,16 @@ def exercise(browser, url):
     def plays(page, clip):
         page.wait_for_function("offset => window.played.includes(offset)", arg=offsets[clip][0], timeout=13000)
 
+    def check_eye_gap(page, closing, *following):
+        # Compare times on Web Audio's clock, not wall-clock delays between
+        # Playwright calls. The accent must also wait until eyes have closed.
+        starts = page.evaluate("window.scheduled")
+        start, _, duration = next(cue for cue in starts if cue[1] == offsets[closing][0])
+        assert duration == offsets[closing][1]
+        for clip in following:
+            at = next(cue[0] for cue in starts if cue[1] == offsets[clip][0])
+            assert at - start - duration >= 3 - 1e-6, (closing, clip, at - start - duration)
+
     # Inspect private markers in the actual Streamlit traffic as well as the
     # rendered DOM. Do not retain complete messages or dump them on failure.
     markers = ("1 号 · 守卫", "2 号 · 狼人", "狼队行动席位", "第1夜 · 空守")
@@ -108,11 +140,13 @@ def exercise(browser, url):
         # Observe real decoded audio starts without replacing the browser mixer.
         page.add_init_script("""
             window.played = [];
+            window.scheduled = [];
             const proto = AudioBufferSourceNode.prototype;
             const start = proto.start;
             proto.start = function(...args) {
                 const result = start.apply(this, args);
                 window.played.push(args[1]);
+                window.scheduled.push(args);
                 return result;
             };
         """)
@@ -127,7 +161,7 @@ def exercise(browser, url):
         page.goto(url + name, wait_until="domcontentloaded")
         return page
 
-    def phase(page, text, timeout=10000):
+    def phase(page, text, timeout=16000):
         expect(page.locator(".ct-phase")).to_contain_text(text, timeout=timeout)
 
     creator, member, public = (visit(name) for name in ("creator", "member", "public"))
@@ -178,12 +212,15 @@ def exercise(browser, url):
     plays(creator, "cards")
     phase(wolf, "11 / 12 人已看牌", timeout=20000)
     button(wolf, "已记住身份").click()
+    expect(guard.locator('.village[data-phase="closing"] .ct-phase')).to_contain_text("请闭眼")
+    expect(button(guard, "空守")).to_have_count(0)
     for page in (guard, wolf, public):
         phase(page, "第1夜 · 守卫")
     public.get_by_text("声音 · 关闭", exact=True).click()
     expect(button(public, "开启语音")).to_be_visible()
     plays(creator, "dark")
     plays(creator, "guard")
+    check_eye_gap(creator, "dark", "guard")
     assert offsets["night"][0] not in creator.evaluate("window.played")
     creator.get_by_label("氛围音效").check()
     plays(creator, "night")
@@ -222,11 +259,16 @@ def exercise(browser, url):
     assert creator.evaluate("window.played.filter(v => v === 0).length") == 1
     button(guard, "空守").click()
     button(guard, "确认守护").click()
+    expect(wolf.locator('.village[data-phase="closing"] .ct-phase')).to_contain_text("请闭眼", timeout=12000)
+    expect(button(wolf, "确认落刀")).to_have_count(0)
+    expect(wolf.locator(".pack .mark .claw")).to_have_count(0)
+    assert markers[2] not in received[wolf]
     phase(public, "第1夜 · 狼人", timeout=25000)
     phase(wolf, "第1夜 · 狼人")
     plays(creator, "wolf")
     plays(creator, "fxWolf")
     plays(creator, "guardOff")
+    check_eye_gap(creator, "guardOff", "fxWolf", "wolf")
     assert creator.evaluate("window.played").count(offsets["guard"][0]) == 2
     # Simulate a mobile browser waking up. The cached turn must not be read
     # back before a server refresh, even if the turn happens to be unchanged.
@@ -262,7 +304,78 @@ def exercise(browser, url):
     assert received[guard] == {markers[0], markers[3]}, received[guard]
     assert received[wolf] == {markers[1], markers[2]}, received[wolf]
     assert not received[public]
-    print("PASS contested seats, private hands, reconnect, public screen, 12 reads, pause, guard and wolves")
+    print("PASS contested seats, private hands, reconnect, public screen, 12 reads, pause and night handoffs")
+
+
+def exercise_result(browser, url):
+    page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page.add_init_script("""
+        window.played = [];
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function(...args) {
+            start.apply(this, args);
+            window.played.push(args[1]);
+        };
+    """)
+    page.goto(url + "?play=club")
+    page.get_by_text("声音 · 关闭", exact=True).click()
+    button(page, "开启语音").click()
+    offsets = json.loads((ROOT / "ui/club_table_widgets/host.json").read_text(encoding="utf8"))
+    page.wait_for_function("n => played.includes(n)", arg=offsets["guard"][0], timeout=12000)
+    page.get_by_text("快速体验", exact=True).click()
+    reveal_report = button(page, "揭晓身份与战报")
+    expect(reveal_report).to_be_visible()
+    expect(page.locator(".st-key-club_follow_bar")).to_have_count(0)
+    page.wait_for_function("n => played.includes(n)", arg=offsets["evil"][0], timeout=12000)
+    expected = ["dead", "s4", "s10", "s11", "s12", "evil"]
+    assert page.evaluate("played.slice(-6)") == [offsets[k][0] for k in expected]
+    for width in (320, 360, 390, 430):
+        page.set_viewport_size({"width": width, "height": 844})
+        field = page.locator(".village[data-phase=ended] .field")
+        expect(field).to_contain_text("战报已保存")
+        assert field.bounding_box()["width"] > width * .9
+        assert field.locator(".center").bounding_box()["width"] > width * .68
+        for selector in (".badge", "h2", ".ct-phase p"):
+            assert field.locator(selector).evaluate("""el => {
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                return range.getClientRects().length === 1;
+            }""")
+    button(page, "刷新").click()
+    expect(reveal_report).to_be_visible()
+    reveal_report.click()
+    expect(page.get_by_text("保存战报 JSON", exact=True)).to_be_visible()
+    page.wait_for_timeout(3200)  # past two previous table poll deadlines
+    expect(page.locator(".village, .st-key-club_follow_bar")).to_have_count(0)
+    expect(page.locator("[data-testid=stException]")).to_have_count(0)
+    expect(page.get_by_text("往期对局", exact=True)).to_be_visible()
+    assert page.evaluate("n => played.filter(x => x === n).length", offsets["evil"][0]) == 1
+    page.close()
+    print("PASS mobile result, single winner announcement, refresh and stable recap")
+
+
+def exercise_seat_speech(browser):
+    """Without a downloadable bank, prefer local Mandarin and read whole seat numbers."""
+    page = browser.new_page()
+    page.set_content('<div class="table-widget"></div>')
+    script = (ROOT / "ui/club_table_widgets/voice.js").read_text(encoding="utf8")
+    page.add_script_tag(content=script.replace("export default function", "window.renderVoice = function"))
+    page.evaluate("""() => {
+        Object.defineProperty(window, "speechSynthesis", {value: {
+            getVoices: () => [{lang:"zh-CN",localService:false}, {lang:"zh-HK",localService:true},
+                              {lang:"zh-CN",localService:true}],
+            speak: u => { window.spoken = [u.text, u.voice.lang, u.voice.localService]; }
+        }});
+        window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+        renderVoice({parentElement: document.body, data: {turn:1, lines:[
+            {text:"昨夜出局的是4号、10号、11号、12号。",clips:[]}
+        ]}});
+    }""")
+    page.locator("summary").click()
+    button(page, "开启语音").click()
+    page.wait_for_function("window.spoken", timeout=3000)
+    assert page.evaluate("spoken") == ["昨夜出局的是四号、十号、十一号、十二号。", "zh-CN", True]
+    page.close()
 
 
 def exercise_board(browser):
@@ -481,6 +594,8 @@ def main():
                 browser = pw.chromium.launch(channel=os.getenv("SWV_BROWSER_CHANNEL") or None)
                 try:
                     exercise_board(browser)
+                    exercise_seat_speech(browser)
+                    exercise_result(browser, f"http://127.0.0.1:{port}/")
                     exercise(browser, f"http://127.0.0.1:{port}/?fixture=")
                 finally:
                     browser.close()

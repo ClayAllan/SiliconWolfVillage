@@ -62,7 +62,7 @@ class Referee:
     counts and terminal checks. No prompts, model calls or online game saves.
     """
 
-    def __init__(self, roles, now, *, election=True):
+    def __init__(self, roles, now, *, election=True, night_spacing=False):
         if (not isinstance(roles, (list, tuple)) or not all(type(r) is str for r in roles)
                 or Counter(roles) != Counter(roles_for(len(roles))) or type(election) is not bool):
             raise ValueError("请核对自动法官的身份配置与警长设置。")
@@ -84,6 +84,9 @@ class Referee:
         self._election = "first" if election else None
         self._tally = None
         self.fast_demo = False
+        # The live table and its examples provide pacing. Rules-only simulations
+        # can advance with a synthetic clock without a playback device.
+        self._night_spacing = night_spacing
         self.turn = 0
         self._night(now)
 
@@ -168,7 +171,14 @@ class Referee:
                         self._private[actor].append(f"第{g.day}夜 · 今晚没有可救的目标。仅首夜可以自救。")
                 else:
                     self._private[actor].append(f"第{g.day}夜 · 解药已用，不能查看刀口。")
+        if self._night_spacing:
+            # Cover one 1.5s poll, the eye-closing clip (including the initial
+            # howl at nightfall) and a full 3s gap. Preserve the action window.
+            now += (9 if prompt.startswith("天黑") else 7) + 6 * len(self._news)
         self._enter(now, phase, f"第{g.day}夜 · {role}", prompt, required, seconds=seconds)
+
+    def closing(self, now):
+        return self.phase == "closing" or (self.phase in _NIGHT and now < self._started)
 
     def _can_shoot(self, hunter):
         g = self._game
@@ -299,22 +309,27 @@ class Referee:
         if self._tally and self._tally["turn"] == self.turn:
             tally = {**self._tally, "votes": dict(self._tally["votes"])}
         deadline = self._deadline()
+        covered = self.closing(now)
         return {
             "elapsed": max(0, int(now - getattr(self, "_started", now))),
-            "notes": notes, "marks": marks, "result": result, "role_info": self._role_info(seat),
-            "turn": self.turn, "phase": self.phase, "title": self.title, "prompt": self.prompt,
-            "round": g.day, "night": self.phase in _NIGHT, "speaker": self.speaker,
+            "notes": [] if covered else notes, "marks": {} if covered else marks,
+            "result": None if covered else result, "role_info": None if covered else self._role_info(seat),
+            "turn": self.turn, "phase": "closing" if covered else self.phase,
+            "title": "请闭眼" if covered else self.title, "prompt": self.prompt,
+            "round": g.day, "night": covered or self.phase in _NIGHT, "speaker": self.speaker,
             "next_speaker": self._queue[0] if self.phase in _SPEECHES and self._queue else None,
             "progress": progress, "tally": tally,
-            "remaining": None if deadline is None else max(0, ceil(deadline - now)),
+            "remaining": None if covered or deadline is None else max(0, ceil(deadline - now)),
             "alive": [s for s in self._seats if g.published_alive[s]], "sheriff": g.sheriff,
-            "public": list(self._public), "private": private,
+            "public": list(self._public), "private": [] if covered else private,
             "submitted": self._submitted(seat), "winner": self.winner,
-            "actions": self._actions(seat) if seat else [],
+            "actions": self._actions(seat) if seat and not covered else [],
         }
 
     def act(self, seat, action, value, now):
         self._seat(seat)
+        if self.closing(now):
+            raise ValueError("请保持闭眼，等待下一条口令。")
         button = next((b for b in self._actions(seat) if b["action"] == action), None)
         if button is None or type(action) is not str:
             raise ValueError("不是你的行动，或本轮已提交。请刷新后核对。")
@@ -357,6 +372,12 @@ class Referee:
 
     def tick(self, now):
         """Advance at most one timed window. Never auto-vote on behalf of a seat."""
+        if self.phase == "closing":
+            if now < self._until:
+                return False
+            self._news.append("天亮了，请大家睁眼。")
+            self._settle_dawn(now)
+            return True
         if self.winner or not all(self._submitted(seat) for seat in self._required):
             return False
         phase = self.phase
@@ -427,7 +448,14 @@ class Referee:
             order = list(_NIGHT)
             self._night_step(order[order.index(self.phase) + 1], now)
             return
+        if self._night_spacing:
+            self._enter(now, "closing", "请闭眼", "猎人请闭眼。", seconds=7)
+            return
         self._news.append("猎人请闭眼。天亮了，请大家睁眼。")
+        self._settle_dawn(now)
+
+    def _settle_dawn(self, now):
+        g = self._game
         self._deaths = g.settle_night()
         self._record("夜间结算，" + (_numbers(sorted(self._deaths)) + "出局。" if self._deaths else "平安夜。"))
         # Election days keep even the night's victims eligible until the result

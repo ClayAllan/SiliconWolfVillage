@@ -318,6 +318,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   let pause = null;
   let dimNight = true;
   let shadeTimer = 0;
+  let audioClosing = false;
   let lastCue = "";
   let dawn = false;
   let breakIntro = 0;
@@ -454,20 +455,31 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       Date.now() < breakIntro ? "closing" : "rest" : "live";
     const signature = phase + ":" + paused + ":" + breakPhase;
     if (signature === lastCue) return;
+    if (!paused && phase !== "idle" && phase !== lastCue.split(":")[0]) closeEyes();
     lastCue = signature;
     window.dispatchEvent(new CustomEvent("club-cue", {detail:{phase, paused, breakPhase}}));
   }
 
+  function shade() {
+    const covered = audioClosing || Boolean(shadeTimer);
+    $("eyes").hidden = !covered;
+    $("page").hidden = covered;
+    $("undo").disabled = covered || !history.length || state.phase === "report" || Boolean(state.reviewVoter);
+  }
+
+  $("judge-audio").onEyeLock = locked => {
+    audioClosing = locked;
+    shade();
+  };
+
   function closeEyes() {
     clearTimeout(shadeTimer);
-    $("eyes").hidden = false;
-    $("page").hidden = true;
-    // Briefly cover the next private action. Never advance an action on a timer.
+    // A manual table still gets three seconds even without any audio.
     shadeTimer = setTimeout(() => {
-      $("eyes").hidden = true;
-      $("page").hidden = false;
       shadeTimer = 0;
-    }, 450);
+      shade();
+    }, 3000);
+    shade();
   }
 
   function mask(text = "身份与行动记录已隐藏", title = "返回法官视角") {
@@ -492,7 +504,6 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     dawn = before.phase === "action" && !atNight();
     history.push(before);
     if (history.length > 36) history.shift();
-    if (before.phase === "action" && (before.step !== state.step || dawn)) closeEyes();
     save();
     draw();
     window.scrollTo(0, 0);
@@ -932,7 +943,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       pause.closing = true;
       $("break-tip").hidden = false;
       $("fold-break").textContent = "收起提示";
-      breakIntro = Date.now() + 5000;
+      breakIntro = Date.now() + 7000;
       updateBreak();
       return;
     }
@@ -948,7 +959,6 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     if (locked || document.hidden) mask();
     else {
       $("judge-app").hidden = false;
-      if (atNight()) closeEyes();
       publishCue();
       tick();
     }
@@ -1234,7 +1244,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     $("dim").textContent = dimNight ? "调亮" : "暗光";
     document.body.classList.toggle("dim", dimNight && atNight());
     publishCue();
-    $("undo").disabled = !history.length || state.phase === "report" || Boolean(state.reviewVoter);
+    shade();
     $("page").innerHTML = (playing ? frame() : "") + pages[state.phase]() +
       (playing && !state.reviewVoter ? secretNotes() : "");
     // Keep the same seats visible during announcements and discussion.
@@ -1440,6 +1450,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       $("dim").textContent = dimNight ? "调亮" : "暗光";
       return;
     }
+    if ((audioClosing || shadeTimer) && !["lock", "unlock", "clear", "confirmClear", "cancelClear"].includes(key)) return;
     notice("");
     if (state.reviewVoter && !["keepVote","changeVote","voidVote","removeVote","lock","unlock"].includes(key)) return;
     if (!$("erase").hidden && !["confirmClear","cancelClear","lock"].includes(key)) return;

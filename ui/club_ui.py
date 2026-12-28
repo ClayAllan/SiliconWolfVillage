@@ -170,7 +170,7 @@ def _example():
         # into a different example. Its underlying table stays in memory.
         for key in ("club_menu", "club_owner_menu", "club_trial_seat", "club_perspective",
                     "club_hosting", "club_notice", "club_last_recap", "club_demo_actor",
-                    "club_follow", "club_fast"):
+                    "club_follow", "club_fast", "club_result"):
             ss.pop(key, None)
         ss.club_active_example = mode
         ss.club_last_meet = eid
@@ -578,6 +578,19 @@ def _share(event, demo):
 def _meet(club, who, data, demo):
     ss = st.session_state
     owner = not who.name
+    # An archived game is no longer in the open-event picker. Keep the result
+    # pinned to this exact table after a refresh, even if another event is open.
+    if result := ss.get("club_result"):
+        eid, rid, _ = result
+        event = data["events"].get(eid, {})
+        if (ss.get("club_hosting") == eid and event.get("mode") == "auto"
+                and event["status"] == "已归档" and data["reports"].get(eid, {}).get("schema") == 2):
+            from ui.club_table import render_table
+
+            with st.container(key="club_play"):
+                render_table(club, who, eid, {**event, "round_id": rid}, demo, archived=True)
+            return
+        ss.pop("club_result", None)
     eid = _choose(data, ["报名中", "进行中"], "meet")
     if not eid:
         ss.pop("club_hosting", None)
@@ -687,6 +700,9 @@ def _meet(club, who, data, demo):
 def _digital_table(club, who, eid, e, demo):
     from ui.club_table import render_table
 
+    if e["mode"] == "auto":
+        # Another phone can archive between the last poll and a manual refresh.
+        st.session_state.club_result = (eid, e["round_id"], {})
     if e["mode"] == "digital" and e["judge"] == who.name:
         if table_view(club, who, eid, e["round_id"])["stage"] == "judge":
             _judge(club, who, eid, e)
@@ -1000,6 +1016,7 @@ def _inside(club, who, demo):
         if hosting:
             if st.button("返回约局" if who.name else "返回活动", icon=":material/arrow_back:"):
                 del ss.club_hosting
+                ss.pop("club_result", None)
                 st.rerun()
         elif demo:
             st.caption("示例 · 不影响正式报名")
