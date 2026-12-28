@@ -228,6 +228,13 @@
 - **Data:** Stable member IDs, unchanged login names and credentials, historical name snapshots, private GitHub storage with separate terminal reports. No nickname editing or avatar uploads in this release. Authorized migration without a further review by the Owner only after compatible hosted code, verified recoverable backup, rehearsal, complete reconciliation, no live games and safe rollback have been established. No public member records or active electronic secrets.
 - **Evidence:** Explicit Owner confirmation of choices 1A, 2A, 3A, 4A, 5B, 6B and subsequent release and migration instruction for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104). Extends DEC-015, DEC-016 and DEC-024 within this scope.
 
+### DEC-026 — One-time restart for the club V2 deployment
+
+- **State:** APPROVED AND USED on 2026-12-28 UTC. No standing authorization to restart.
+- **Owner decision:** After the initial wait for automatic deployment, recheck production and permit a single restart if the old build persists. After the update, complete DEC-025 migration and hosted verification without another manual approval.
+- **Scope:** Applies only to this release. No change to future restart policy, retention, permissions or game rules.
+- **Evidence:** Explicit Owner instruction and [deployment result](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8165525072). The old build was confirmed and the protected preflight found no locked club game before the restart.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

@@ -292,6 +292,12 @@
 - [#129](https://github.com/ClayAllan/SiliconWolfVillage/pull/129) [reviewed](https://github.com/ClayAllan/SiliconWolfVillage/pull/129#issuecomment-8164265286) HEAD `e3d86a0629787637344fc9cc7703d20a24d42f98`, merged as `c9a6f254375e81dbcefb78993a80d30dc3a2597b`. [PR](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52385303985) and [main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52389562770) passed 592 tests and built wheels on each of Python 3.11/3.12/3.14. [Preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52385304038) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52389961334) passed. Windows had timeout failures during regression testing. Isolated reruns passed and the final main suite passed with five skips.
 - Two anonymous hosted checks still showed the old lobby, no decodable club guide art and no V2 marker. V1 retained. Mobile acceptance identified odd seats stacked before even seats. Render one pair per row and check physical coordinates and DOM order at 320, 390 and 768 px.
 
+## 2026-12-28 UTC · [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8165525072) · Production V2 cutover
+
+- [#130](https://github.com/ClayAllan/SiliconWolfVillage/pull/130) [reviewed](https://github.com/ClayAllan/SiliconWolfVillage/pull/130#issuecomment-8165075948) HEAD `1511575afdaf7f6e6bcbd1b32144e6e51408f066`, merged as `512160cc1ad1471c10de02fff9f5f490b9d32100`. [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52390736466) and [main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52391277545) each passed 592 tests and built wheels per Python 3.11/3.12/3.14 job. [Preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52390736487) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52391647615) passed.
+- The old runtime persisted. After protected backup recovery, rehearsal and a clear locked-game check, the single restart in DEC-026 was used. Hosted V2 marker and both decoded portrait sheets passed. Switched to read-only V2, verified each report and restored the original logical snapshot for comparison, then enabled writes and reconciled again. App store reads passed. No active game data or credentials recorded here.
+- Hosted mobile demo completed two games with attendance changes, new judge, seat assignment, per-game replay, stats and closure. Actual group acceptance remains separate.
+
 ## Append new entries
 
 For each meaningful milestone, record:
