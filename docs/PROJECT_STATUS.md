@@ -2,13 +2,13 @@
 
 > Snapshot date: 2026-12-28 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `bc992186b2e21d5ff10c63653920e706d0c2151b`
+> Main SHA at snapshot: `452321515ffccbd2d57cb81501981f005d14f8d3`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
 
-- [#127](https://github.com/ClayAllan/SiliconWolfVillage/pull/127) corrected the mounted portrait path. [Tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52375357194) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52375728882) passed, but the hosted public guide still used the previous URL. Verify the illustrated catalogue via the hosted browser check. DEC-025 covers the catalogue and the subsequent club upgrade. Keep the private store on V1 until the migration checks pass.
+- [#128](https://github.com/ClayAllan/SiliconWolfVillage/pull/128) merged. [Tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52382416685) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52382707398) passed. Three new anonymous checks still showed the old catalogue. Local Chrome verified both sheets and fallback. [V2](manuals/俱乐部数据升级.md) is the next release. Encrypted backup and read-only reconciliation passed at rehearsal time. Do not migrate until a fresh hosted check proves V2 is running. No further reboot.
 
 - [#126](https://github.com/ClayAllan/SiliconWolfVillage/pull/126) shipped the field guide, picker and opening notes. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52373388956) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52373757800) passed. Hosted examples after one authorized reboot confirmed all three modes and the new presets. The root-relative portrait URL returned HTML. Recheck the actual JPEG and visible cards after the mount-path fix.
 - [#125](https://github.com/ClayAllan/SiliconWolfVillage/pull/125) merged the smaller mechanical presets and dual guard. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52370130790) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52370503808) passed.
@@ -129,7 +129,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 5. Next actions
 
-1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). DEC-024 expands mechanical games to 9–12 players. Verify the illustrated guide, actual 11-seat dual guard, nine-seat practice and fixed in-game reference on the hosted demo after release. Multiple games per event remain out of scope. The mechanical board uses DEC-022 playtest defaults. Retain the new reader once any mechanical event exists. WeChat, screen wake and table audibility still need group feedback. Keep #103 separate.
+1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). DEC-024 expands mechanical games to 9–12 players. Verify the illustrated guide, actual 11-seat dual guard, nine-seat practice and fixed in-game reference on the hosted demo after release. DEC-025 covers sequential games. Check the hosted V2 marker and reconcile again at cutover. The mechanical board uses DEC-022 playtest defaults. Retain the new reader once any mechanical event exists. WeChat, screen wake and table audibility still need group feedback. Keep #103 separate.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.

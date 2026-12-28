@@ -143,6 +143,7 @@ def _hand(view, key, submit, public, can_sit, demo):
             "rest": rest,
             "seats": [] if view.get("archived") else _seat_rows(view),
             "submitted": bool(game.get("submitted")), "canSit": sitting, "ready": ready,
+            "swap": view.get("swap"), "confirmed": view["ready"],
             "automatic": view["mode"] == "auto", "board": view.get("board"),
         },
         on_move_change=lambda: None,
@@ -157,6 +158,10 @@ def _hand(view, key, submit, public, can_sit, demo):
         if controller and action in ("pause", "extend") and (
                 value is None or type(value) is int and value in (1, 3, 5, 10)):
             submit(action, value)
+            return
+        if (sitting and not ready and view.get("swap") and action == "swap" and
+                type(value) is int and 1 <= value <= len(view["seats"])):
+            submit("swap", value)
             return
         if sitting and not ready and action == "seat" and type(value) is int and 1 <= value <= len(view["seats"]):
             if not view["seats"][value - 1]:
@@ -283,7 +288,8 @@ def _table_contents(club, who, eid, event, demo, public, archived):
     auto = event["mode"] == "auto"
     try:
         if sample and auto and not public:
-            example = st.session_state.get("club_examples", {}).get("auto")
+            example = next((ex for ex in st.session_state.get("club_examples", {}).values()
+                            if ex[0] is club and ex[2] == eid), None)
             # Keep the audio component in its existing slot for the victory cue.
             controls = st.empty()
             if not archived and example and example[0] is club and example[2] == eid:

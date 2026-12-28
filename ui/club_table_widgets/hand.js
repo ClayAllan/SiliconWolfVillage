@@ -118,8 +118,9 @@ export default function ({parentElement, data, setTriggerValue}) {
     for (const {n, name, status, style} of data.seats) {
       const sitting = data.canSit && !data.ready;
       const vacant = style.split(" ").includes("empty");
-      const legal = sitting ? vacant : spec?.choices.some(c => c.value === n);
-      const tile = spec || sitting ? button("", "", () => sitting ? send("seat", n) : select(n)) : node("div");
+      const exchange = sitting && data.swap && n !== data.seat && !vacant && !data.confirmed.includes(n);
+      const legal = sitting ? vacant || exchange : spec?.choices.some(c => c.value === n);
+      const tile = spec || sitting ? button("", "", () => sitting ? send(exchange ? "swap" : "seat", n) : select(n)) : node("div");
       tile.className = "ct-seat " + style;
       tile.dataset.seat = n;
       const left = n <= rows;
@@ -484,7 +485,13 @@ export default function ({parentElement, data, setTriggerValue}) {
   }
   if (data.stage === "seating" && data.canSit) {
     center.append(node("p", "guide", data.ready ? "已就绪 · " + data.seat + " 号" :
-      data.seat ? "已选 " + data.seat + " 号 · 可换空位" : "点两侧空位入座"));
+      data.seat ? "已选 " + data.seat + " 号 · " + (data.swap ? "点未就绪玩家换座" : "可换空位") : "点两侧空位入座"));
+    if (data.swap && !data.ready) {
+      for (const n of data.swap.incoming)
+        center.append(button("同意与 " + n + " 号换座", "wide", () => send("swap", n)));
+      if (data.swap.outgoing)
+        center.append(button("撤回与 " + data.swap.outgoing + " 号换座", "wide", () => send("swap", data.swap.outgoing)));
+    }
     if (data.seat) center.append(button(data.ready ? "取消就绪" : "确认座位", "primary wide",
       () => send(data.ready ? "unready" : "ready", null)));
   }
