@@ -313,6 +313,11 @@
 - [#133](https://github.com/ClayAllan/SiliconWolfVillage/pull/133) merged as `90aa038448309c3591695ac5afe0390df7ccecc0` after a clean Codex review of `57295ce65dfa384bcd58c6a6f8371eaa782a586a`. [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52405363854), [full app preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52405363858) and [main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52405837931) passed, including 621 tests each on Python 3.11, 3.12 and 3.14. The standalone browser and wheel content checks passed locally. Existing Actions workflows are unchanged.
 - [Lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52406195255) passed. [#104 checklist](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) records the missing hosted profile marker and anonymous demo controls. Production backup, enablement and WeChat acceptance remain open.
 
+## 2026-12-29 (Beijing) — Hosted profile reader verified
+
+- [#134](https://github.com/ClayAllan/SiliconWolfVillage/pull/134) merged as `923d7a7a2036655ba4a2a9e5268bb74ae8bb6a7b`. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52407021452) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52407356792) passed. The club still served the old page.
+- After the DEC-028 no-lock check and one restart, `python tests/run_club_personal_browser.py --hosted` passed in Chrome. [#104 evidence](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) covers the anonymous profile card, three decoded sheets, 36 choices, save, restore, preferences and history. Live edits, protected backup and WeChat device acceptance remain separate.
+
 ## Append new entries
 
 For each meaningful milestone, record:

@@ -2,14 +2,14 @@
 
 > Snapshot date: 2026-12-28 (UTC), 2026-12-29 in Beijing
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `90aa038448309c3591695ac5afe0390df7ccecc0`
+> Main SHA at snapshot: `923d7a7a2036655ba4a2a9e5268bb74ae8bb6a7b`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
 
 - [#132](https://github.com/ClayAllan/SiliconWolfVillage/pull/132) and [#133](https://github.com/ClayAllan/SiliconWolfVillage/pull/133) merged the V2 profile reader, gated edits, frozen game records, mobile personal centre and 36 presets. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52405837931) passed 621 tests per Python version and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52406195255) succeeded.
-- **Hosted club update pending.** [Anonymous checks](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) after smoke found the prior V2 marker without the profile reader. The disposable example still lacked the new profile card and editor. No production configuration change, migration or reboot. Keep the compatible service and display layers together before enabling writes.
+- **Hosted reader and demo verified.** After [#134](https://github.com/ClayAllan/SiliconWolfVillage/pull/134), the old club page persisted despite a passing lobby smoke. One authorized restart under DEC-028 restored the expected reader. [Anonymous checks](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) verified all three avatar sheets, editing and restoration in the disposable demo. Live profile writes remain gated. No production data or settings were changed.
 
 - [#131](https://github.com/ClayAllan/SiliconWolfVillage/pull/131) synchronized the previously verified guide and V2 records.
 
@@ -135,7 +135,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 5. Next actions
 
-1. Continue [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) with `python tests/run_club_personal_browser.py --hosted`. Verify the actual reader and media on the anonymous demo. Once deployed, follow the [protected V2 preflight and staged rollout](manuals/俱乐部数据升级.md) only within Owner-authorized scope. Preserve existing V2 and multi-game writes. Check WeChat, screen wake and table audibility separately with players. Keep #103 separate.
+1. Continue [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) with the [protected V2 preflight and staged rollout](manuals/俱乐部数据升级.md) only within Owner-authorized scope. Preserve existing V2 and multi-game writes. Check WeChat, screen wake and table audibility separately with players. Keep #103 separate.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.
