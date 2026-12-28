@@ -2,13 +2,13 @@
 
 > Snapshot date: 2026-12-28 (UTC)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `452321515ffccbd2d57cb81501981f005d14f8d3`
+> Main SHA at snapshot: `c9a6f254375e81dbcefb78993a80d30dc3a2597b`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
 
-- [#128](https://github.com/ClayAllan/SiliconWolfVillage/pull/128) merged. [Tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52382416685) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52382707398) passed. Three new anonymous checks still showed the old catalogue. Local Chrome verified both sheets and fallback. [V2](manuals/俱乐部数据升级.md) is the next release. Encrypted backup and read-only reconciliation passed at rehearsal time. Do not migrate until a fresh hosted check proves V2 is running. No further reboot.
+- [#128](https://github.com/ClayAllan/SiliconWolfVillage/pull/128) merged. [Tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52382416685) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52382707398) passed. Three new anonymous checks still showed the old catalogue. Local Chrome verified both sheets and fallback. [V2](manuals/俱乐部数据升级.md) merged in [#129](https://github.com/ClayAllan/SiliconWolfVillage/pull/129). [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52389562770) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52389961334) passed. Two fresh sessions still lacked the V2 marker after merge. Check the public guide and marker separately. The narrow-screen follow-up keeps seat controls in numerical order. Encrypted backup and read-only reconciliation passed at rehearsal time. Do not migrate until a fresh hosted check proves V2 is running. No further reboot.
 
 - [#126](https://github.com/ClayAllan/SiliconWolfVillage/pull/126) shipped the field guide, picker and opening notes. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52373388956) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52373757800) passed. Hosted examples after one authorized reboot confirmed all three modes and the new presets. The root-relative portrait URL returned HTML. Recheck the actual JPEG and visible cards after the mount-path fix.
 - [#125](https://github.com/ClayAllan/SiliconWolfVillage/pull/125) merged the smaller mechanical presets and dual guard. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52370130790) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52370503808) passed.

@@ -52,6 +52,8 @@
 .st-key-club_signup_card [data-testid="stButton"] button[kind="tertiary"]{min-height:40px}
 .st-key-club_signup_card [data-testid="stCaptionContainer"] p{font-size:13px;line-height:1.5}
 .st-key-club_switcher {gap:6px!important}
+.st-key-club_seat_grid [data-testid="stHorizontalBlock"]{gap:10px;flex-wrap:nowrap}
+.st-key-club_seat_grid [data-testid="stColumn"]{flex:1 1 0!important;min-width:0!important}
 .st-key-club_switcher>div {flex:1 1 0!important;min-width:0!important}
 .st-key-club_switcher button {padding:6px 3px}
 .st-key-club_switcher button p {font-size:14px}

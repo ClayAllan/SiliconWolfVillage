@@ -63,6 +63,21 @@ def exercise(page, url, folder):
     click("再来一局")
     check("第 2 局 · 报名中")
     click("安排座次")
+    grid = page.locator(".st-key-club_seat_grid")
+    fields = grid.locator('[data-testid="stSelectbox"]')
+    expect(fields).to_have_count(12)
+    for width in (320, 390, 768, 390):
+        page.set_viewport_size({"width": width, "height": 844})
+        expect(fields.first).to_be_visible()
+        assert grid.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        coords = fields.evaluate_all("""els => els.map(el => {
+            const r = el.getBoundingClientRect();
+            return [el.querySelector('label').innerText.trim(), r.left, r.top, r.right];
+        })""")
+        assert [row[0] for row in coords] == [f"{seat:02} 号" for seat in range(1, 13)]
+        for i in range(0, 12, 2):
+            assert coords[i][3] <= coords[i + 1][1] and abs(coords[i][2] - coords[i + 1][2]) < 2
+            assert not i or coords[i][2] > coords[i - 2][2]
     click("随机排座")
     check("已随机排列本局座位")
     check("本局建议座次")
