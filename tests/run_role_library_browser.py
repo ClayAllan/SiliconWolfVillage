@@ -17,6 +17,9 @@ def visit(page, url, label):
         for frame in page.frames:
             link = frame.get_by_text(label, exact=True)
             if link.count() and link.first.is_visible():
+                if "--hosted-v2" in sys.argv and "?play=club" in url:
+                    expect(frame.locator(".c-welcome")).to_have_attribute(
+                        "data-club-release", "series-v2-1", timeout=5000)
                 link.first.click()
                 return frame
         page.wait_for_timeout(500)
@@ -87,7 +90,7 @@ def exercise(page, url, folder):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--hosted"]:
+    if sys.argv[1:] in (["--hosted"], ["--hosted-v2"]):
         with sync_playwright() as pw:
             browser = pw.chromium.launch(channel=os.getenv("SWV_BROWSER_CHANNEL") or None)
             try:

@@ -78,7 +78,7 @@ class _Runtime:
             # One private-store read per club, not per phone or per poll.
             # All local credential/role/roster writes invalidate this immediately.
             doc = validate(club.store.read())
-            self._auth = {k: doc[k] for k in ("events", "members", "organizers") if k in doc}
+            self._auth = {k: doc[k] for k in ("events", "members", "organizers", "ids") if k in doc}
             self._auth["reports"] = {eid: _summary(r) for eid, r in doc["reports"].items()}
             self._until = now + 30
             for eid, table in list(self.tables.items()):
@@ -89,8 +89,9 @@ class _Runtime:
     def open(self, eid, e):
         self.tables[eid] = _Table(e)
 
-    def drop(self, eid):
-        self.tables.pop(eid, None)
+    def drop(self, eid, rid=None):
+        if rid is None or getattr(self.tables.get(eid), "round_id", None) == rid:
+            self.tables.pop(eid, None)
 
     def get(self, eid, e):
         table = self.tables.get(eid)
@@ -116,6 +117,10 @@ class _Table:
         self.board = e.get("board")
         self.election = e.get("election", True)
         self.seats = [None] * len(self.roster)
+        self.v2 = "attempt_id" in e
+        if self.v2 and "proposed" in e:
+            self.seats = list(e["proposed"])
+        self.swaps = {}
         self.ready = set()
         self.read = set()
         self.roles = []
@@ -162,6 +167,9 @@ class _Table:
         turn = self.game.turn if self.game else 0
         actor = self.roster.index(name) if name in self.roster else "host"
         request = self.request_version if admin else 0
+        if self.v2 and self.stage == "seating" and (seat := self.seat(name)):
+            incoming = sorted(n for n, target in self.swaps.items() if target == seat)
+            request = f"{request}-{seat}-{self.swaps.get(seat, 0)}-" + ".".join(map(str, incoming))
         return f"{self.round_id}-{self.stage}-{turn}-{self.epoch}-{actor}-{self.serial.get(name, 0)}-{request}"
 
     def _finish_break(self, when):
@@ -254,18 +262,32 @@ class _Table:
             raise PermissionError("只有名单内的本人可以操作座位。")
         _require(self.pause_at is None, "对局已暂停。")
         seat = self.seat(name)
-        if action == "seat" and self.stage == "seating":
+        if action == "swap" and self.stage == "seating" and self.v2:
+            _require(seat and type(value) is int and 1 <= value <= len(self.seats)
+                     and value != seat and self.seats[value - 1] and seat not in self.ready
+                     and value not in self.ready, "请双方先取消就绪再交换。")
+            if self.swaps.get(value) == seat:
+                self.seats[seat - 1], self.seats[value - 1] = self.seats[value - 1], name
+                self._clear_swaps(seat, value)
+                self.epoch += 1
+            elif self.swaps.get(seat) == value:
+                self.swaps.pop(seat)
+            else:
+                self.swaps[seat] = value
+        elif action == "seat" and self.stage == "seating":
             _require(type(value) is int and 1 <= value <= len(self.seats),
                      f"请选择 1 至 {len(self.seats)} 号座位。")
             _require(seat not in self.ready, "请先取消就绪。")
             _require(self.seats[value - 1] is None, "这个座位已有人，请重新选择。")
             if seat:
+                self._clear_swaps(seat)
                 self.seats[seat - 1] = None
             self.seats[value - 1] = name
         elif action in ("ready", "unready") and self.stage == "seating":
             _require(seat is not None, "请先入座。")
             _require((seat in self.ready) == (action == "unready"))
             if action == "ready":
+                self._clear_swaps(seat)
                 self.ready.add(seat)
                 if len(self.ready) == len(self.seats):
                     size = len(self.seats)
@@ -285,6 +307,9 @@ class _Table:
         else:
             raise ValueError("该操作不属于当前阶段，请核对。")
         self.serial[name] = self.serial.get(name, 0) + 1
+
+    def _clear_swaps(self, *seats):
+        self.swaps = {a: b for a, b in self.swaps.items() if a not in seats and b not in seats}
 
     def players(self):
         return [dict(name=n, role=r) for n, r in zip(self.seats, self.roles)]
@@ -326,16 +351,15 @@ def _archive(club, who, eid, table):
                                       timeline=_report_lines(table.game.timeline)))
         _match(report, eid, event)
         data["reports"][eid] = report
-        event.update(status="已归档")
-        event.pop("creator", None)
-        event.pop("round_id")
+        from service.club_series import finish_game
+        finish_game(data, eid, event)
 
     try:
         club._event(who, eid, save)
     except (ClubStoreError, ValueError, PermissionError) as exc:
         table.error = str(exc)
         return False
-    club.tables.drop(eid)
+    club.tables.drop(eid, table.round_id)
     return True
 
 
@@ -391,8 +415,12 @@ def table_view(club, who, eid, rid, public=False):
             result["seats"] = [None] * event.get("size", 12)
             result["board"] = event.get("board")
             report = data.get("reports", {}).get(eid)
-            if stage == "closed" and report and report["schema"] == 2:
+            if (stage == "closed" and report and report["schema"] == 2
+                    and event.get("attempt_id", rid) == rid):
                 winner = report["winner"]
+                if "round" not in report and "ids" in data:
+                    report.update(_summary(club.report(who, eid)))
+                    report.setdefault("round", None)
                 result.update(stage="ended", mode="auto", archived=True, game={
                     "winner": winner, "round": report.get("round"), "turn": -1,
                     "prompt": f"游戏结束，{winner}阵营获胜。",
@@ -403,6 +431,9 @@ def table_view(club, who, eid, rid, public=False):
             raise PermissionError("请由本场组织者开启公屏。")
         table.tick()
         seat = None if public else table.seat(who.name)
+        if table.v2 and seat and stage == "seating" and not public and not table.pause_at:
+            result["swap"] = dict(incoming=[n for n, target in table.swaps.items() if target == seat],
+                                  outgoing=table.swaps.get(seat))
         paused = table.pause_at is not None
         result.update(stage=table.stage, mode=table.mode, board=table.board,
                       seats=table.seats.copy(), ready=sorted(table.ready),
@@ -451,6 +482,7 @@ def judge_seed(club, who, eid, rid):
         if stage != "judge" or not table or table.mode != "digital" or table.judge != who.name:
             raise PermissionError("需要本场真人法官身份和全员看牌确认。")
         return dict(event_id=eid, judge=who.name, board=board_name(len(table.seats), table.board),
+                    **({"attempt_id": rid} if table.v2 else {}),
                     election=table.election, round_id=rid, players=table.seats.copy(), roles=table.roles.copy())
 
 

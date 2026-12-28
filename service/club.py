@@ -11,7 +11,7 @@ from datetime import datetime
 
 from engine.club_boards import MECHANICAL, board_name, valid_size
 from service.club_reports import BOARD, validate_name, validate_report
-from service import club_table
+from service import club_table, club_series as series
 
 SIGNUPS = ("确定参加", "暂定", "担任法官", "取消报名")
 CLOSED = ("已归档", "已取消")
@@ -23,10 +23,16 @@ _UNCHANGED = object()
 class Identity:
     name: str
     key: str
+    member_id: str | None = None
 
 
 def empty_club():
     return {"version": 1, "members": {}, "events": {}, "reports": {}}
+
+
+def empty_v2():
+    """Logical service view. Only the V2 codec writes the versioned manifest."""
+    return dict(empty_club(), ids={}, gatherings={}, multi=True)
 
 
 def _require(ok, reason="俱乐部数据格式有误，请群主核查。"):
@@ -153,9 +159,11 @@ def _match(report, eid, event):
 
 def validate(data):
     """Validate the entire snapshot before mutation, including on every conflict retry."""
+    v2 = isinstance(data, dict) and "ids" in data
+    required = set(empty_v2() if v2 else empty_club())
     _require(
         isinstance(data, dict)
-        and set(data) in (set(empty_club()), set(empty_club()) | {"organizers"})
+        and set(data) in (required, required | {"organizers"})
         and type(data["version"]) is int
         and data["version"] == 1
     )
@@ -189,6 +197,24 @@ def validate(data):
         if "board" in event:
             fields.add("board")
             _require(board_name(event.get("size", 12), event["board"]) == MECHANICAL)
+        if v2:
+            locked = event.get("status") in ("进行中", "已归档")
+            if locked:
+                fields.add("attempt_id")
+                attempt = event.get("attempt_id")
+                _require(isinstance(attempt, str) and re.fullmatch("[a-f0-9]{16}", attempt))
+                if "round_id" in event:
+                    _require(event["round_id"] == attempt)
+            for key in ("started_at", "ended_at"):
+                if key in event:
+                    fields.add(key)
+                    _require(locked and (key != "ended_at" or event["status"] == "已归档"))
+                    _details(event[key], "时间")
+            if "proposed" in event:
+                fields.add("proposed")
+                seats = event["proposed"]
+                _require(event.get("status") not in CLOSED and type(seats) is list
+                         and len(seats) == event.get("size", 12))
         _require(set(event) in (fields, fields | {"creator"}))
         if "creator" in event:
             _require(validate_name(event["creator"]) in members and event["status"] not in CLOSED)
@@ -198,6 +224,10 @@ def validate(data):
         _require(mode != "auto" or judge is None)
         all_names = queue + maybe + ([] if judge is None else [validate_name(judge)])
         _require(len(set(all_names)) == len(all_names) and set(all_names) <= members.keys())
+        if "proposed" in event:
+            people = [validate_name(n) for n in seats if n is not None]
+            _require(len(people) == len(set(people)) and set(people) <= set(queue + maybe))
+            _require(event["status"] != "进行中" or seats == roster)
         status = event["status"]
         _require(status in ("报名中", "进行中", *CLOSED) and (eid in reports) == (status == "已归档"))
         if status in ("进行中", "已归档"):
@@ -206,7 +236,10 @@ def validate(data):
         else:
             _require(not roster)
         if eid in reports:
+            _require(isinstance(reports[eid], dict) and "attempt_id" not in reports[eid])
             _match(validate_report(reports[eid]), eid, event)
+    if v2:
+        series.validate_groups(data)
     return data
 
 
@@ -232,11 +265,13 @@ def rotation(data, event):
     counts = {n: [] for n in event["queue"] + event["maybe"]}
     for eid, report in data["reports"].items():
         if report["judge"] in counts:
-            counts[report["judge"]].append(data["events"][eid]["when"])
+            event = data["events"][eid]
+            group = series.group_for(data, eid)
+            counts[report["judge"]].append((event["when"], group["games"].index(eid) if group else 0))
     return sorted(counts, key=lambda n: (len(counts[n]), max(counts[n], default="")))
 
 
-class Club:
+class Club(series.Series):
     def __init__(self, store, group, admin):
         _require(
             _valid_club_secret(group) and _valid_club_secret(admin) and group != admin,
@@ -256,9 +291,11 @@ class Club:
     def _check(self, data, who):
         if not isinstance(who, Identity):
             raise PermissionError("请先登录。")
-        if not who.name:
+        if who.name == "" and who.member_id is None:
             self._owner(who.key)
         else:
+            if not who.name or who.name not in data["members"] or data.get("ids", {}).get(who.name) != who.member_id:
+                raise PermissionError("登录已失效，请退出后重新登录。")
             expected = data["members"].get(who.name, "").rsplit("$", 1)[-1]
             if not isinstance(who.key, str) or not secrets.compare_digest(_digest(who.key), expected):
                 raise PermissionError("登录已失效，请退出后重新登录。")
@@ -274,7 +311,7 @@ class Club:
         # Do equivalent work for unknown names and legacy accounts. Only legacy records
         # accept an issued key directly, including the longer pre-mobile credentials.
         derived = _derive(password, match[1] if match else "0" * 32)
-        who = Identity(name, derived if match else password)
+        who = Identity(name, derived if match else password, data.get("ids", {}).get(name))
         try:
             self._check(data, who)
         except PermissionError:
@@ -285,7 +322,7 @@ class Club:
     def view(self, who):
         data = validate(self.store.read())
         self._check(data, who)
-        return {
+        view = {
             "members": sorted(data["members"]),
             "organizers": sorted(data.get("organizers", [])) if not who.name else [],
             "can_organize": not who.name or who.name in data.get("organizers", []),
@@ -293,6 +330,18 @@ class Club:
             "events": {eid: _event_view(e) for eid, e in data["events"].items()},
             "reports": copy.deepcopy(data["reports"]),
         }
+        if "gatherings" in data:
+            view.update(multi=data["multi"], gatherings={
+                eid: series.public_group(g) for eid, g in data["gatherings"].items()})
+            view["created_events"] = [g["games"][-1] for g in data["gatherings"].values()
+                                      if g.get("creator") == who.name and not g["closed"]]
+        return view
+
+    def report(self, who, gid):
+        def authorize(data):
+            self._check(validate(data), who)
+            _require(gid in data["reports"], "未找到已归档对局。")
+        return self.store.report(gid, authorize=authorize)
 
     def _write(self, who, operation, *, registration=False):
         def transaction(data):
@@ -316,15 +365,20 @@ class Club:
             raise PermissionError("注册邀请码不正确，请核对群里分享的邀请码。")
         name = validate_name(name)
         who, record = _new_password(name, password)
+        uid = "m_" + secrets.token_hex(16)
 
         def add(data):
             _require(name not in data["members"], "该昵称已登记，请选择「成员登录」。")
             _require(len(data["members"]) < 200, "成员人数已满。")
             data["members"][name] = record
+            if "ids" in data:
+                data["ids"][name] = uid
+                return Identity(name, who.key, uid)
+            return who
 
-        self._write(None, add, registration=True)
+        result = self._write(None, add, registration=True)
         _clear_attempts(self.store.login_scope, name)
-        return who
+        return result
 
     def change_password(self, who, current, password):
         validate_name(who.name)
@@ -336,7 +390,7 @@ class Club:
 
         # Recheck the original session on every retry, even after successful login.
         self._write(who, change)
-        return updated
+        return Identity(who.name, updated.key, who.member_id)
 
     def reset_password(self, who, name, password):
         self._owner(who.key)
@@ -407,6 +461,8 @@ class Club:
                 data["events"][eid]["mode"] = mode
             if who.name:
                 data["events"][eid]["creator"] = who.name
+            if "gatherings" in data:
+                data["gatherings"][eid] = series.new_group(eid, who.name)
 
         self._write(who, add)
         return eid
@@ -424,6 +480,11 @@ class Club:
         def apply(data, event):
             _require(event["status"] == "报名中", "活动已锁定，请刷新。")
             name = who.name
+            group = series.group_for(data, eid)
+            if group and name in group["away"] and intent != "取消报名":
+                group["away"].remove(name)
+            if group and name in group.get("bench", []) and intent != "取消报名":
+                group["bench"].remove(name)
             if previous is not None:
                 _require(signup_status(event, name) == previous, "报名状态已变化，请刷新后重新确认。")
             if intent == "担任法官":
@@ -442,6 +503,9 @@ class Club:
                 event["queue"].append(name)
             elif intent == "暂定":
                 event["maybe"].append(name)
+                if name in event.get("proposed", []):
+                    event["proposed"][event["proposed"].index(name)] = None
+            series.refresh_seats(event)
             return signup_status(event, name)
 
         return self._event(who, eid, apply)
@@ -452,6 +516,8 @@ class Club:
         def apply(data, e):
             self._organizer(data, who, e)
             _require(e["status"] == "报名中", "只能修改仍在报名的活动。")
+            group = series.group_for(data, eid)
+            _require(not group or len(group["games"]) == 1, "已有对局，不能修改活动时间和地点。")
             _require((e["when"], e["place"]) == previous, "时间或地点已被修改，请刷新后再试。")
             self._available(data, when, place, eid)
             e.update(when=when, place=place)
@@ -463,6 +529,7 @@ class Club:
             self._organizer(data, who, e)
             _require(e["status"] == "报名中" and _event_view(e) == previous, "活动已变化，请刷新核对。")
             _set_board(e, size, election, board)
+            series.refresh_seats(e)
 
         self._event(who, eid, apply)
 
@@ -476,7 +543,7 @@ class Club:
             if mode != "paper":
                 e["mode"] = mode
             if mode == "auto":
-                e["judge"] = None
+                series.release(e)
 
         self._event(who, eid, apply)
 
@@ -487,11 +554,19 @@ class Club:
             if action == "重新开放" and e["status"] == "进行中":
                 _require("mode" not in e, "电子牌请从本场的换人或作废入口操作。")
                 e.update(roster=[], status="报名中")
+                e.pop("attempt_id", None)
+                e.pop("started_at", None)
             elif action == "取消活动" and e["status"] == "报名中":
+                group = series.group_for(data, eid)
+                if group:
+                    _require(len(group["games"]) == 1, "本晚已有战报，请结束活动。")
+                    group["closed"] = True
+                    group.pop("creator", None)
+                    e.pop("proposed", None)
                 e["status"] = "已取消"
                 e.pop("creator", None)
             elif action == "解除法官" and e["status"] == "报名中":
-                e["judge"] = None
+                series.release(e)
             else:
                 raise ValueError("活动状态已变化，请刷新。")
 
@@ -518,16 +593,26 @@ class Club:
                 f"请选择 {count} 位已报名的实际到场玩家。",
             )
             e.update(roster=list(roster), status="进行中")
+            if "ids" in data:
+                e.update(attempt_id=rid, started_at=series.now())
+                if "proposed" in e:
+                    seats = series.reseat(e["proposed"], count, roster)
+                    remaining = iter(name for name in roster if name not in seats)
+                    e["roster"] = [n or next(remaining) for n in seats]
+                    e["proposed"] = list(e["roster"])
             if "mode" in e:
                 e["round_id"] = rid
                 return dict(e)
+            if "ids" in data:
+                return rid
 
         # Publish the live table only after the durable roster wins its SHA race.
         with self.tables.lock:
             locked = self._event(who, eid, apply)
-            if locked:
+            if isinstance(locked, dict):
                 self.tables.open(eid, locked)
                 return rid
+            return locked
 
     def reopen_table(self, who, eid, *, previous, void=False):
         def apply(data, e):
@@ -540,18 +625,31 @@ class Club:
                 _require(void is True, "发牌后或会话丢失只能确认作废后重开。")
             _require(not (live and live.game and live.game.winner), "本局已结束，请先重试保存战报。")
             e.pop("round_id")
+            e.pop("attempt_id", None)
+            e.pop("started_at", None)
             e.update(roster=[], status="报名中")
 
         with self.tables.lock:
             self._event(who, eid, apply)
             self.tables.drop(eid)
 
-    def finish(self, who, eid, report, *, round_id=None):
+    def finish(self, who, eid, report, *, round_id=None, attempt_id=None):
         clean = validate_report(report)
+        imported = clean.pop("attempt_id", None)
 
         def apply(data, e):
             _require(e.get("mode") != "auto", "自动场只能由系统按实际结果保存。")
             _require(e["judge"] == who.name or not who.name, "仅本局法官或群主可归档。")
+            if "ids" in data:
+                _require(imported and e.get("attempt_id") == imported and attempt_id in (None, imported),
+                         "对局或开局编号不符，请用本局最新助手重新导出。")
+                if e.get("mode") == "digital":
+                    _require(e["judge"] == who.name and round_id == imported, "仅本局法官可保存。")
+                if eid in data["reports"]:
+                    _require(self.store.report(eid) == clean, "已有不同战报，禁止覆盖。")
+                    return
+            else:
+                _require(imported is None, "请使用本场助手。")
             if e.get("mode") == "digital":
                 _require(e["judge"] == who.name, "电子牌仅由本局法官确认战报。")
                 club_table.check_judge_report(self, eid, e, round_id, clean)
@@ -560,10 +658,8 @@ class Club:
                 return
             _require(e["status"] == "进行中", "本局未锁定或已有不同战报，禁止覆盖。")
             data["reports"][eid] = clean
-            e["status"] = "已归档"
-            e.pop("creator", None)
-            e.pop("round_id", None)
+            series.finish_game(data, eid, e)
 
         with self.tables.lock:
             self._event(who, eid, apply)
-            self.tables.drop(eid)
+            self.tables.drop(eid, round_id)

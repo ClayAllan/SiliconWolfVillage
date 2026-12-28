@@ -26,8 +26,11 @@ def validate_report(report: dict) -> dict:
     The judge confirms the outcome. Free-form notes cannot establish who won,
     which players attended, or who may archive a report for this event.
     """
-    if type(report) is not dict or report.keys() not in (_FIELDS, _FIELDS | {"election"}):
+    if type(report) is not dict or report.keys() - {"attempt_id"} not in (_FIELDS, _FIELDS | {"election"}):
         raise ValueError("战报字段不完整或包含额外内容。")
+    if "attempt_id" in report and (type(report["attempt_id"]) is not str or not re.fullmatch(
+            r"[a-f0-9]{16}", report["attempt_id"]) or report["schema"] != 1):
+        raise ValueError("请使用本局助手导出的战报。")
     if type(report["schema"]) is not int or report["schema"] not in (1, 2):
         raise ValueError("不支持此战报版本。")
     event_id = report["event_id"]
@@ -125,8 +128,8 @@ def _member() -> dict:
     }
 
 
-def statistics(reports: list[dict]) -> dict:
-    """Count completed events once. Judge assignments never affect win rates.
+def statistics(reports: list[dict], *, gatherings=None) -> dict:
+    """Count completed games once. Judge assignments never affect win rates.
 
     Each participant's sample count and wins are tracked overall, by side and
     by role. Rates are percentages rounded to one decimal, or None when absent.
@@ -138,17 +141,22 @@ def statistics(reports: list[dict]) -> dict:
         raise ValueError("请选择一组终局战报。")
     seen = set()
     players = defaultdict(_member)
+    activity = {gid: eid for eid, g in (gatherings or {}).items() for gid in g["games"]}
+    attended = defaultdict(set)
     wins = {"好人": 0, "狼人": 0}
     for raw in reports:
         game = validate_report(raw)
         if game["event_id"] in seen:
             raise ValueError("活动编号重复，请先核对归档。")
         seen.add(game["event_id"])
+        eid = activity.get(game["event_id"], game["event_id"])
         winner = game["winner"]
         wins[winner] += 1
         if game["judge"] is not None:
             players[game["judge"]]["judged"] += 1
+            attended[game["judge"]].add(eid)
         for player in game["players"]:
+            attended[player["name"]].add(eid)
             member = players[player["name"]]
             role = player["role"]
             side = "狼人" if role in ("狼人", "机械狼") else "好人"
@@ -157,6 +165,9 @@ def statistics(reports: list[dict]) -> dict:
             _score(member["sides"][side], won)
             _score(member["roles"].setdefault(role, _record()), won)
 
+    if gatherings is not None:
+        for name in players:
+            players[name]["activities"] = len(attended[name])
     titles = {}
     for title, count in (
         ("幕后功臣", lambda p: p["judged"]),

@@ -12,11 +12,11 @@ import streamlit as st
 from engine.club_boards import MECHANICAL, board_name, roles_for
 from ui.club_rules import board_label as _board_label, field_guide, opening_summary, practice_request, rules_button
 from ui.club_picker import pick_board
-from service.club import BOARD, MODES, Club, Identity, empty_club, rotation, signup_status
+from service.club import BOARD, MODES, Club, Identity, empty_v2, rotation, signup_status
 from service.club_table import judge_draft, judge_seed, table_action, table_view
 from service.club_reports import battle_text, parse_report, statistics, validate_report
 from storage.club_store import ClubStoreError, GitHubStore, MemoryStore
-from ui import moonlight, ui_design
+from ui import club_series as series_ui, moonlight, ui_design
 from ui.club_component import judge_html, judge_widget
 
 CLUB_URL = "https://siliconwolfvillage.streamlit.app/?play=club"
@@ -32,8 +32,9 @@ def _demo(mode, size=12, election=True, practice=None, board=None):
     """One disposable club per mode and session. Never access configured storage."""
     owner = Identity("", secrets.token_urlsafe(32))
     names = "青禾 南风 栗子 小满 墨墨 年糕 松子 阿七 橘子 初九 小舟 阿白 阿岚 我".split()
-    people = [Identity(n, secrets.token_urlsafe(32)) for n in names]
-    seed = empty_club()
+    seed = empty_v2()
+    seed["ids"] = {name: "m_" + secrets.token_hex(16) for name in names}
+    people = [Identity(n, secrets.token_urlsafe(32), seed["ids"][n]) for n in names]
     seed["members"] = {p.name: sha256(p.key.encode()).hexdigest() for p in people}
     club = Club(MemoryStore(seed), secrets.token_urlsafe(32), owner.key)
     if mode == "paper":
@@ -46,7 +47,7 @@ def _demo(mode, size=12, election=True, practice=None, board=None):
     for p in people[1:13]:
         club.signup(p, earlier, "确定参加")
     club.signup(people[0], earlier, "担任法官")
-    club.start(people[0], earlier, names[1:13])
+    earlier_attempt = club.start(people[0], earlier, names[1:13])
     roles = "狼人 女巫 预言家 平民 守卫 狼人 平民 猎人 狼人 平民 狼人 平民".split()
     club.finish(
         people[0],
@@ -54,6 +55,7 @@ def _demo(mode, size=12, election=True, practice=None, board=None):
         dict(
             schema=1,
             event_id=earlier,
+            attempt_id=earlier_attempt,
             judge=names[0],
             board=BOARD,
             players=[dict(name=n, role=r) for n, r in zip(names[1:13], roles)],
@@ -66,7 +68,9 @@ def _demo(mode, size=12, election=True, practice=None, board=None):
             ],
         ),
     )
-    actors = {"玩家": people[-1], "法官": people[12], "群主": owner,
+    prior = club.view(owner)
+    club.end_gathering(owner, earlier, previous=prior["gatherings"][earlier], event_snapshot=prior["events"][earlier])
+    actors = {"玩家": people[-1], "法官": people[12], "群主": owner, "全员": {p.name: p for p in people},
               "青禾": people[0], "席位": [people[-1], *people[:size - 1]]}
     if mode != "paper":
         eid = _deal_example(club, actors, mode, election, board)
@@ -173,9 +177,12 @@ def _example():
             ss.pop(key, None)
         ss.club_active_example = mode
         ss.club_last_meet = eid
-        if mode != "paper":
+        if mode != "paper" and not people.get("续局"):
             ss.club_hosting = eid
 
+    if people.get("续局"):
+        _series_example(club, people, eid)
+        return
     if mode == "paper":
         perspective = st.radio(
             "模拟身份", ["玩家", "法官", "群主"], horizontal=True, key="club_perspective",
@@ -188,7 +195,8 @@ def _example():
         # The fragment owns the selector while playing. Navigation outside it
         # still uses the selected participant, even after a manual seat change.
         who = ss.get("club_demo_actor", people["席位"][0])
-        if who not in people["席位"]:
+        if who not in people["席位"] or club.store.read()["events"][eid]["status"] == "已归档":
+            # Only this disposable example may return to the creator at the break.
             who = people["席位"][0]
     else:
         options = {f"{i:02} 号 · {p.name}": p for i, p in enumerate(people["席位"], 1)}
@@ -204,6 +212,66 @@ def _example():
         if mode == "auto":
             ss.club_demo_actor = who
     _inside(club, who, True)
+
+
+def _series_example(club, people, gid):
+    """The disposable example can change its hosting mode between games."""
+    ss = st.session_state
+    e = club.store.read()["events"][gid]
+    seats = people["席位"]
+    identities = people["全员"]
+    if e.get("mode") == "auto" and ss.get("club_hosting") == gid and e["status"] in ("进行中", "已归档"):
+        who = ss.get("club_demo_actor", seats[0])
+        if who not in seats:
+            who = seats[0]
+        if e["status"] == "已归档":
+            # Keep the result in the same slot as the table and use the same
+            # management menu as the archived example after leaving this screen.
+            who = people["群主"]
+    else:
+        labels = {p.name: f"{i:02} 号 · {p.name}" for i, p in enumerate(seats, 1)} if e["roster"] else {}
+        labels.update({name: name for name in identities if name not in labels})
+        if e["judge"]:
+            labels[e["judge"]] = "真人法官 · " + e["judge"]
+        labels[""] = "群主"
+        initial = seats[0].name if e["status"] == "进行中" and "mode" in e else ""
+        if e["status"] == "进行中" and "mode" not in e:
+            initial = e["judge"]
+        selected = st.selectbox(
+            "切换模拟视角", list(labels), index=list(labels).index(initial), format_func=labels.__getitem__,
+            key="club_demo_next_" + gid + "_" + e.get("attempt_id", "draft") + e["status"],
+        )
+        who = identities[selected] if selected else people["群主"]
+        if e.get("mode") == "auto" and who in seats:
+            ss.club_demo_actor = who
+    _inside(club, who, True)
+
+
+def _seat_example(club, gid):
+    """Seat generated players after a subsequent demo lock. Never touch a hosted club."""
+    ss = st.session_state
+    if type(club.store) is not MemoryStore or not ss.get("club_active_example"):
+        return
+    sample = ss.club_examples[ss.club_active_example]
+    if sample[0] is not club or sample[2] != gid or not sample[1].get("续局"):
+        return
+    actors = sample[1]
+    e = club.store.read()["events"][gid]
+    actors["席位"] = [actors["全员"][name] for name in e["roster"]]
+    if "mode" not in e:
+        return
+    rid = e["round_id"]
+    for person in actors["席位"]:
+        view = table_view(club, person, gid, rid)
+        if not view["seat"]:
+            table_action(club, person, gid, rid, view["token"], "seat", view["seats"].index(None) + 1)
+            view = table_view(club, person, gid, rid)
+        table_action(club, person, gid, rid, view["token"], "ready")
+    order = table_view(club, actors["席位"][0], gid, rid)["seats"]
+    actors["席位"] = [actors["全员"][name] for name in order]
+    for person in actors["席位"][1:]:
+        token = table_view(club, person, gid, rid)["token"]
+        table_action(club, person, gid, rid, token, "read")
 
 
 def _configured():
@@ -241,10 +309,11 @@ def _banner(title, detail, tag="硅基狼村　/　线下约局"):
 
 def _offline(seed=None):
     eid = seed["event_id"] if seed else "空白"
+    suffix = "-" + seed["attempt_id"] if seed and seed.get("attempt_id") else ""
     st.download_button(
         "下载离线法官助手",
         judge_html(seed).encode("utf-8"),
-        file_name=f"狼村法官-{eid}.html",
+        file_name=f"狼村法官-{eid}{suffix}.html",
         mime="text/html",
         width="stretch",
         on_click="ignore",
@@ -276,7 +345,8 @@ def _blank_judge():
 
 def _entry(club):
     ss = st.session_state
-    st.html('<div class="c-welcome"><b>周末，一起玩狼人杀</b><span>约局报名 · 查看战绩</span></div>')
+    release = ' data-club-release="series-v2-1"' if club is not None else ""
+    st.html(f'<div class="c-welcome"{release}><b>周末，一起玩狼人杀</b><span>约局报名 · 查看战绩</span></div>')
     if club is None:
         st.info("正式报名尚未启用。可查看示例或下载空白法官助手。")
     else:
@@ -348,7 +418,7 @@ def _roster(names, current="", roles=None, size=12):
     body = []
     for i in range(len(names) if roles else size):
         number = f"{i+1:02}"
-        if i >= len(names):
+        if i >= len(names) or names[i] is None:
             body.append(
                 f'<div class="free" role="listitem" aria-label="第 {i+1} 位空缺">'
                 f'<small>{number}</small><span aria-hidden="true">—</span></div>'
@@ -379,8 +449,9 @@ def _snapshot(value):
 
 
 def _choose(data, statuses, key):
+    breaks = series_ui.breaks(data) if key == "meet" else set()
     ids = sorted(
-        (eid for eid, e in data["events"].items() if e["status"] in statuses),
+        (eid for eid, e in data["events"].items() if e["status"] in statuses or eid in breaks),
         key=lambda eid: data["events"][eid]["when"],
         reverse="已归档" in statuses,
     )
@@ -390,7 +461,9 @@ def _choose(data, statuses, key):
     def label(eid):
         e = data["events"][eid]
         mine = "我发起的 · " if eid in data["created_events"] else ""
-        return f'{mine}{e["when"]} · {e["place"]} · {e["status"]}'
+        stage = "局间休息" if eid in breaks else e["status"]
+        game = f"第 {series_ui.number(data, eid)} 局 · " if data.get("multi") else ""
+        return f'{mine}{e["when"]} · {e["place"]} · {game}{stage}'
 
     # Streamlit can keep the previous display string when a keyed selectbox's
     # options change. Rebuild only for a new list of labels, keeping the event ID.
@@ -398,7 +471,8 @@ def _choose(data, statuses, key):
     saved = "club_last_" + key
     selected = ss.get(saved)
     if selected not in ids:
-        selected = ids[0]
+        group = series_ui.gathering(data, selected)
+        selected = group["games"][-1] if group and group["games"][-1] in ids else ids[0]
     if len(ids) > 1 and not (key == "meet" and ss.get("club_hosting") == selected):
         labels = {eid: label(eid) for eid in ids}
         widget = f"club_pick_{key}_" + _snapshot(list(labels.items()))
@@ -493,7 +567,7 @@ def _change_password(club, who):
                 _notice("密码已修改，其他设备需重新登录。")
 
 
-def _signup(club, who, eid, event):
+def _signup(club, who, eid, event, *, subsequent=False):
     name = who.name
     status = signup_status(event, name)
     q = event["queue"]
@@ -525,6 +599,12 @@ def _signup(club, who, eid, event):
             submit("担任法官")
         return
 
+    if subsequent and status == "本局法官":
+        if st.button("让出法官席，改当玩家", key=key + "_release", width="stretch"):
+            submit("确定参加")
+    elif subsequent and "我来当法官" in actions:
+        if st.button("本局我来当法官", key=key + "_take", width="stretch"):
+            submit("担任法官")
     if name in q:
         actions.pop(joining)
     if status == "暂定":
@@ -557,7 +637,7 @@ def _personal_status(who, eid, event):
     return "已报名 · " + status if status.startswith("正选") else status.replace("暂定", "待定")
 
 
-def _share(event, demo):
+def _share(event, demo, *, number=1):
     capacity = event.get("size", 12)
     size = min(len(event["queue"]), capacity)
     vacancy = f"还差 {capacity-size} 人" if size < capacity else "已满员，可候补"
@@ -566,10 +646,11 @@ def _share(event, demo):
     host = "法官 · " + event["judge"] if event["judge"] else "还缺一位法官"
     if mode == "auto":
         host = "无需另找法官"
+    game = f"第 {number} 局 · " if number > 1 else ""
     with st.expander("分享本局到群里"):
         st.caption("复制到微信群，最新人数以报名页为准。")
         st.code(
-            f"🐺 {_when(event)} · {board_name(capacity, event.get('board'))} · {race} · {MODES[mode]}\n"
+            f"🐺 {_when(event)} · {game}{board_name(capacity, event.get('board'))} · {race} · {MODES[mode]}\n"
             f"{event['place']}\n已报 {size}/{capacity}，{vacancy}，{host}\n"
             "报名、候补和取消都用这个链接。首次注册请用群里分享的邀请码。\n"
             + ("【示例 · 不对外招募】" if demo else CLUB_URL),
@@ -586,11 +667,13 @@ def _meet(club, who, data, demo):
         eid, rid, _ = result
         event = data["events"].get(eid, {})
         if (ss.get("club_hosting") == eid and event.get("mode") == "auto"
-                and event["status"] == "已归档" and data["reports"].get(eid, {}).get("schema") == 2):
+                and event.get("attempt_id", rid) == rid and event["status"] == "已归档"
+                and data["reports"].get(eid, {}).get("schema") == 2):
             from ui.club_table import render_table
 
             with st.container(key="club_play"):
                 render_table(club, who, eid, {**event, "round_id": rid}, demo, archived=True)
+            series_ui.break_panel(club, who, data, eid, result=True)
             return
         ss.pop("club_result", None)
     eid = _choose(data, ["报名中", "进行中"], "meet")
@@ -600,6 +683,13 @@ def _meet(club, who, data, demo):
         _publish(club, who, expanded=True)
         return
     e = data["events"][eid]
+    if eid in series_ui.breaks(data):
+        ss.pop("club_hosting", None)
+        series_ui.break_panel(club, who, data, eid)
+        _publish(club, who)
+        return
+    group = series_ui.gathering(data, eid)
+    number = series_ui.number(data, eid)
     q, active = e["queue"], e["status"] == "进行中"
     judge = e["judge"] == who.name
     size = e.get("size", 12)
@@ -621,6 +711,8 @@ def _meet(club, who, data, demo):
         return
     ss.pop("club_hosting", None)
     tag = "名单已锁定" if active else "报名中"
+    if data.get("multi"):
+        tag = f"第 {number} 局 · " + tag
     if mine:
         tag = "我发起的 · " + tag
     count = len(players)
@@ -663,7 +755,7 @@ def _meet(club, who, data, demo):
                 st.rerun()
             st.caption("本机播报可在牌桌开启。投屏请用公屏，退出公屏会登出该设备。")
         if not active and who.name:
-            _signup(club, who, eid, e)
+            _signup(club, who, eid, e, subsequent=number > 1)
         if active:
             st.caption("战报保存后可在「复盘」查看。")
         elif owner:
@@ -673,14 +765,26 @@ def _meet(club, who, data, demo):
             "全员就绪发牌，请勿共享屏幕。断线可重登，云端重启需作废重开。"
             "终局身份、票型和行动随战报向成员公开。"
         )
+    if active:
+        series_ui.intentions(club, who, data, eid, playing=True)
     heading = "到场名单" if active else "报名名单"
     st.html(f'<div class="c-meta"><b>{heading}</b><span>{equipment}</span></div>')
     rules_button("meet_" + eid, size, e.get("board"), e.get("election", True))
     _roster(players, who.name, size=size)
+    if not active and "proposed" in e:
+        plan = series_ui.seats_for(e, size)
+        personal = f" · 你在 {plan.index(who.name) + 1:02} 号" if who.name in plan else ""
+        with st.expander("本局建议座次" + personal):
+            st.caption("最终到场名单以锁定时为准。")
+            _roster(plan, who.name, size=size)
+    if not active and data.get("multi") and (data["can_organize"] or mine or judge):
+        series_ui.seating_editor(club, who, eid, e)
     if not active:
         others = _line("候补", "、".join(q[size:])) if q[size:] else ""
         if e["maybe"]:
             others += _line("待定", "、".join(e["maybe"]))
+        if group and group.get("bench"):
+            others += _line("本局休息", "、".join(group["bench"]))
         if others:
             st.html(others)
         if not auto and not e["judge"] and (options := rotation(data, e)):
@@ -689,9 +793,11 @@ def _meet(club, who, data, demo):
             if st.button("模拟青禾临时退出", key="club_drop"):
                 club.signup(ss.club_examples[ss.club_active_example][1]["青禾"], eid, "取消报名")
                 _notice("已模拟退出，候补按顺序递补。")
-        _share(e, demo)
+        _share(e, demo, number=number)
     if not active and (data["can_organize"] or mine):
-        _manage_event(club, who, eid, e)
+        _manage_event(club, who, eid, e, ongoing=number > 1)
+        if number > 1 and data.get("multi"):
+            series_ui.end_button(club, who, eid, group, e)
     elif active and (data["can_organize"] or (mode != "paper" and can_start)):
         if mode == "paper":
             _manage_event(club, who, eid, e)
@@ -750,7 +856,7 @@ def _public_table(club, who, eid, rid, demo):
         render_table(club, who, eid, e, demo, public=True)
 
 
-def _manage_event(club, who, eid, e):
+def _manage_event(club, who, eid, e, *, ongoing=False):
     if e["status"] == "进行中":
         with st.expander("临时换人 · 重新开放"):
             st.caption(
@@ -765,16 +871,17 @@ def _manage_event(club, who, eid, e):
                 club.manage(who, eid, "重新开放", previous=e)
                 _notice("已重新开放报名。请法官从本场进入法官台，重新确认到场玩家。")
     else:
-        with st.expander("调整本次活动"):
-            previous = (e["when"], e["place"])
-            moment = datetime.strptime(e["when"], "%Y-%m-%d %H:%M")
-            with st.form(f"club_schedule_{eid}_{moment.isoformat()}_{e['place']}"):
-                day = st.date_input("新日期（北京时间）", moment.date())
-                hour = st.time_input("新开场时间", moment.time())
-                place = st.text_input("新集合地点", value=e["place"], max_chars=48)
-                if st.form_submit_button("保存时间和地点", width="stretch"):
-                    club.reschedule(who, eid, f"{day} {hour:%H:%M}", place.strip(), previous=previous)
-                    _notice("已更新，原名单和报名顺序保留。请将变更告知群友。")
+        with st.expander("调整本局配置" if ongoing else "调整本次活动"):
+            if not ongoing:
+                previous = (e["when"], e["place"])
+                moment = datetime.strptime(e["when"], "%Y-%m-%d %H:%M")
+                with st.form(f"club_schedule_{eid}_{moment.isoformat()}_{e['place']}"):
+                    day = st.date_input("新日期（北京时间）", moment.date())
+                    hour = st.time_input("新开场时间", moment.time())
+                    place = st.text_input("新集合地点", value=e["place"], max_chars=48)
+                    if st.form_submit_button("保存时间和地点", width="stretch"):
+                        club.reschedule(who, eid, f"{day} {hour:%H:%M}", place.strip(), previous=previous)
+                        _notice("已更新，原名单和报名顺序保留。请将变更告知群友。")
             current = e.get("mode", "paper")
             mode_key = f"club_mode_{eid}_" + _snapshot(e)
             with st.form(mode_key + "_rules"):
@@ -787,11 +894,14 @@ def _manage_event(club, who, eid, e):
                                 format_func=MODES.get, key=mode_key)
             if mode != current:
                 if mode == "auto" and e["judge"]:
-                    st.warning("切换后会释放原法官席位。原法官想上桌时请另行报名。")
+                    st.warning("原法官将回到玩家候选名单，请核对人数。" if ongoing
+                               else "切换后会释放原法官席位。原法官想上桌时请另行报名。")
                 if st.button("确认切换模式", key=mode_key + "_switch", width="stretch"):
                     club.change_mode(who, eid, mode, previous=e)
                     _notice("已切换主持模式，原报名顺序保留。请通知群友。")
-            options = (["更换法官"] if e["judge"] else []) + ["取消活动"]
+            options = (["更换法官"] if e["judge"] else []) + ([] if ongoing else ["取消活动"])
+            if not options:
+                return
             op_key = "club_op_" + eid + _snapshot(e)
             operation = st.selectbox("其他操作", options, index=None, placeholder="选择操作", key=op_key)
             if operation:
@@ -879,7 +989,7 @@ def _judge_panel(club, who, eid, e):
         roster = st.multiselect(
             "本局玩家",
             e["queue"] + e["maybe"],
-            default=e["queue"][:size],
+            default=[n for n in series_ui.seats_for(e, size) if n],
             max_selections=size,
             key=f"club_roster_{context}_{size}",
         )
@@ -891,6 +1001,7 @@ def _judge_panel(club, who, eid, e):
             width="stretch",
         ):
             club.start(who, eid, roster, previous=e, size=size, election=election, board=board)
+            _seat_example(club, eid)
             if "mode" in e:
                 _notice("名单已锁定。请大家刷新「约局」，点击「进入电子牌桌」选座。")
             if board == MECHANICAL:
@@ -917,6 +1028,8 @@ def _judge_panel(club, who, eid, e):
         else:
             seed = dict(event_id=eid, judge=who.name, players=e["roster"],
                         board=board_name(len(e["roster"]), e.get("board")), election=e.get("election", True))
+            if "attempt_id" in e:
+                seed["attempt_id"] = e["attempt_id"]
             st.caption("夜间行动只存在法官设备，结算后请核对。")
             report = judge_widget(seed, "club_judge_" + context)
             with st.expander("离线主持 · 下载本局助手"):
@@ -933,27 +1046,38 @@ def _judge_panel(club, who, eid, e):
         _show_report(report)
         st.caption("归档后全体成员可见，不能覆盖。请确认本局已经结束，已获参与者同意。")
         if st.button("确认保存本局", type="primary", width="stretch", key="club_finish_" + context + _snapshot(report)):
-            club.finish(who, eid, report, round_id=e.get("round_id"))
+            club.finish(who, eid, report, round_id=e.get("round_id"), attempt_id=e.get("attempt_id"))
             st.session_state.pop("club_hosting", None)
+            st.session_state.club_last_recap = eid
             _notice("已保存本局，战绩已更新。可在「复盘」查看战报。")
 
 
-def _recap(data):
+def _recap(club, who, data):
     st.subheader("往期对局")
-    eid = _choose(data, ["已归档"], "recap")
+    v2 = "gatherings" in data
+    eid = series_ui.select_game(data) if v2 else _choose(data, ["已归档"], "recap")
     if not eid:
         st.info("第一场结算后，终局战报会在这里出现。")
         return
-    report = data["reports"][eid]
-    st.html(_line("本场", data["events"][eid]["when"] + " · " + report["board"]))
+    report = club.report(who, eid) if v2 else data["reports"][eid]
+    event = data["events"][eid]
+    number = series_ui.number(data, eid)
+    game_title = f"第 {number} 局" if v2 else "本场"
+    header = event["when"] + " · " + report["board"]
+    if v2:
+        header += " · " + MODES[event.get("mode", "paper")]
+    st.html(_line(game_title, header))
     rules_button("recap_" + eid, len(report["players"]), report["board"], report.get("election", True))
     _show_report(report)
     with st.expander("复制本局文字战报"):
-        st.code(battle_text(report), language=None, wrap_lines=True)
+        text = battle_text(report)
+        if v2:
+            text = f"{game_title} · {header}\n" + text
+        st.code(text, language=None, wrap_lines=True)
     st.download_button(
         "保存战报 JSON",
         json.dumps(report, ensure_ascii=False).encode("utf-8"),
-        f"战报-{eid}.json",
+        f"战报-{event['when'][:10]}-第{number:02}局-{eid}.json" if v2 else f"战报-{eid}.json",
         "application/json",
         on_click="ignore",
     )
@@ -977,7 +1101,7 @@ def _stats(data, who):
                               format_func=lambda c: _board_label(*c) if c else "全部板子")
         if preset:
             selected = [r for r in selected if (len(r["players"]), r["board"]) == preset]
-    stats = statistics(selected)
+    stats = statistics(selected, gatherings=data.get("gatherings"))
     _banner(
         f'{year} · {stats["games"]} 局',
         f'好人 {stats["wins"]["好人"]} 胜　狼人 {stats["wins"]["狼人"]} 胜',
@@ -992,7 +1116,8 @@ def _stats(data, who):
     p = stats["players"][name]
     st.html('<div class="c-meta"><b>' + ("我的战绩" if name == who.name else escape(name) + " 的战绩") + "</b></div>")
     st.html(
-        _line("参与", f'{p["games"]} 局 · {p["wins"]} 胜 · {p["losses"]} 负　｜　主持 {p["judged"]} 次')
+        (_line("活动", f'{p["activities"]} 次') if "activities" in p else "")
+        + _line("参与", f'{p["games"]} 局 · {p["wins"]} 胜 · {p["losses"]} 负　｜　主持 {p["judged"]} 次')
     )
     if p["games"]:
         detail = {"好人合计": p["sides"]["好人"], **p["roles"]}
@@ -1061,7 +1186,7 @@ def _inside(club, who, demo):
     if page == "成员与权限" and not who.name:
         _members(club, who, data)
     elif page == "复盘":
-        _recap(data)
+        _recap(club, who, data)
     elif page == "战绩":
         _stats(data, who)
     elif page == "我的" and who.name:

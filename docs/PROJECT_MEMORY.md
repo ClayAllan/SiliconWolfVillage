@@ -74,5 +74,6 @@ Do not mark human-in-the-loop tasks complete based on offline tests. The Owner w
 - [Issue #53 — historical live acceptance scope, waived by DEC-002](https://github.com/ClayAllan/SiliconWolfVillage/issues/53)
 - [Optional live checklist and local browser regression](manuals/真人入座与存档线上验收清单.md)
 - [Current project status](PROJECT_STATUS.md)
+- [Issue #104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) · [Club V2 release and recovery](manuals/俱乐部数据升级.md) · DEC-025
 
 This index intentionally avoids duplicating live status values. Always re-query GitHub before acting.

@@ -305,7 +305,8 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     $("erase").querySelector("p").textContent =
       "清除本场暂存的行动和撤销记录，不会重新发牌。";
   }
-  const storageKey = digital ? null : "swv-judge-v1:" + (eventId || "local") + ":" + fixedJudge +
+  const attempt = validEvent(seed.attempt_id) ? seed.attempt_id : "";
+  const storageKey = digital ? null : (attempt ? "swv-judge-v2:" + attempt + ":" : "swv-judge-v1:") + (eventId || "local") + ":" + fixedJudge +
     (lockedRoster ? ":" + [...seed.players].sort().join("|") + (electionEnabled ? "" : ":no-election") +
       (mechanical ? ":mechanical" : "") : "");
   const clone = value => JSON.parse(JSON.stringify(value));
@@ -1421,6 +1422,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     }
     return {
       schema:1, event_id:state.event_id, judge:state.judge, board:preset.board,
+      ...(attempt ? {attempt_id:attempt} : {}),
       ...(state.election === false ? {election:false} : {}),
       players:seats.map(i => ({name:state.names[i-1],role:state.role[i]})),
       winner:state.winner, timeline:entries
@@ -1619,7 +1621,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       ctx.fillText(line,44,75+i*45,812);
     }
     canvas.toBlob(blob => {
-      if (blob) download(blob, "战报-" + game.event_id + ".png");
+      if (blob) download(blob, "战报-" + game.event_id + (attempt ? "-" + attempt : "") + ".png");
       else notice("当前设备未能生成长图，可先下载 JSON。");
     });
   }
@@ -1828,7 +1830,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
         return;
       case "send": submitReport(); return;
       case "json":
-        download(new Blob([JSON.stringify(report(),null,2)],{type:"application/json"}), "战报-" + state.event_id + ".json");
+        download(new Blob([JSON.stringify(report(),null,2)],{type:"application/json"}), "战报-" + state.event_id + (attempt ? "-" + attempt : "") + ".json");
         return;
       case "copy": copyText(); return;
       case "image": saveImage(); return;

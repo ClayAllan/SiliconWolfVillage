@@ -282,6 +282,11 @@
 - [#127](https://github.com/ClayAllan/SiliconWolfVillage/pull/127) merged as `bc992186b2e21d5ff10c63653920e706d0c2151b`. [Reviewed head](https://github.com/ClayAllan/SiliconWolfVillage/pull/127#issuecomment-8162686692) `9dd623a0032d1f887c13c17bc281fbf634e8259e` passed [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52374795426) and [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52375357194), 560 tests per interpreter. [Smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52375728882) passed but [hosted art](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8162877208) remained stale.
 - DEC-025 starts with the 16-role library, shared illustrated sheets, original SVG fallback and browser verification. Player hands and engine registries remain separate. V2 storage and multiple games follow independently.
 
+## 2026-12-28 UTC · [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) · Catalogue and club V2
+
+- [#128](https://github.com/ClayAllan/SiliconWolfVillage/pull/128) [reviewed](https://github.com/ClayAllan/SiliconWolfVillage/pull/128#issuecomment-8163756025) HEAD `002b310502983f560198b1459cd69124102345b0`, merged as `452321515ffccbd2d57cb81501981f005d14f8d3`. [Tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52381924229) passed 562 per Python 3.11/3.12/3.14 job. [Preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52381924220), [main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52382416685) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52382707398) passed. Local browser confirmed the 16/14/8 catalogue and fallback. Three public sessions still showed the older build.
+- DEC-025 follow-up on this base adds stable IDs, sequential games, immutable terminal reports and a two-step migration. Synthetic tests cover stale phones, changing attendance and judges, mobile replay and fenced recovery. A read-only rehearsal verified protected backup recovery and complete reconciliation. Keep production on V1 until the hosted V2 marker, unmodified source and full readback pass. Track release evidence on #104.
+
 ## Append new entries
 
 For each meaningful milestone, record:
