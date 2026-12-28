@@ -1,12 +1,14 @@
 # SiliconWolfVillage — Project Status
 
-> Snapshot date: 2026-12-28 (UTC)
+> Snapshot date: 2026-12-28 (UTC), 2026-12-29 in Beijing
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `512160cc1ad1471c10de02fff9f5f490b9d32100`
+> Main SHA at snapshot: `9e65c5e5e2002635dc63db1c67f2eb19f87247c1`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
+
+- [#131](https://github.com/ClayAllan/SiliconWolfVillage/pull/131) only synchronized records. [Tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52394315809) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52394699543) succeeded. A separate anonymous hosted check confirmed the club marker, both decoded guide sheets and the example picker. DEC-027 profile development continues on #104. No production profile writes have been enabled by this work. Keep the compatible service and display layers together before rollout.
 
 - [Hosted acceptance for #128–#130](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8165525072) completed on `512160cc1ad1471c10de02fff9f5f490b9d32100`. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52391277545) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52391647615) passed. Anonymous browser checks verified both original portrait sheets, the 16/14/8 role filters, club guide, example picker, V2 marker and two consecutive sample games.
 - The private store is now **V2, writable, multiple games enabled**. Full reconciliation passed both before and after enabling writes. Preserve V2 compatibility and independent reports. Never repeat the initial migration or restore a stale V1 snapshot over new activity. See [recovery guidance](manuals/俱乐部数据升级.md). The one-time reboot authorization in DEC-026 was used.

@@ -78,7 +78,7 @@ class _Runtime:
             # One private-store read per club, not per phone or per poll.
             # All local credential/role/roster writes invalidate this immediately.
             doc = validate(club.store.read())
-            self._auth = {k: doc[k] for k in ("events", "members", "organizers", "ids") if k in doc}
+            self._auth = {k: doc[k] for k in ("events", "members", "organizers", "ids", "snapshots") if k in doc}
             self._auth["reports"] = {eid: _summary(r) for eid, r in doc["reports"].items()}
             self._until = now + 30
             for eid, table in list(self.tables.items()):
@@ -320,14 +320,14 @@ def _access(club, who, eid, rid):
     club._check(data, who)
     e = data["events"].get(eid)
     if not e or e.get("round_id") != rid or not rid:
-        return None, False, "closed"
+        return None, False, "closed", data
     admin = controller(data, who, e)
     if not admin and who.name not in e["roster"]:
         raise PermissionError("本场仅向到场成员和主持人员开放。")
     table = club.tables.get(eid, e)
     if table and table.practice and who.name != table.seats[0]:
         raise PermissionError("身份体验仅开放本人 1 号座位。")
-    return table, admin, "lost" if not table else table.stage
+    return table, admin, "lost" if not table else table.stage, data
 
 
 def _report_lines(lines):
@@ -402,15 +402,29 @@ def demo_focus(club, eid, rid, *, fast=False):
         return None
 
 
+def _display_roster(data, eid, table, *, with_judge=False):
+    """Project only occupied seats; authorization and reports keep the login keys."""
+    from service.club_codec import snapshot_cards
+    cards = snapshot_cards(data, eid) if eid in data.get("snapshots", {}) else {}
+    if not cards:
+        # A pre-profile lock has no avatar snapshot. Do not consult today's names.
+        return table.seats.copy(), table.judge if with_judge else None, {}
+    names = [cards[name]["nickname"] if name else None for name in table.seats]
+    people = [name for name in table.seats if name]
+    if with_judge:
+        people.append(table.judge)
+    avatars = {cards[name]["nickname"]: cards[name]["avatar_id"] for name in people}
+    return names, cards[table.judge]["nickname"] if with_judge else None, avatars
+
+
 def table_view(club, who, eid, rid, public=False):
     with club.tables.lock:
-        table, admin, stage = _access(club, who, eid, rid)
+        table, admin, stage, data = _access(club, who, eid, rid)
         result = dict(stage=stage, mode="", seats=[], ready=[], read=[], seat=None, role=None,
                       controller=False, paused=False, token="", game=None, archived=False, error="",
                       break_state=dict(phase="live", remaining=None, overdue=False, night=False, epoch=0,
                                        requested=False, can_request=False))
         if not table:
-            data = club.tables.read(club)
             event = data["events"].get(eid, {})
             result["seats"] = [None] * event.get("size", 12)
             result["board"] = event.get("board")
@@ -435,8 +449,9 @@ def table_view(club, who, eid, rid, public=False):
             result["swap"] = dict(incoming=[n for n, target in table.swaps.items() if target == seat],
                                   outgoing=table.swaps.get(seat))
         paused = table.pause_at is not None
+        names, _, avatars = _display_roster(data, eid, table)
         result.update(stage=table.stage, mode=table.mode, board=table.board,
-                      seats=table.seats.copy(), ready=sorted(table.ready),
+                      seats=names, avatars=avatars, ready=sorted(table.ready),
                       read=sorted(table.read), seat=seat, controller=admin and not public,
                       role=table.roles[seat - 1] if seat and table.roles and not paused else None,
                       paused=paused, token="" if public else table.token(who.name, admin),
@@ -456,7 +471,7 @@ def table_view(club, who, eid, rid, public=False):
 
 def table_action(club, who, eid, rid, token, action, value=None):
     with club.tables.lock:
-        table, admin, _ = _access(club, who, eid, rid)
+        table, admin, _, _ = _access(club, who, eid, rid)
         _require(table and isinstance(action, str))
         table.tick()
         _require(token == table.token(who.name, admin), "阶段或操作已变化，请核对后重新提交。")
@@ -478,12 +493,14 @@ def table_action(club, who, eid, rid, token, action, value=None):
 
 def judge_seed(club, who, eid, rid):
     with club.tables.lock:
-        table, _, stage = _access(club, who, eid, rid)
+        table, _, stage, data = _access(club, who, eid, rid)
         if stage != "judge" or not table or table.mode != "digital" or table.judge != who.name:
             raise PermissionError("需要本场真人法官身份和全员看牌确认。")
-        return dict(event_id=eid, judge=who.name, board=board_name(len(table.seats), table.board),
+        names, judge, avatars = _display_roster(data, eid, table, with_judge=True)
+        return dict(event_id=eid, judge=judge, board=board_name(len(table.seats), table.board),
                     **({"attempt_id": rid} if table.v2 else {}),
-                    election=table.election, round_id=rid, players=table.seats.copy(), roles=table.roles.copy())
+                    **({"avatars": avatars} if avatars else {}),
+                    election=table.election, round_id=rid, players=names, roles=table.roles.copy())
 
 
 def judge_draft(club, who, eid, rid, draft=None):

@@ -12,7 +12,8 @@ import json
 import re
 
 from engine.club_boards import board_name
-from service.club_reports import statistics, validate_report
+from service import club_profiles
+from service.club_reports import statistics, validate_name, validate_report
 
 
 _V1 = {"version", "members", "events", "reports"}
@@ -124,6 +125,108 @@ def _resolve(game, positions):
     return [pool[p] for p in positions]
 
 
+def _participants(game):
+    return game["roster"] + ([game["judge"]] if game["judge"] is not None else [])
+
+
+def snapshot_cards(data, gid):
+    """Server-only login -> frozen card. Never send the keys to a browser."""
+    frozen = data.get("snapshots", {}).get(gid)
+    if frozen is None:
+        return {}
+    return {name: dict(frozen[data["ids"][name]]) for name in _participants(data["events"][gid])}
+
+
+def freeze_cards(data, gid, enabled, revisions=None):
+    """Called inside the successful lock transaction, after final substitutions."""
+    names = _participants(data["events"][gid])
+    # An already upgraded account must not fall back to exposing the login
+    # even after the profile editor and new feature rollout are switched off.
+    if not enabled and not any(
+            data["ids"][name] in data.get("profiles", {}) for name in names):
+        return
+    cards = {}
+    for name in names:
+        card = club_profiles.card(data, name)
+        if revisions is not None and (type(revisions) is not dict or type(revisions.get(name)) is not int
+                                      or revisions[name] != card["profile_revision"]):
+            raise ValueError("到场成员资料已变化，请刷新后核对座次和法官。")
+        cards[data["ids"][name]] = {k: card[k] for k in ("nickname", "avatar_id")}
+    data.setdefault("snapshots", {})[gid] = cards
+
+
+def release_cards(data, gid):
+    """An explicitly reopened game cannot inherit an obsolete attempt."""
+    if "snapshots" in data:
+        data["snapshots"].pop(gid, None)
+        if not data["snapshots"]:
+            del data["snapshots"]
+
+
+def _check_cards(data, gid, cards):
+    expected = {data["ids"][n] for n in _participants(data["events"][gid])}
+    _require(type(cards) is dict and set(cards) == expected)
+    labels = set()
+    for item in cards.values():
+        _require(type(item) is dict and set(item) == {"nickname", "avatar_id"})
+        labels.add(validate_name(item["nickname"]))
+        _require(club_profiles.valid_avatar(item["avatar_id"]))
+    # Legacy accounts can differ only in case. Exact labels remain distinct.
+    _require(len(labels) == len(cards))
+
+
+def validate_snapshots(data):
+    """Validate pending locks and the lightweight references to archived cards."""
+    snapshots = data.get("snapshots", {})
+    digests = data.get("archives_v4", {})
+    _require(type(snapshots) is dict and type(digests) is dict)
+    _require(digests.keys() <= data["reports"].keys() and snapshots.keys().isdisjoint(digests))
+    for digest in digests.values():
+        _require(type(digest) is str and re.fullmatch("[0-9a-f]{64}", digest))
+    for gid, cards in snapshots.items():
+        _require(gid in data["events"] and data["events"][gid]["status"] in ("进行中", "已归档"))
+        _check_cards(data, gid, cards)
+    for gid, game in data["events"].items():
+        if game["status"] == "进行中":
+            for name in _participants(game):
+                mid = data["ids"][name]
+                if gid in snapshots:
+                    card = club_profiles.card(data, name)
+                    _require(snapshots[gid][mid] == {k: card[k] for k in ("nickname", "avatar_id")})
+                else:
+                    # Only pre-upgrade locks without edited members can use
+                    # the old login-label path for delayed offline imports.
+                    _require(mid not in data.get("profiles", {}))
+
+
+def _relabel(report, labels):
+    """Only structured seat and judge labels are translated. Free text is immutable."""
+    judge = report["judge"]
+    if (judge is not None and judge not in labels) or any(p["name"] not in labels for p in report["players"]):
+        raise ValueError("战报成员与本局锁定名单不符，请核对原始对局。")
+    return validate_report(dict(report, judge=None if judge is None else labels[judge],
+                                players=[dict(p, name=labels[p["name"]]) for p in report["players"]]))
+
+
+def internal_report(data, gid, report):
+    """Accept a judge's exact attempt-bound labels, never live or historical aliases."""
+    cards = snapshot_cards(data, gid)
+    if not cards:
+        return report
+    return _relabel(report, {c["nickname"]: login for login, c in cards.items()})
+
+
+def replay_report(data, gid):
+    """Render an in-memory report with its original cards, never the current profile."""
+    report = data["reports"][gid]
+    cards = snapshot_cards(data, gid)
+    if not cards:
+        _require(gid not in data.get("archives_v4", {}))
+        return deepcopy(report), {}
+    return (_relabel(report, {n: c["nickname"] for n, c in cards.items()}),
+            {c["nickname"]: c["avatar_id"] for c in cards.values()})
+
+
 def _game(source, mapping, *, reading):
     _require(type(source) is dict)
     game = deepcopy(source)
@@ -148,14 +251,18 @@ def _game(source, mapping, *, reading):
     return game
 
 
-def _envelope(data, gid, location, source):
+def _envelope(data, gid, location, source, cards=None):
     eid, number = location
     game = data["events"][gid]
     ids = data["ids"]
-    return dict(schema=3, event_id=eid, game_id=gid, game_no=number,
-                attempt_id=game["attempt_id"], rules_version=1, mode=game.get("mode", "paper"),
-                judge_id=None if game["judge"] is None else ids[game["judge"]],
-                player_ids=[ids[p["name"]] for p in source["players"]], source=deepcopy(source))
+    result = dict(schema=3, event_id=eid, game_id=gid, game_no=number,
+                  attempt_id=game["attempt_id"], rules_version=1, mode=game.get("mode", "paper"),
+                  judge_id=None if game["judge"] is None else ids[game["judge"]],
+                  player_ids=[ids[p["name"]] for p in source["players"]], source=deepcopy(source))
+    if cards is not None:
+        labels = {n: cards[ids[n]]["nickname"] for n in _participants(game)}
+        result.update(schema=4, cards=deepcopy(cards), source=_relabel(source, labels))
+    return result
 
 
 def _summary(game, report, digest):
@@ -168,7 +275,7 @@ def _summary(game, report, digest):
 
 
 def _project(game, gid, row):
-    _require(type(row) is dict and set(row) in (_INDEX, _INDEX | {"election"}))
+    _require(type(row) is dict and _INDEX <= set(row) <= _INDEX | {"election", "cards_sha256"})
     _require(type(row["sha256"]) is str and re.fullmatch(r"[0-9a-f]{64}", row["sha256"]))
     names = _resolve(game, row["positions"])
     _require(type(row["roles"]) is list and len(row["roles"]) == len(names))
@@ -185,15 +292,17 @@ def decode(manifest):
     """Strictly validate the manifest without fetching any private report files."""
     from service.club import validate
 
-    _require(type(manifest) is dict and set(manifest) in (_V2, _V2 | {"organizers"}))
+    _require(type(manifest) is dict and _V2 <= set(manifest) <= _V2 | {"organizers", "snapshots"})
     _require(type(manifest["version"]) is int and manifest["version"] == 2)
     _require(type(manifest["multi"]) is bool and type(manifest["writable"]) is bool)
     _require(all(type(manifest[k]) is dict for k in ("members", "games", "report_index")))
-    members, names = {}, {}
+    members, names, profiles = {}, {}, {}
     for mid, account in manifest["members"].items():
-        _require(type(account) is dict and set(account) == {"login_name", "nickname", "credential"})
+        profile = club_profiles.decode_account(account)
         name = account["login_name"]
-        _require(name == account["nickname"] and name not in members)
+        _require(name not in members)
+        if profile is not None:
+            profiles[mid] = profile
         members[name] = account["credential"]
         names[mid] = name
     games = {gid: _game(game, names, reading=True) for gid, game in manifest["games"].items()}
@@ -204,6 +313,21 @@ def decode(manifest):
                          for gid, row in manifest["report_index"].items()})
     if "organizers" in manifest:
         data["organizers"] = _names(manifest["organizers"], names)
+    if profiles:
+        data["profiles"] = profiles
+    if "snapshots" in manifest:
+        locks = manifest["snapshots"]
+        _require(type(locks) is dict and locks)
+        data["snapshots"] = {}
+        for gid, lock in locks.items():
+            _require(type(lock) is dict and set(lock) == {"schema", "attempt_id", "cards"})
+            _require(type(lock["schema"]) is int and lock["schema"] == 1)
+            _require(games[gid]["status"] == "进行中" and lock["attempt_id"] == games[gid]["attempt_id"])
+            data["snapshots"][gid] = deepcopy(lock["cards"])
+    archived = {gid: row["cards_sha256"] for gid, row in manifest["report_index"].items()
+                if "cards_sha256" in row}
+    if archived:
+        data["archives_v4"] = archived
     _valid_ids(data)
     _location(data)
     return validate(data)
@@ -220,17 +344,26 @@ def encode(data, previous=None):
     ids = data["ids"]
     locations = _location(data)
     prior = {}
+    snapshots = data.get("snapshots", {})
+    archived = data.get("archives_v4", {})
     if previous is not None:
         old = decode(previous)
         _require(old["multi"] == data["multi"])
         _require(old["ids"].items() <= ids.items())
+        _require(old.get("profiles", {}).keys() <= data.get("profiles", {}).keys())
+        _require(archived.items() <= old.get("archives_v4", {}).items())
+        for gid, cards in old.get("snapshots", {}).items():
+            game = data["events"][gid]
+            if game["status"] != "报名中":
+                _require(game["attempt_id"] == old["events"][gid]["attempt_id"] and snapshots.get(gid) == cards)
         prior = previous["report_index"]
         _require(prior.keys() <= data["reports"].keys())
         old_locations = _location(old)
         for gid in prior:
             _require(old_locations[gid] == locations[gid])
             _require(_canonical(old["events"][gid]) == _canonical(data["events"][gid]))
-    accounts = {ids[name]: dict(login_name=name, nickname=name, credential=credential)
+    _require(archived.keys() <= prior.keys())
+    accounts = {ids[name]: club_profiles.encode_account(name, credential, data.get("profiles", {}).get(ids[name]))
                 for name, credential in data["members"].items()}
     result = dict(version=2, multi=data["multi"], writable=True if previous is None else previous["writable"],
                   members=accounts, events=_gatherings(data["gatherings"], ids),
@@ -238,16 +371,25 @@ def encode(data, previous=None):
                   report_index={})
     if "organizers" in data:
         result["organizers"] = _names(data["organizers"], ids)
+    locks = {gid: dict(schema=1, attempt_id=data["events"][gid]["attempt_id"], cards=deepcopy(cards))
+             for gid, cards in snapshots.items() if gid not in data["reports"]}
+    if locks:
+        result["snapshots"] = locks
     files = {}
     for gid, report in data["reports"].items():
-        if gid in prior and not report["timeline"]:
+        cards = snapshots.get(gid)
+        if gid in prior and not report["timeline"] and cards is None:
             digest = prior[gid]["sha256"]
         else:
-            body = _envelope(data, gid, locations[gid], report)
+            body = _envelope(data, gid, locations[gid], report, cards)
             digest = _digest(body)
             if gid not in prior:
                 files[path_for(gid)] = body
         row = _summary(data["events"][gid], report, digest)
+        if cards is not None:
+            row["cards_sha256"] = _digest(cards)
+        elif gid in archived:
+            row["cards_sha256"] = archived[gid]
         if gid in prior:
             _require(row == prior[gid])
         result["report_index"][gid] = row
@@ -258,10 +400,17 @@ def _full_report(manifest, data, locations, gid, raw):
     row = manifest["report_index"][gid]
     _require(type(raw) is dict and _digest(raw) == row["sha256"])
     source = validate_report(raw["source"])
-    expected = _envelope(data, gid, locations[gid], source)
+    # Seat identities and roles come independently from positions + the game's
+    # original ID pool, including the final order after a last-minute swap.
+    logical = dict(data["reports"][gid], timeline=source["timeline"])
+    cards = None
+    if "cards_sha256" in row:
+        cards = raw["cards"]
+        _check_cards(data, gid, cards)
+        _require(_digest(cards) == row["cards_sha256"])
+    expected = _envelope(data, gid, locations[gid], logical, cards)
     _require(_canonical(raw) == _canonical(expected))
-    _require({**source, "timeline": []} == data["reports"][gid])
-    return source
+    return logical
 
 
 @_checked
@@ -269,6 +418,14 @@ def hydrate(manifest, game_id, raw_report_file):
     """Join one immutable source to its index and its exact game/attempt binding."""
     data = decode(manifest)
     return _full_report(manifest, data, _location(data), game_id, raw_report_file)
+
+
+@_checked
+def hydrate_replay(manifest, game_id, raw_report_file):
+    """Verify the whole binding before exposing just the historical public fields."""
+    hydrate(manifest, game_id, raw_report_file)
+    avatars = {item["nickname"]: item["avatar_id"] for item in raw_report_file.get("cards", {}).values()}
+    return deepcopy(raw_report_file["source"]), avatars
 
 
 @_checked

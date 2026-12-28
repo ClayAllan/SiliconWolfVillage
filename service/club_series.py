@@ -145,6 +145,9 @@ class Series:
             group = current(data, last_gid, previous)
             self._series_manager(data, who, group)
             require(data["multi"] and old["status"] == "已归档" and new_id not in data["events"])
+            # This projection resolves the final seat positions through the
+            # original member IDs. A replay's historical labels can be reused
+            # by different members and must never be used for seating.
             order = [p["name"] for p in data["reports"][last_gid]["players"]]
             excluded = set(group["away"] + group["resting"])
             e = {k: old[k] for k in ("when", "place", "size", "board", "mode", "election") if k in old}

@@ -11,7 +11,7 @@ from datetime import datetime
 
 from engine.club_boards import MECHANICAL, board_name, valid_size
 from service.club_reports import BOARD, validate_name, validate_report
-from service import club_table, club_series as series
+from service import club_profiles, club_table, club_series as series
 
 SIGNUPS = ("确定参加", "暂定", "担任法官", "取消报名")
 CLOSED = ("已归档", "已取消")
@@ -68,7 +68,7 @@ def _matches(first, second):
 
 # The work factor is fixed by the server, never read from untrusted data.
 _PASSWORD = re.compile(r"pbkdf2_sha256\$600000\$([a-f0-9]{32})\$([a-f0-9]{64})")
-_LOGIN_ERROR = "昵称或密码不正确。"
+_LOGIN_ERROR = "登录账号或密码不正确。"
 _attempts = {}
 _attempt_lock = Lock()
 
@@ -163,7 +163,8 @@ def validate(data):
     required = set(empty_v2() if v2 else empty_club())
     _require(
         isinstance(data, dict)
-        and set(data) in (required, required | {"organizers"})
+        and required <= set(data) <= required | {"organizers"} | (
+            {"profiles", "snapshots", "archives_v4"} if v2 else set())
         and type(data["version"]) is int
         and data["version"] == 1
     )
@@ -239,7 +240,10 @@ def validate(data):
             _require(isinstance(reports[eid], dict) and "attempt_id" not in reports[eid])
             _match(validate_report(reports[eid]), eid, event)
     if v2:
+        from service.club_codec import validate_snapshots
         series.validate_groups(data)
+        club_profiles.validate_profiles(data)
+        validate_snapshots(data)
     return data
 
 
@@ -262,22 +266,26 @@ def signup_status(event, name):
 
 def rotation(data, event):
     """Only currently signed-up people, fewest previous assignments then oldest last turn."""
-    counts = {n: [] for n in event["queue"] + event["maybe"]}
+    ids = data.get("ids")
+    candidates = event["queue"] + event["maybe"]
+    identity = (lambda name: ids[name]) if ids is not None else (lambda name: name)
+    counts = {identity(n): [] for n in candidates}
     for eid, report in data["reports"].items():
-        if report["judge"] in counts:
+        if report["judge"] and identity(report["judge"]) in counts:
             event = data["events"][eid]
             group = series.group_for(data, eid)
-            counts[report["judge"]].append((event["when"], group["games"].index(eid) if group else 0))
-    return sorted(counts, key=lambda n: (len(counts[n]), max(counts[n], default="")))
+            counts[identity(report["judge"])].append((event["when"], group["games"].index(eid) if group else 0))
+    return sorted(candidates, key=lambda n: (len(counts[identity(n)]), max(counts[identity(n)], default="")))
 
 
-class Club(series.Series):
-    def __init__(self, store, group, admin):
+class Club(series.Series, club_profiles.Profiles):
+    def __init__(self, store, group, admin, *, features=()):
         _require(
             _valid_club_secret(group) and _valid_club_secret(admin) and group != admin,
             "请分别配置随机注册邀请码和群主管理密钥。",
         )
         self.store, self.group, self.admin = store, group, admin
+        self.features = club_profiles.feature_set(features)
         self.tables = club_table.runtime(store)
 
     def _owner(self, key):
@@ -320,6 +328,7 @@ class Club(series.Series):
         return who
 
     def view(self, who):
+        """Server-only UI model. Project display cards before rendering any browser controls."""
         data = validate(self.store.read())
         self._check(data, who)
         view = {
@@ -330,7 +339,17 @@ class Club(series.Series):
             "events": {eid: _event_view(e) for eid, e in data["events"].items()},
             "reports": copy.deepcopy(data["reports"]),
         }
+        view["features"] = self.features if "ids" in data else frozenset()
+        if not who.name:
+            view["manifest_bytes"] = getattr(self.store, "manifest_bytes", None)
+        view["cards"] = {n: club_profiles.card(data, n) for n in data["members"]}
+        view["profile_revisions"] = {n: c["profile_revision"] for n, c in view["cards"].items()}
+        view["snapshot_cards"] = {}
         if "gatherings" in data:
+            from service.club_codec import snapshot_cards
+            view["ids"] = data["ids"].copy()
+            view["snapshot_cards"] = {gid: snapshot_cards(data, gid) for gid, game in data["events"].items()
+                                      if game["status"] == "进行中"}
             view.update(multi=data["multi"], gatherings={
                 eid: series.public_group(g) for eid, g in data["gatherings"].items()})
             view["created_events"] = [g["games"][-1] for g in data["gatherings"].values()
@@ -343,12 +362,19 @@ class Club(series.Series):
             _require(gid in data["reports"], "未找到已归档对局。")
         return self.store.report(gid, authorize=authorize)
 
+    def replay(self, who, gid):
+        def authorize(data):
+            self._check(validate(data), who)
+            _require(gid in data["reports"], "未找到已归档对局。")
+        return self.store.replay(gid, authorize=authorize)
+
     def _write(self, who, operation, *, registration=False):
         def transaction(data):
             validate(data)
             if not registration:
                 self._check(data, who)
             result = operation(data)
+            club_profiles.prune(data)
             validate(data)
             return result
 
@@ -360,16 +386,18 @@ class Club(series.Series):
             finally:
                 self.tables.invalidate()
 
-    def register(self, group, name, password):
+    def register(self, group, name, password, nickname=None):
         if not _matches(group, self.group):
             raise PermissionError("注册邀请码不正确，请核对群里分享的邀请码。")
-        name = validate_name(name)
+        name = club_profiles.normalize(name) if self.registration_profiles_enabled else validate_name(name)
         who, record = _new_password(name, password)
         uid = "m_" + secrets.token_hex(16)
+        operation = secrets.token_hex(16)
 
         def add(data):
             _require(name not in data["members"], "该昵称已登记，请选择「成员登录」。")
             _require(len(data["members"]) < 200, "成员人数已满。")
+            club_profiles.registration(data, name, nickname, uid, operation, self.registration_profiles_enabled)
             data["members"][name] = record
             if "ids" in data:
                 data["ids"][name] = uid
@@ -553,6 +581,8 @@ class Club(series.Series):
             _require(previous is None or previous == _event_view(e), "名单已变化，请刷新后重新核对。")
             if action == "重新开放" and e["status"] == "进行中":
                 _require("mode" not in e, "电子牌请从本场的换人或作废入口操作。")
+                from service.club_codec import release_cards
+                release_cards(data, eid)
                 e.update(roster=[], status="报名中")
                 e.pop("attempt_id", None)
                 e.pop("started_at", None)
@@ -572,7 +602,8 @@ class Club(series.Series):
 
         self._event(who, eid, apply)
 
-    def start(self, who, eid, roster, *, previous=None, size=None, election=None, board=_UNCHANGED):
+    def start(self, who, eid, roster, *, previous=None, size=None, election=None, board=_UNCHANGED,
+              profile_revisions=None):
         rid = secrets.token_hex(8)
 
         def apply(data, e):
@@ -600,6 +631,8 @@ class Club(series.Series):
                     remaining = iter(name for name in roster if name not in seats)
                     e["roster"] = [n or next(remaining) for n in seats]
                     e["proposed"] = list(e["roster"])
+                from service.club_codec import freeze_cards
+                freeze_cards(data, eid, "snapshots" in self.features, profile_revisions)
             if "mode" in e:
                 e["round_id"] = rid
                 return dict(e)
@@ -624,6 +657,8 @@ class Club(series.Series):
             if live is None or live.roles:
                 _require(void is True, "发牌后或会话丢失只能确认作废后重开。")
             _require(not (live and live.game and live.game.winner), "本局已结束，请先重试保存战报。")
+            from service.club_codec import release_cards
+            release_cards(data, eid)
             e.pop("round_id")
             e.pop("attempt_id", None)
             e.pop("started_at", None)
@@ -634,10 +669,11 @@ class Club(series.Series):
             self.tables.drop(eid)
 
     def finish(self, who, eid, report, *, round_id=None, attempt_id=None):
-        clean = validate_report(report)
-        imported = clean.pop("attempt_id", None)
+        submitted = validate_report(report)
+        imported = submitted.pop("attempt_id", None)
 
         def apply(data, e):
+            clean = submitted
             _require(e.get("mode") != "auto", "自动场只能由系统按实际结果保存。")
             _require(e["judge"] == who.name or not who.name, "仅本局法官或群主可归档。")
             if "ids" in data:
@@ -646,8 +682,10 @@ class Club(series.Series):
                 if e.get("mode") == "digital":
                     _require(e["judge"] == who.name and round_id == imported, "仅本局法官可保存。")
                 if eid in data["reports"]:
-                    _require(self.store.report(eid) == clean, "已有不同战报，禁止覆盖。")
+                    _require(self.store.replay(eid)[0] == submitted, "已有不同战报，禁止覆盖。")
                     return
+                from service.club_codec import internal_report
+                clean = internal_report(data, eid, submitted)
             else:
                 _require(imported is None, "请使用本场助手。")
             if e.get("mode") == "digital":

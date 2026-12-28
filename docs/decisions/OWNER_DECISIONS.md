@@ -235,6 +235,15 @@
 - **Scope:** Applies only to this release. No change to future restart policy, retention, permissions or game rules.
 - **Evidence:** Explicit Owner instruction and [deployment result](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8165525072). The old build was confirmed and the protected preflight found no locked club game before the restart.
 
+### DEC-027 — Club profiles, public avatars and per-game snapshots
+
+- **State:** APPROVED for development on 2026-12-29 (Beijing time). Owner accepted the seven recommended options for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) and requested implementation without intermediate confirmations.
+- **Accounts:** Keep permanent original logins, IDs and existing credentials. New accounts may choose an independent initial nickname. Require current authentication for renames. Apply a rolling 168-hour cooldown, normalized uniqueness, permanent login protection and 30-day former-name holds. Show a recent-change hint for seven days without a public alias list.
+- **Administration:** Only the Owner management identity can moderate names or reset cooldowns with confirmation, a reason and an audit record. Retain visible change records for 90 days for the member and authorized Owner. Git revision history remains. Delegated organizers gain no account powers.
+- **Tables:** Freeze the actual players and human judge through a locked attempt until archival or legitimate release. Between games allow changes. Use 36 original, repeatable presets, stable defaults and no uploads. Keep two-sided seating, phone-first personal statistics and device-local preferences.
+- **Compatibility:** Extend V2 incrementally, preserve schema 3 records and legacy spellings, use schema 4 for new profile-aware archives, and aggregate by ID. Deploy compatible readers before enabling new writes. The initial V1 migration must never be repeated.
+- **Limits:** No change to rules, live secret retention, AI play, private role visibility or paid services. No production data modification, secret change or application restart is authorized by this development decision.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:
