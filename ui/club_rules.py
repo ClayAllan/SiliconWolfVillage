@@ -21,7 +21,10 @@ def _atlas():
 def atlas_url():
     # Register for each session while reusing the same cacheable URL in all readers.
     if runtime.exists():
-        return runtime.get_instance().media_file_mgr.add(_atlas(), "image/jpeg", "club-role-art")
+        path = runtime.get_instance().media_file_mgr.add(_atlas(), "image/jpeg", "club-role-art")
+        # Community Cloud mounts the app below the site root. Keep its prefix
+        # when the guide and picker resolve inline CSS against the document.
+        return "." + path if path.startswith("/media/") else path
     return "data:image/jpeg;base64," + b64encode(_atlas()).decode("ascii")
 
 

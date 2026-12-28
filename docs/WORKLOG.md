@@ -272,6 +272,11 @@
 - [#125](https://github.com/ClayAllan/SiliconWolfVillage/pull/125) merged as `a51876954f2fb03f5d1adce66e27cd6c246cc409` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/125#issuecomment-8161947299) on `cf45030d0bf278266923299b19778c8681e1b117`. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52369539552) passed 555 tests on each of Python 3.11, 3.12 and 3.14. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52370130790) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52370503808) passed. Two fresh hosted club examples still showed the prior catalog. Check both phases together.
 - [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) now has illustrated public role information, card-based choices, a fixed reference for each table and a shortcut into isolated practice. No new persistent fields or decisions. Group listening and manual WeChat acceptance remain open.
 
+### 2026-12-28 UTC — Hosted club guide and portrait path
+
+- [#126](https://github.com/ClayAllan/SiliconWolfVillage/pull/126) merged as `71ef81af7e1bb23bf8cf2b47db6f517a507d227d`. [Reviewed head](https://github.com/ClayAllan/SiliconWolfVillage/pull/126#issuecomment-8162397888) `e8c6aa1daaa95cc4f1ed186cd916ca637b77fd60` passed [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52372556559) and [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52373388956) with 559 tests per Python 3.11/3.12/3.14 job. [Lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52373757800) passed.
+- Hosted public demos confirmed 9-seat paper, 10-seat digital human hosting, 9-seat practice and 11-seat automatic hosting after one authorized reboot. The portrait URL returned HTTP 200 with HTML at the site root. Resolving it within the app mount returned the exact JPEG. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up covers both card views, URL regression and browser decoding. No storage or gameplay changes.
+
 ## Append new entries
 
 For each meaningful milestone, record:
