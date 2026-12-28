@@ -278,6 +278,8 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   const validName = name => typeof name === "string" && /^[一-鿿㐀-䶿A-Za-z0-9_-]{1,16}$/u.test(name);
   const validEvent = id => typeof id === "string" && /^[a-f0-9]{16}$/.test(id);
   const seed = JSON.parse($("club-seed").textContent);
+  const avatarOf = name => Object.prototype.hasOwnProperty.call(seed.avatars || {}, name)
+    ? seed.avatars[name] : null;
   const eventId = validEvent(seed.event_id) ? seed.event_id : "";
   const fixedJudge = validName(seed.judge) ? seed.judge : "";
   const lockedRoster = eventId && Array.isArray(seed.players) && sizes.includes(seed.players.length) &&
@@ -1379,7 +1381,9 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 
   function roster() {
     return '<div class="seats">' + seats.map(i => '<div class="seat ' +
-      (state.dead.includes(i) ? "dead" : "") + '"><b>' + pad(i) + "</b><span>" +
+      (state.dead.includes(i) ? "dead" : "") + '">' +
+      (avatarOf(state.names[i-1]) ? '<div class="ct-avatar" data-n="' + i + '"><b>' + pad(i) + "</b></div>" :
+        "<b>" + pad(i) + "</b>") + "<span>" +
       escape(state.names[i-1]) + '</span><small class="' + (camp(i) === "狼人" ? "wolf" : "role") +
       '">' + escape(state.role[i] || "待登记") + "</small></div>").join("") + "</div>";
   }
@@ -1470,6 +1474,11 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     // Keep the same seats visible during announcements and discussion.
     if (["morning", "discussion", "action", "runoffWords"].includes(state.phase) && !$("page").querySelector(".stage")) {
       $("page").insertAdjacentHTML("afterbegin", choices([], []));
+    }
+    // Paper swaps and undo reorder names. Resolve each portrait against this
+    // draw's seat occupant, never the original position or the private deal.
+    if (window.clubAvatars) for (const node of $("page").querySelectorAll(".ct-avatar[data-n]")) {
+      window.clubAvatars.paint(node, avatarOf(state.names[Number(node.dataset.n)-1]));
     }
     const stage = $("page").querySelector(".stage");
     if (stage) {
@@ -1605,7 +1614,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   function saveImage() {
     const game = report();
     if (typeof window.clubImage === "function") {
-      window.clubImage(game);
+      window.clubImage(game, avatarOf);
       return;
     }
     const lines = summary(game).split("\n").flatMap(line => line.match(/.{1,25}/gu) || [""]);

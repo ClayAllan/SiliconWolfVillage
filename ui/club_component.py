@@ -5,6 +5,7 @@ from collections import Counter
 import json
 from pathlib import Path
 from functools import lru_cache
+import re
 
 import streamlit.components.v2 as components
 
@@ -53,6 +54,22 @@ def _judge_presets():
     return ("[\n" + ",\n".join(entries) + "\n]").replace("<", r"\u003c").replace("&", r"\u0026")
 
 
+def _judge_art(seed, offline):
+    """Never put a whole sheet or an external dependency in a portable file."""
+    if not seed or not seed.get("avatars"):
+        return ""
+    from ui.club_avatars import sheets, thumbnail
+    ids = sorted({value for name in [*seed["players"], seed.get("judge")]
+                  if isinstance(value := seed["avatars"].get(name), str)
+                  and re.fullmatch(r"(forest|traveler|fantasy)_(0[1-9]|1[0-2])", value)})
+    if not ids:
+        return ""
+    config = {"tiles": {key: thumbnail(key) for key in ids}} if offline else {"sheets": sheets()}
+    artwork = json.dumps(config, separators=(",", ":")).replace("<", r"\u003c").replace("&", r"\u0026")
+    source = (ROOT / "club_table_widgets" / "avatars.js").read_text(encoding="utf-8")
+    return '<script>' + source + '\nwindow.clubAvatars = avatarBook(' + artwork + ');</script>'
+
+
 def _judge_source(seed, *, offline=True):
     template = (ROOT / "club_judge" / "index.html").read_text(encoding="utf-8")
     image = (ROOT / "assets" / "club_image.js").read_text(encoding="utf-8")
@@ -69,7 +86,7 @@ def _judge_source(seed, *, offline=True):
     template = template.replace("/*CLUB_PORTRAITS*/", portrait_css())
     template = template.replace("<!--CLUB_AUDIO-->", _judge_audio(offline))
     return template.replace(tag + "{}</script>", tag + payload + "</script>").replace(
-        "<!--CLUB_BRIDGE-->", "<script>" + image + "</script>"
+        "<!--CLUB_BRIDGE-->", _judge_art(seed, offline) + "<script>" + image + "</script>"
     )
 
 

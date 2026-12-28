@@ -2,6 +2,10 @@
 export default function ({parentElement, data, setTriggerValue}) {
   if (ArrayBuffer.isView(data) || data instanceof ArrayBuffer) data = JSON.parse(new TextDecoder().decode(data));
   const root = parentElement.querySelector(".table-widget");
+  if (data.preferences) {
+    if (!root.querySelector(".preferences")) preferences(root);
+    return;
+  }
   const host = root._host ??= mount(root);
   host.update(data, setTriggerValue);
   // Streamlit runs cleanup on every poll as well as on removal.
@@ -26,16 +30,17 @@ function mount(root) {
           <button type="button" class="listen">试听</button>
           <label><input type="checkbox" checked>氛围音效</label>
         </div>
-        <label class="level">夜间环境声<input type="range" min="0" max="100" value="62"><output>62%</output></label>
+        ${levels()}
         <div class="hint" role="status"></div>
       </div>
     </details>`;
   const summary = root.querySelector("summary");
   const [toggle, replay, test] = root.querySelectorAll("button");
   const effects = root.querySelector("input");
-  const hint = root.querySelector(".hint");
-  const level = root.querySelector("input[type=range]");
-  const levelLabel = root.querySelector("output");
+  const hint = root.querySelector(".hint:not(.storage-tip)");
+  const level = root.querySelector(".ambient input");
+  const speechLevel = root.querySelector(".speech input");
+  let speechBus;
   const cues = {
     closing:["closing","对局即将暂停，请保持闭眼，放下手机。"],
     rest:["rest","对局已暂停，大家可以睁眼休息了。"],
@@ -194,7 +199,13 @@ function mount(root) {
     const [offset, length] = reminder ? [0, reminderBank.duration] : extra || data.clips[id];
     const source = ctx.createBufferSource(), gain = ctx.createGain();
     source.buffer = reminder ? reminderBank : extra ? extraBank : bank;
-    source.connect(gain).connect(ctx.destination);
+    const accent = id === "howl" || Object.values(accentsByClip).includes(id);
+    if (!loop && !accent && !speechBus) {
+      speechBus = ctx.createGain();
+      speechBus.gain.value = Number(speechLevel.value) / 100;
+      speechBus.connect(ctx.destination);
+    }
+    source.connect(gain).connect(loop || accent ? ctx.destination : speechBus);
     gain.gain.setValueAtTime(volume, time);
     if (loop) {
       source.loop = true;
@@ -206,7 +217,7 @@ function mount(root) {
       bed = {source, gain};
     } else {
       sources.add(source);
-      if (id === "howl" || Object.values(accentsByClip).includes(id)) accents.add(source);
+      if (accent) accents.add(source);
       source.onended = () => {
         sources.delete(source);
         accents.delete(source);
@@ -249,6 +260,7 @@ function mount(root) {
     u.voice = voice;
     u.lang = voice.lang;
     u.rate = .94;
+    u.volume = Number(speechLevel.value) / 100;
     u.onend = () => {
       if (spoken !== u || !valid(token)) return;
       spoken = null;
@@ -386,15 +398,11 @@ function mount(root) {
   };
   replay.onclick = () => play();
   test.onclick = () => play("preview");
-  level.oninput = () => {
-    levelLabel.textContent = level.value + "%";
-    ambience();
-  };
-  effects.onchange = () => {
-    level.disabled = !effects.checked;
+  bindMixer(root, () => {
+    if (speechBus) speechBus.gain.setTargetAtTime(Number(speechLevel.value) / 100, ctx.currentTime, .02);
     if (!effects.checked) for (const source of accents) source.stop();
     ambience();
-  };
+  });
   function visibility() {
     if (document.hidden) stop();
     else if (enabled) {
@@ -446,4 +454,70 @@ function mount(root) {
     ctx?.close().catch(() => {});
   }
   return {update, destroy};
+}
+
+function levels() {
+  return '<label class="level speech">主持语音<input type="range" min="0" max="100" value="100"><output>100%</output></label>' +
+    '<label class="level ambient">夜间环境声<input type="range" min="0" max="100" value="62"><output>62%</output></label>' +
+    '<div class="storage-tip hint" role="status"></div>';
+}
+
+function bindMixer(root, changed) {
+  const effects = root.querySelector(".mix input");
+  const speech = root.querySelector(".speech input"), ambient = root.querySelector(".ambient input");
+  const tip = root.querySelector(".storage-tip");
+  const key = "swv.club.mix.v1";
+  const warn = () => { tip.textContent = "浏览器限制了本机存储，声音设置仅在本次页面有效。"; };
+  const refresh = () => {
+    ambient.disabled = !effects.checked;
+    for (const input of [ambient, speech]) input.nextElementSibling.textContent = input.value + "%";
+  };
+  let save;
+  function bind(read, write) {
+    if (save) return;
+    save = write;
+    try {
+      const values = JSON.parse(read() || "null");
+      if (Array.isArray(values) && values.length === 3 && typeof values[0] === "boolean" &&
+          values.slice(1).every(v => Number.isInteger(v) && v >= 0 && v <= 100)) {
+        effects.checked = values[0];
+        speech.value = values[1];
+        ambient.value = values[2];
+      }
+    } catch { warn(); }
+    refresh();
+  }
+  if (root.id === "judge-audio" && window.parent !== window) {
+    // An embedded judge never needs a direct handle to device storage.
+    window.clubBindMixer = bind;
+  } else {
+    bind(() => localStorage.getItem(key), values => localStorage.setItem(key, JSON.stringify(values)));
+  }
+  function update() {
+    refresh();
+    changed();
+    try { save?.([effects.checked, Number(speech.value), Number(ambient.value)]); } catch { warn(); }
+  }
+  speech.oninput = ambient.oninput = effects.onchange = update;
+}
+
+function preferences(root) {
+  root.innerHTML = '<div class="preferences broadcast">' +
+    '<div class="mix"><label><input type="checkbox" checked>氛围音效</label></div>' + levels() +
+    '<p class="hint">声音设置保存在本机浏览器。每桌仅需一台设备手动开启语音。</p>' +
+    '<label class="manual"><input type="checkbox">隐私保护模式</label>' +
+    '<label class="dim"><input type="checkbox">夜间暗光模式</label>' +
+    '<p class="hint">隐私和暗光仅在当前标签页的电子牌桌生效。开启隐私保护后，需点「本席操作」查看自己的行动。</p>' +
+    '<p role="status" class="session-tip hint"></p></div>';
+  bindMixer(root, () => {});
+  const warn = () => { root.querySelector(".session-tip").textContent = "未能保存偏好，请在牌桌内再次核对。"; };
+  for (const [cls, key] of [["manual","swv.club.manualActions"], ["dim","swv.club.dimNight"]]) {
+    const input = root.querySelector("." + cls + " input");
+    input.checked = !!document[Symbol.for(key)];
+    try { input.checked = sessionStorage.getItem(key) === "1"; } catch { warn(); }
+    input.onchange = () => {
+      document[Symbol.for(key)] = input.checked;
+      try { sessionStorage.setItem(key, input.checked ? "1" : "0"); } catch { warn(); }
+    };
+  }
 }

@@ -11,3 +11,8 @@
 .table-widget .broadcast .level {flex:1 0 100%;justify-content:center;color:var(--hint)}
 .table-widget .broadcast .level input {width:min(50%,190px);margin:0 6px;cursor:pointer}
 .table-widget .broadcast output {min-width:38px;font-variant-numeric:tabular-nums}
+.table-widget .preferences {justify-content:space-around;gap:5px 10px}
+.table-widget .preferences .mix {flex-basis:100%;justify-content:center}
+.table-widget .preferences .hint {max-width:32em;line-height:1.6}
+.table-widget .broadcast .level input {min-width:0;flex-shrink:1}
+.table-widget .broadcast .storage-tip:not(:empty) {color:#ffdda4}
