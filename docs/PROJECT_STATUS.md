@@ -2,15 +2,16 @@
 
 > Snapshot date: 2026-12-28 (UTC), 2026-12-29 in Beijing
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `6be098d8c608eca78f431886e9a55791ec2d2aca`
+> Main SHA at snapshot: `90aa038448309c3591695ac5afe0390df7ccecc0`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
 
-- [#132](https://github.com/ClayAllan/SiliconWolfVillage/pull/132) merged the V2 profile reader, gated writes and per-game snapshots. [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52404330193) passed 614 tests per Python version, wheels and browser checks. Exact head review completed without findings. Companion UI for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) adds 36 avatars, personal stats, editor and table rendering. Verify the deployed reader and image decoding with `python tests/run_club_personal_browser.py --hosted` after merge. No production configuration change or reboot. [Rollout steps](manuals/俱乐部数据升级.md) require a separate protected V2 backup before enabling profile writes.
+- [#132](https://github.com/ClayAllan/SiliconWolfVillage/pull/132) and [#133](https://github.com/ClayAllan/SiliconWolfVillage/pull/133) merged the V2 profile reader, gated edits, frozen game records, mobile personal centre and 36 presets. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52405837931) passed 621 tests per Python version and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52406195255) succeeded.
+- **Hosted club update pending.** [Anonymous checks](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) after smoke found the prior V2 marker without the profile reader. The disposable example still lacked the new profile card and editor. No production configuration change, migration or reboot. Keep the compatible service and display layers together before enabling writes.
 
-- [#131](https://github.com/ClayAllan/SiliconWolfVillage/pull/131) only synchronized records. [Tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52394315809) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52394699543) succeeded. A separate anonymous hosted check confirmed the club marker, both decoded guide sheets and the example picker. DEC-027 profile development continues on #104. No production profile writes have been enabled by this work. Keep the compatible service and display layers together before rollout.
+- [#131](https://github.com/ClayAllan/SiliconWolfVillage/pull/131) synchronized the previously verified guide and V2 records.
 
 - [Hosted acceptance for #128–#130](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8165525072) completed on `512160cc1ad1471c10de02fff9f5f490b9d32100`. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52391277545) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52391647615) passed. Anonymous browser checks verified both original portrait sheets, the 16/14/8 role filters, club guide, example picker, V2 marker and two consecutive sample games.
 - The private store is now **V2, writable, multiple games enabled**. Full reconciliation passed both before and after enabling writes. Preserve V2 compatibility and independent reports. Never repeat the initial migration or restore a stale V1 snapshot over new activity. See [recovery guidance](manuals/俱乐部数据升级.md). The one-time reboot authorization in DEC-026 was used.
@@ -134,7 +135,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 5. Next actions
 
-1. [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) tracks [in-person games](manuals/线下俱乐部.md). DEC-024 expands mechanical games to 9–12 players. Verify the actual 11-seat dual guard, nine-seat practice and fixed in-game reference on the hosted demo after release. DEC-025 covers sequential games. Keep V2 enabled and collect real group feedback. The mechanical board uses DEC-022 playtest defaults. Retain the new reader once any mechanical event exists. WeChat, screen wake and table audibility still need group feedback. Keep #103 separate.
+1. Continue [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) with `python tests/run_club_personal_browser.py --hosted`. Verify the actual reader and media on the anonymous demo. Once deployed, follow the [protected V2 preflight and staged rollout](manuals/俱乐部数据升级.md) only within Owner-authorized scope. Preserve existing V2 and multi-game writes. Check WeChat, screen wake and table audibility separately with players. Keep #103 separate.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.

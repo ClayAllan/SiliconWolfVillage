@@ -308,6 +308,11 @@
 - [#132](https://github.com/ClayAllan/SiliconWolfVillage/pull/132) merged as `6be098d8c608eca78f431886e9a55791ec2d2aca`. On `453e38503fd32109166d5d9d06c91a352878eb52` the Codex review completed without findings. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52404330193) passed Python 3.11/3.12/3.14 (614 each), wheels and browser checks.
 - Companion work for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) covers 36 presets, the personal centre, public table cards and offline exports. Synthetic Chrome checks exercised 320/360/390/430 widths, decoded WebP, fallback, duplicate portraits, swaps, local preferences and two polling intervals. WeChat hardware, hosted release, live backup and staged enablement remain unverified. No production configuration or data operation.
 
+## 2026-12-29 (Beijing) — Profile UI merged, hosted update pending
+
+- [#133](https://github.com/ClayAllan/SiliconWolfVillage/pull/133) merged as `90aa038448309c3591695ac5afe0390df7ccecc0` after a clean Codex review of `57295ce65dfa384bcd58c6a6f8371eaa782a586a`. [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52405363854), [full app preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52405363858) and [main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52405837931) passed, including 621 tests each on Python 3.11, 3.12 and 3.14. The standalone browser and wheel content checks passed locally. Existing Actions workflows are unchanged.
+- [Lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52406195255) passed. [#104 checklist](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) records the missing hosted profile marker and anonymous demo controls. Production backup, enablement and WeChat acceptance remain open.
+
 ## Append new entries
 
 For each meaningful milestone, record:
