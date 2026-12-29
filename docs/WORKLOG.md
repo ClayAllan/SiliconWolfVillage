@@ -379,3 +379,8 @@ Never claim a manual acceptance, review, test, or deployment succeeded without a
 
 - [#104 scope](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8198121360) confirmed on main `61510d4688d8cc5001e08ecd193f2af8ae92ce6c` after #145 (CI 52497469249, smoke 52497914114). Separate event creation from signup. Direct organizers to share or check attendance. Remove empty signup placeholders and preserve seating, stale consent and the automatic update budget.
 - Isolated 8/12-seat browser journeys exercised four sessions, role separation, reconnect, lock, archive or process loss. Two-device tests covered last-place consent, promotion, seat changes and draft protection across five widths and two themes. No live credentials or players in tests.
+
+### 2026-12-30 · Meeting UI deployed, prepare read compatibility
+
+- #146 final 6319d19c510522c93c98643b31de0e79578f040a, review 8198192474 and PR CI 52602697850 (656 tests per Python). Merged as 831dd89de6d26d39f21006d14fde80e2f4dd5054. Anonymous 390 px demo exercised tentative signup, waitlist, promotion and draft return. Main CI 52603932127 launched.
+- #104 read-first stage accepts neutral frozen cards and six trial combinations. Keep old defaults and nine enabled presets. Validate server write fences, frozen choices, old reports and wolf team scoring.
