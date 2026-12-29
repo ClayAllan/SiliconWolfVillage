@@ -81,6 +81,36 @@ class ClubBoardTests(TestCase):
         stats = statistics(list(self.store.read()["reports"].values()))
         self.assertEqual(stats["players"][self.names[10]]["roles"]["守卫"]["games"], 1)
 
+    def test_trial_readers_preserve_legacy_events_and_block_disabled_writes(self):
+        from engine.club_boards import READ_PRESETS, TRIAL_BOARDS, WHITE_GRAVE
+        from ui.club_personal import personal_games
+
+        self.prepare(board=None)
+        before = self.store.read()
+        legacy = tuple(p for p in READ_PRESETS if p[1] not in TRIAL_BOARDS)
+        for n, board in READ_PRESETS:
+            if board not in TRIAL_BOARDS:
+                continue
+            with self.subTest(n=n, board=board), patch("engine.club_boards.PRESETS", legacy):
+                with self.assertRaises(ValueError):
+                    self.club.create(self.host, "2030-01-01 17:00", "合成场", size=n, board=board)
+                with self.assertRaises(ValueError):
+                    self.club.configure(self.host, self.eid, n, True, previous=self.event(), board=board)
+                self.assertEqual(self.store.read(), before)
+                saved = self.store.read()
+                saved["events"][self.eid].update(size=n, board=board, election=True)
+                restored = Club(MemoryStore(validate(saved)), self.club.group, "XZ1_456-k9E")
+                with self.assertRaises(ValueError):
+                    restored.start(self.judge, self.eid, self.names[:n])
+                self.assertEqual(restored.store.read(), saved)
+        report = self.report(WHITE_GRAVE)
+        for player in report["players"]:
+            account = player["name"]
+            wins = int(player["role"] in ("狼人", "白狼王"))
+            self.assertEqual(statistics([report])["players"][account]["wins"], wins)
+            display = dict(reports={self.eid: report}, events=before["events"])
+            self.assertEqual(personal_games(display, account)[0][-1], "胜" if wins else "负")
+
     def test_legacy_event_round_trip_and_strict_read(self):
         self.prepare(board=None)
         original = self.store.read()

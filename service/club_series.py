@@ -4,6 +4,7 @@ from datetime import datetime, timezone, timedelta
 import re
 import secrets
 
+from engine.club_boards import require_playable
 from service.club_reports import validate_name
 
 
@@ -151,6 +152,7 @@ class Series:
             order = [p["name"] for p in data["reports"][last_gid]["players"]]
             excluded = set(group["away"] + group["resting"])
             e = {k: old[k] for k in ("when", "place", "size", "board", "mode", "election") if k in old}
+            require_playable(e.get("size", 12), e.get("board"))
             judge = old["judge"] if old["judge"] not in excluded else None
             queue = list(dict.fromkeys(order + old["queue"] + group.pop("bench", []) + group["waiting"]))
             queue = [n for n in queue if n not in excluded and n != judge]

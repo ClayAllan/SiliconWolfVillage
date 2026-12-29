@@ -9,7 +9,7 @@ from time import monotonic
 from dataclasses import dataclass
 from datetime import datetime
 
-from engine.club_boards import MECHANICAL, board_name, valid_size
+from engine.club_boards import board_name, require_playable, valid_size
 from service.club_reports import BOARD, validate_name, validate_report
 from service import club_profiles, club_table, club_series as series
 
@@ -135,8 +135,8 @@ def _details(when, place):
 
 def _set_board(event, size, election, board):
     _require(valid_size(size) and type(election) is bool, "请选择 8 至 12 人，并确认是否竞选警长。")
-    selected = board_name(size, event.get("board") if board is _UNCHANGED else board)
-    if selected == MECHANICAL:
+    selected = require_playable(size, event.get("board") if board is _UNCHANGED else board)
+    if selected != board_name(size):
         event["board"] = selected
     else:
         event.pop("board", None)
@@ -197,7 +197,8 @@ def validate(data):
             _require(valid_size(event.get("size")) and type(event.get("election")) is bool)
         if "board" in event:
             fields.add("board")
-            _require(board_name(event.get("size", 12), event["board"]) == MECHANICAL)
+            size = event.get("size", 12)
+            _require(board_name(size, event["board"]) != board_name(size))
         if v2:
             locked = event.get("status") in ("进行中", "已归档")
             if locked:
@@ -569,6 +570,7 @@ class Club(series.Series, club_profiles.Profiles):
                 _set_board(e, e.get("size", 12) if size is None else size,
                            e.get("election", True) if election is None else election, board)
             count = e.get("size", 12)
+            require_playable(count, e.get("board"))
             _require(
                 len(_names(roster)) == len(set(roster)) == count
                 and set(roster) <= set(e["queue"] + e["maybe"]),

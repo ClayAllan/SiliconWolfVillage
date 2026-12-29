@@ -4,7 +4,7 @@ import json
 import re
 from collections import Counter, defaultdict
 
-from engine.club_boards import board_name, roles_for, valid_size
+from engine.club_boards import WOLF_ROLES, board_name, roles_for, valid_size
 
 
 BOARD = board_name(12)
@@ -175,7 +175,7 @@ def statistics(reports: list[dict], *, gatherings=None, ids=None) -> dict:
             attended[account].add(eid)
             member = players[account]
             role = player["role"]
-            side = "狼人" if role in ("狼人", "机械狼") else "好人"
+            side = "狼人" if role in WOLF_ROLES else "好人"
             won = side == winner
             _score(member, won)
             _score(member["sides"][side], won)

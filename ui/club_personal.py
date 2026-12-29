@@ -10,6 +10,7 @@ import time
 import streamlit as st
 import streamlit.components.v2 as components
 
+from engine.club_boards import WOLF_ROLES
 from service.club_reports import statistics
 from ui.club_avatars import CATALOG, avatar_html, sheets
 
@@ -69,7 +70,7 @@ def personal_games(data, login):
         role = next((p["role"] for p in report["players"] if p["name"] == login), None)
         if role is None and report["judge"] != login:
             continue
-        side = "狼人" if role in ("狼人", "机械狼") else "好人"
+        side = "狼人" if role in WOLF_ROLES else "好人"
         outcome = ("胜" if side == report["winner"] else "负") if role else "主持"
         rows.append((data["events"][gid]["when"], by_game.get(gid, 1), gid,
                      report["board"], role or "法官", outcome))
