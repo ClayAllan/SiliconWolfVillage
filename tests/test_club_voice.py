@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from engine.club_referee import Referee
 from ui.club_table import _voice
-from ui.club_voice import _bank, _mechanical_bank, _FIXED, _NUMBERED, _LEAD, public_cue
+from ui.club_voice import _bank, _mechanical_bank, _FIXED, _NUMBERED, _LEAD, _SPLICED, public_cue
 
 
 def cue(prompt, **extra):
@@ -118,6 +118,28 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual(cue("机械狼请闭眼。")["lines"][0]["clips"], ["mechOff"])
         self.assertEqual(cue("10号开枪，12号出局。")["lines"][0]["clips"], ["s10", "fire", "s12", "out"])
 
+    def test_no_hunter_grave_and_explosion_public_cues(self):
+        for text, expected in [
+            ("预言家请闭眼。", ["seerOff"]),
+            ("预言家请闭眼。天亮了，请大家睁眼。", ["seerOff", "dawn"]),
+            ("预言家请闭眼。守墓人请睁眼，查看昨日报告。", ["seerOff", "grave"]),
+            ("守墓人请闭眼。猎人请睁眼，查看开枪状态。", ["graveOff", "hunter"]),
+        ]:
+            public = cue(text, night=True)
+            self.assertEqual([c for line in public["lines"] for c in line["clips"]], expected)
+            self.assertEqual(public, cue(text, night=True, private=["8号是狼人"], notes=["昨日无放逐"],
+                                         actions=[{"action": "ack_grave"}], role="守墓人", alive=False))
+        boom = "11号白狼王自爆，白天结束。"
+        payload = cue(boom + "11号白狼王带走12号。请出局玩家查看手机，其他玩家稍候。",
+                      actions=[{"action": "shoot"}], private=["12号是猎人"])
+        self.assertEqual([line["clips"] for line in payload["lines"]],
+                         [["s11", "explode"], ["s12", "out"], ["death"]])
+        self.assertNotIn("猎人", str(payload))
+        self.assertEqual("".join(line["text"] for line in payload["lines"]),
+                         "11号自爆，白天结束。12号出局。请出局玩家查看手机，其他玩家稍候。")
+        final = cue(boom + "游戏结束，好人阵营获胜。", private=["预选目标12号"])
+        self.assertEqual([line["clips"] for line in final["lines"]], [["s11", "explode"], ["good"]])
+
     def test_packaged_sound_cues(self):
         audio, clips = _bank()
         self.assertTrue(audio.startswith((b"ID3", b"\xff")))
@@ -142,8 +164,17 @@ class VoiceTests(unittest.TestCase):
         self.assertLess(end, len(more) / 8000)
         for clip in ("closing", "resuming"):
             self.assertLess(clips[clip][1], 5)
+        for name, parts in _SPLICED.items():
+            for (off, length, gap), (source, start, end, pause) in zip(clips[name], parts, strict=True):
+                self.assertGreaterEqual(start, 0)
+                self.assertLessEqual(end, clips[source][1])
+                self.assertGreater(length, .1)
+                self.assertAlmostEqual(off, clips[source][0] + start)
+                self.assertAlmostEqual(length, end - start)
+                self.assertEqual(gap, pause)
+                self.assertGreaterEqual(pause, 0)
         previous_end = 0
-        for offset, duration in sorted(clips.values()):
+        for offset, duration in sorted(v for k, v in clips.items() if k not in _SPLICED):
             self.assertGreater(offset, previous_end)
             self.assertGreater(duration, .2)
             previous_end = offset + duration

@@ -41,7 +41,7 @@ def _registered_widget(name, _runtime):
         script += "\n" + (ASSETS / "avatars.js").read_text(encoding="utf-8")
     component = components.component(
         # A previous worker may still have the old widget definitions registered.
-        "club_trial_hand" if name == "hand" else "club_ready_" + name,
+        {"hand": "club_trial_hand", "voice": "club_variant_voice"}[name],
         html='<div class="table-widget"></div>',
         css=(ASSETS / "widgets.css").read_text(encoding="utf-8")
         + (stylesheet() + _seats_css() if name == "hand" else (ASSETS / "voice.css").read_text(encoding="utf-8")),
