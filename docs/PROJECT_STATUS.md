@@ -2,17 +2,15 @@
 
 > Snapshot date: 2026-12-29 (UTC and Beijing)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `b89c1507b7794724f7cbf869a4d96d2769091f11`
+> Main SHA at snapshot: `69d2e77125a023dc8cbfae00f77b22f0bcd12c13`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
 
-- [#139](https://github.com/ClayAllan/SiliconWolfVillage/pull/139) merged at `b89c1507b7794724f7cbf869a4d96d2769091f11`. Codex reviewed `16b9e75f97c8313681126ae71945da42a75e0eca`. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52478168519), [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52478698781) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52479113101) passed. The hosted anonymous page retained the locator without revealing a target. Full registration controls and the paper demo queue passed. No restart.
+- [#140](https://github.com/ClayAllan/SiliconWolfVillage/pull/140) merged at `69d2e77125a023dc8cbfae00f77b22f0bcd12c13`. Codex reviewed `782685f73152bc59520ea3f5b14f4f54523dbca1`. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52480832110), [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52481701865) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52482062457) passed. Anonymous Chrome confirmed the full registration controls and locator, demo waitlist promotion, no checklist for a human-judged player and one pending acknowledgement on the automatic host screen. No restart.
 
-- [#138](https://github.com/ClayAllan/SiliconWolfVillage/pull/138) merged at `62b4c579b69c0a940784b534c171aea6c9e06504`. Codex reviewed `581143e4d96c9322cb3f176f37494ca1a34fe0ee`. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52476486458), [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52477535264) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52477934420) passed. Anonymous Chrome verified the signup-review marker, full registration controls, waitlisting and promotion in the paper example without a restart.
-
-- [#104 gathering upgrade](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8178513350) under DEC-030 starts with signup review, then authenticated links and private table checks. Preserve the full rollout. Recheck for locked games before merging and verify the actual club page after automatic deployment. No manual restart.
+- **DEC-030 is live.** [#138](https://github.com/ClayAllan/SiliconWolfVillage/pull/138) protects signup consent and [#139](https://github.com/ClayAllan/SiliconWolfVillage/pull/139) resolves gathering links after login. #140 adds private readiness and wake synchronization. [#104 evidence](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8178513350) separates synthetic tests and anonymous examples from the outstanding real-device checks. See the [club manual](manuals/线下俱乐部.md#合成数据验收).
 
 - **Member profiles are live.** [#136](https://github.com/ClayAllan/SiliconWolfVillage/pull/136) passed [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52416695378) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52416997692). DEC-029 rollout reached `full` after verifying each hosted stage. The anonymous registration page exposes the optional nickname field. No real account was used. See the [member guide](manuals/线下俱乐部.md#个人中心与头像) and [acceptance record](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667). WeChat and in-person checks remain open.
 

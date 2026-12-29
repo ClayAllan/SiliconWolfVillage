@@ -344,6 +344,13 @@
 
 - [#139](https://github.com/ClayAllan/SiliconWolfVillage/pull/139) merged at `b89c1507b7794724f7cbf869a4d96d2769091f11`. Codex reviewed `16b9e75f97c8313681126ae71945da42a75e0eca`. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52478168519), [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52478698781) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52479113101) passed. The hosted anonymous page retained the locator without revealing a target. Full registration controls and the paper demo queue passed. No restart.
 
+### 2026-12-29 — [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8178513350) · DEC-030 C
+
+- [#140](https://github.com/ClayAllan/SiliconWolfVillage/pull/140) merged at `69d2e77125a023dc8cbfae00f77b22f0bcd12c13`. Codex reviewed `782685f73152bc59520ea3f5b14f4f54523dbca1`. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52480832110), [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52481701865) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52482062457) passed. Anonymous Chrome confirmed the full registration controls and locator, demo waitlist promotion, no checklist for a human-judged player and one pending acknowledgement on the automatic host screen. No restart.
+
+- On the first #140 head, simultaneous navigation and a stale button could write to the old event while showing success on the new one. Reproduced with Streamlit AppTest before adding the switch and action-selection guards. [Final review](https://github.com/ClayAllan/SiliconWolfVillage/pull/140#issuecomment-8179385044) cleared the revised head. PR tests passed 645 cases per Python version plus packaged assets and the 8/12-seat four-session Chromium journeys.
+- The 8-seat fixture archived a game, preserved its profile snapshot and required fresh readiness in game two. The 12-seat fixture lost its in-memory deal and retained the manual void gate. Local Chrome also passed offline paper export and reimport, human judgment, denied audio/wake, old-command rejection and foreground resync. Within the cache window, ten polling rounds with either display used one read and zero writes at both sizes. Real players, WeChat and speaker audibility remain unverified.
+
 ## Append new entries
 
 For each meaningful milestone, record:
