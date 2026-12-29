@@ -62,7 +62,7 @@ def thumbnail(avatar_id):
 
 
 def avatar_html(avatar_id, size=40):
-    """Use public sheets for rosters. The crescent remains behind a missing image."""
+    """Use public sheets for rosters. Keep an anonymous silhouette behind missing images."""
     size = max(16, min(int(size), 256))
     label = "默认头像"
     image = ""
@@ -81,6 +81,6 @@ def avatar_html(avatar_id, size=40):
             image = f"url('{escape(src, quote=True)}') {crop} no-repeat,"
     return (f'<span class="c-avatar" role="img" aria-label="{label}" style="display:inline-block;'
             f'width:{size}px;height:{size}px;border-radius:50%;vertical-align:middle;flex:none;'
-            f'background:{image}radial-gradient(circle at 61% 42%,#153344 33%,transparent 34%),'
-            'radial-gradient(circle at 50% 50%,#ffe2a1 42%,#153344 43%);'
-            'box-shadow:0 0 0 1px #ac9267"></span>')
+            f'background:{image}radial-gradient(circle at 50% 35%,#e2ebef 21%,transparent 22%),'
+            'radial-gradient(ellipse 36% 36% at 50% 95%,#e2ebef 97%,transparent 100%),#516c7c;'
+            'box-shadow:0 0 0 1px #8b9da3"></span>')

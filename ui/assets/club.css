@@ -142,9 +142,17 @@
 .c-profile small{font-size:13px;color:#efd19d;letter-spacing:.07em}
 .c-profile>div span{color:#cde3e5;font-size:14px}
 .c-profile .c-avatar{outline:1px solid #f5cc84;outline-offset:3px}
-.c-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:13px;overflow:hidden;
- border:1px solid var(--hair);gap:1px;background:var(--hair);margin-top:10px}
-.c-metrics>div{display:grid;text-align:center;gap:4px;background:var(--surface);padding:13px 3px;
+.c-profile button{display:grid;justify-items:center;gap:9px;padding:4px;border:0;cursor:pointer;
+ color:#ffdc9e;background:none;font:600 14px/1.4 var(--st-font,sans-serif)}
+.c-profile button:focus-visible{outline:2px solid #f5cc84;outline-offset:5px}
+.c-profile button:hover span:last-child{text-decoration:underline;text-underline-offset:4px}
+.c-profile button .c-avatar{width:72px;height:72px;border-radius:50%;
+ background:var(--portrait,none) center/cover,radial-gradient(circle at 50% 35%,#e2ebef 21%,transparent 22%),
+ radial-gradient(ellipse 36% 36% at 50% 95%,#e2ebef 97%,transparent 100%),#516c7c}
+.st-key-club_profile_heading{justify-content:space-between;flex-wrap:nowrap!important}
+.st-key-club_profile_heading button{min-height:44px}
+.c-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px}
+.c-metrics>div{display:grid;text-align:center;gap:4px;padding:13px 3px;
  color:var(--muted);font-variant-numeric:tabular-nums}
 .c-metrics b{font-size:clamp(20px,5.6vw,28px);font-weight:650;line-height:1.25;color:var(--ink)}
 .c-metrics span{font-size:14px}

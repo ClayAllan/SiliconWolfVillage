@@ -63,10 +63,13 @@ def check_table(browser, url):
         const im = new Image();
         im.src = getComputedStyle(el).backgroundImage.slice(5, -2);
         await im.decode();
-        if (im.naturalWidth !== 512 || im.naturalHeight !== 384) throw Error("wrong atlas");
+        const [w, h] = el.dataset.avatar === "neutral" ? [128, 128] : [512, 384];
+        if (im.naturalWidth !== w || im.naturalHeight !== h) throw Error("wrong portrait");
         return el.dataset.avatar;
     }))""")
-    assert 1 <= len(set(requests)) <= 3
+    assert ids.count("neutral") == 9
+    assert set(ids) == {"neutral", "forest_01", "traveler_04", "fantasy_02"}
+    assert len(set(requests)) == 3
     count = len(requests)
     ready.first.evaluate("el => window.originalSeat = el")
     # Allow two fragment ticks. Timers must neither remount a held seat nor fetch the sheets again.
@@ -111,18 +114,19 @@ def check_table(browser, url):
     expect(page.locator(".ct-seat.out")).to_have_count(1)
     expect(page.locator(".ct-seat .mark, .ct-seat.pack, .ct-seat.mine")).to_have_count(0)
     capture(page, "club-table-public")
-    page.route("**/media/*.webp", lambda route: route.fulfill(status=200, content_type="text/html", body="<html/>"))
+    page.route("**/media/*", lambda route: route.fulfill(status=200, content_type="text/html", body="<html/>"))
     page.goto(url + "?play=club")
     fallback = page.locator('.ct-seats .ct-avatar[data-avatar-state="fallback"]')
     expect(fallback).to_have_count(12)
-    assert fallback.first.evaluate('el => getComputedStyle(el).backgroundImage.includes("image/svg+xml")')
+    assert fallback.first.evaluate('el => getComputedStyle(el).backgroundImage.includes("radial-gradient")')
+    assert fallback.nth(2).evaluate('el => getComputedStyle(el).backgroundImage.includes("image/svg+xml")')
     expect(page.locator(".village.dim")).to_have_count(1)
     expect(page.locator(".voice-panel .speech input")).to_have_value("43")
     expect(page.locator(".voice-panel .ambient input")).to_be_disabled()
     expect(page.locator(".voice-panel summary")).to_have_text("声音 · 关闭")
     assert not errors, errors
     page.close()
-    print("PASS real WebP decode, two modes, four widths, fragment reuse, preferences and HTML fallback")
+    print("PASS real WebP + SVG, two modes, four widths, fragment reuse, preferences and broken-image fallback")
 
 
 def check_offline(browser, folder):

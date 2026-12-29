@@ -6,6 +6,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from service.club import Club, Identity, empty_v2
+from service.club_avatar_ids import AVATARS, NEUTRAL_AVATAR, legacy_default_avatar
 from service.club_codec import encode, decode
 from service.club_profiles import FEATURES, HOLD, WEEK, RETENTION, normalize
 from storage.club_store import MemoryStore, ClubStoreError
@@ -189,6 +190,34 @@ class ProfileTests(TestCase):
             changed["members"][self.me.member_id].update(bad)
             with self.assertRaises(ValueError):
                 decode(changed)
+
+    def test_no_choice_rename_explicit_old_default_and_reset(self):
+        self.assertNotIn(self.me.member_id, self.store.read().get("profiles", {}))
+        self.assertEqual(self.club.profile(self.me)["avatar_id"], NEUTRAL_AVATAR)
+        new = self.club.register(self.group, "山海", "safe-pass", nickname="晓月")
+        self.assertEqual(self.club.profile(new)["avatar_id"], NEUTRAL_AVATAR)
+        self.rename(self.me, "初秋", 1)
+        self.assertEqual(self.club.profile(self.me)["avatar_id"], NEUTRAL_AVATAR)
+        old = legacy_default_avatar(self.me.member_id)
+        self.club.edit_profile(self.me, revision=1, operation_id=op(2), avatar_id=old)
+        self.assertEqual(self.club.profile(self.me)["avatar_id"], old)
+        self.assertEqual(self.club.view(new)["cards"][self.me.name]["avatar_id"], old)
+        self.club.edit_profile(self.me, revision=2, operation_id=op(3), avatar_id="")
+        self.assertIsNone(self.store.read()["profiles"][self.me.member_id]["avatar_id"])
+        self.assertEqual(self.club.view(new)["cards"][self.me.name]["avatar_id"], NEUTRAL_AVATAR)
+
+    def test_all_36_choices_and_restoration(self):
+        for i, choice in enumerate(AVATARS):
+            with self.subTest(choice=choice):
+                self.club.edit_profile(self.me, revision=2*i, operation_id=op(2*i+1), avatar_id=choice)
+                self.assertEqual(self.club.profile(self.me)["avatar_id"], choice)
+                self.club.edit_profile(self.me, revision=2*i+1, operation_id=op(2*i+2), avatar_id="")
+                self.assertEqual(self.club.profile(self.me)["avatar_id"], NEUTRAL_AVATAR)
+                self.assertIsNone(self.store.read()["profiles"][self.me.member_id]["avatar_id"])
+
+    def test_older_reader_keeps_its_existing_default(self):
+        with patch("service.club_codec.NEUTRAL_AVATAR_READER", 0):
+            self.assertEqual(self.club.profile(self.me)["avatar_id"], legacy_default_avatar(self.me.member_id))
 
     def test_avatar_reset_and_no_password_bypass(self):
         first = self.club.profile(self.me)

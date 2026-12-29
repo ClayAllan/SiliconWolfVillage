@@ -58,6 +58,7 @@ class AvatarAssets(unittest.TestCase):
             files.extend([ROOT / "ui/club_profile_widgets" / ("avatar." + suffix) for suffix in ("css", "js")])
             files.append(ROOT / "ui/club_table_widgets/avatars.js")
             files.append(ROOT / "ui/assets/club_neutral.svg")
+            files.append(ROOT / "ui/club_profile_widgets/portrait.js")
             for source in files:
                 self.assertEqual(bundle.read(source.relative_to(ROOT).as_posix()), source.read_bytes())
 
