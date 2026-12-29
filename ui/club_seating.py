@@ -13,6 +13,17 @@ def seats_for(event, size):
     return [name or next(extras, None) for name in seats]
 
 
+def next_step(active, can_start, organizer, count, size, confirming):
+    """Choose emphasis only. The caller must still authorize each control."""
+    if active:
+        return "desk"
+    if confirming:
+        return "signup"
+    if count < size and (can_start or organizer):
+        return "share"
+    return "desk" if can_start else "signup"
+
+
 def rows(size):
     """Zero-based indices in visual order, like the in-person hand."""
     for left in range((size + 1) // 2):
@@ -44,6 +55,8 @@ class Seating:
         return len(self.confirmed) if self.kind in ("plan", "queue") else len(self.places)
 
     def personal_status(self, name, status):
+        if self.kind == "queue" and name in self.confirmed:
+            return ("已递补" if status.startswith("已递补") else "已报名") + " · 等待排座"
         if self.kind != "plan":
             return status
         if name in self.confirmed:
@@ -59,7 +72,9 @@ class Seating:
         numbered = self.kind == "plan"
         number = f'<small>{i+1:02}</small>' if numbered else ""
         if name is None:
-            empty = "空位" if numbered else "待报名"
+            if not numbered:
+                return ""
+            empty = "空位"
             return f'<div class="free" role="listitem">{number}<span>{empty}</span></div>'
         card = cards[name] if cards is not None else {"nickname": name}
         badge = ""
@@ -78,7 +93,7 @@ class Seating:
 
     def html(self, current, cards):
         title, hint = {
-            "queue": ("报名名单", "按报名顺序展示，尚未排座"),
+            "queue": ("报名名单", "按报名顺序"),
             "plan": ("本局建议座次", "以锁定时的到场名单为准"),
             "paper": ("到场名单", "实际座位以现场法官安排为准"),
             "attendance": ("到场名单", "实际座位以电子牌桌为准"),

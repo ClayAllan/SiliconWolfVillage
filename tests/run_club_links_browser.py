@@ -61,6 +61,7 @@ def exercise(page, url):
     login()
     page.get_by_text("分享本局到群里", exact=True).click()
     expect(page.locator("[data-testid=stCode]").first).to_contain_text("?play=club&event=" + locator)
+    page.keyboard.press("Escape")
     for theme in ("light", "dark"):
         page.emulate_media(color_scheme=theme)
         for width, height in ((320, 740), (390, 844), (430, 932), (768, 1024), (1024, 768)):

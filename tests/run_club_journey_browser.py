@@ -74,7 +74,7 @@ def exercise(browser, base, size):
         return page
 
     def lock():
-        button(host, "准备开局").click()
+        button(host, "核对到场").click()
         button(host, f"确认到场并锁定名单 · {size}/{size}").click()
         expect(panel).to_be_visible(timeout=16000)
 
@@ -94,6 +94,7 @@ def exercise(browser, base, size):
         expect(host.locator("code").filter(has_text=link.split("?", 1)[1])).to_have_count(1)
 
     check_share()
+    host.keyboard.press("Escape")
     print(f"{size} seats: authenticated via a shared gathering link", flush=True)
     a, b = visit(1, 320, 740, "light"), visit(2, 430, 880, "dark")
     for page in (a, b):
@@ -102,7 +103,7 @@ def exercise(browser, base, size):
         # Both browsers originally saw two vacancies. The second action stays
         # valid even though one unrelated queue entry changed in the meantime.
         button(page, "我要参加").tap()
-        expect(page.locator(".c-personal")).to_contain_text("正选第")
+        expect(page.locator(".c-personal")).to_contain_text("已报名 · 等待排座")
     button(host, "刷新").click()
     expect(host.locator(".c-capacity")).to_contain_text("已满员")
     lock()

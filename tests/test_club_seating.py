@@ -5,10 +5,22 @@ from unittest import TestCase
 
 from service.club_table import table_action, table_view
 from ui import club_ui
-from ui.club_seating import Seating, rows, seats_for
+from ui.club_seating import Seating, next_step, rows, seats_for
 
 
 class MeetingSeatingTests(TestCase):
+    def test_emphasis_and_queue_are_not_seat_assignments(self):
+        self.assertEqual(next_step(False, True, True, 1, 12, False), "share")
+        self.assertEqual(next_step(False, True, True, 12, 12, False), "desk")
+        self.assertEqual(next_step(False, False, False, 1, 12, False), "signup")
+        self.assertEqual(next_step(False, True, True, 1, 12, True), "signup")
+        self.assertEqual(next_step(True, False, False, 12, 12, False), "desk")
+        queue = Seating.from_event(dict(status="报名中", queue=["甲"], maybe=["乙"]))
+        chart = queue.html("甲", None)
+        self.assertEqual(chart.count('role="listitem"'), 1)
+        self.assertNotIn("空位", chart)
+        self.assertEqual(queue.personal_status("甲", "已报名 · 正选第 1 位"), "已报名 · 等待排座")
+
     def test_mirrored_numbers_include_odd_middle_once(self):
         for size in range(8, 13):
             pairs = list(rows(size))

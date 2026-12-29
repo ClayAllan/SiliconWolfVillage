@@ -1,12 +1,14 @@
 # SiliconWolfVillage — Project Status
 
-> Snapshot date: 2026-12-29 (UTC and Beijing)
+> Snapshot date: 2026-12-30 (Beijing)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `8804dc2c62f20bdffb1b09e1b5da4705a28e01c7`
+> Main SHA at snapshot: `61510d4688d8cc5001e08ecd193f2af8ae92ce6c`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
+
+- **DEC-033 approved.** [Meeting UX, avatars and trial boards](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8198121360) follow #145 ([main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52497469249), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52497914114)). First deliver the meeting flow. Deploy compatible readers before enabling new avatar or board identifiers. Track hosted checks separately from mobile and player acceptance.
 
 - **DEC-032 is live.** [#144](https://github.com/ClayAllan/SiliconWolfVillage/pull/144) merged at `8804dc2c62f20bdffb1b09e1b5da4705a28e01c7` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/144#issuecomment-8181525260) of `cb9184dc3511d0808fb328e0a3eb75d823456139`. [PR checks](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52495065081), [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52495899248) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52496320623) passed. Meeting pages compare an in-process revision every four seconds. Idle checks use no private-store requests. Changed views share a short-lived read with per-viewer authorization. See [#104 acceptance](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8181759534) for test boundaries and [the guide](manuals/线下俱乐部.md) for edit pauses and manual recovery.
 

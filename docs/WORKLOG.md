@@ -374,3 +374,8 @@ For each meaningful milestone, record:
 - What is still unverified and who/what must provide the next evidence.
 
 Never claim a manual acceptance, review, test, or deployment succeeded without a corresponding result. Do not store secrets or private game data.
+
+### 2026-12-30 · DEC-033 meeting workflow
+
+- [#104 scope](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8198121360) confirmed on main `61510d4688d8cc5001e08ecd193f2af8ae92ce6c` after #145 (CI 52497469249, smoke 52497914114). Separate event creation from signup. Direct organizers to share or check attendance. Remove empty signup placeholders and preserve seating, stale consent and the automatic update budget.
+- Isolated 8/12-seat browser journeys exercised four sessions, role separation, reconnect, lock, archive or process loss. Two-device tests covered last-place consent, promotion, seat changes and draft protection across five widths and two themes. No live credentials or players in tests.

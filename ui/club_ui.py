@@ -24,7 +24,7 @@ from ui import club_personal as personal, club_seating, club_series as series_ui
 from ui.club_seat_editor import seating_editor
 from ui.club_component import judge_html, judge_widget
 
-MEETING_LAYOUT = 3
+MEETING_LAYOUT = 4
 CLUB_URL = "https://siliconwolfvillage.streamlit.app/?play=club"
 CST = timezone(timedelta(hours=8))
 
@@ -131,9 +131,9 @@ def _settings(key, event=None, *, title="玩家人数"):
     current = (event.get("size", 12), event.get("board"))
     size, board = pick_board(key, title, current)
     # Keep the preset and explicit on/off choices usable inside a Streamlit form.
-    default = "开启" if event.get("election", True) else "关闭"
-    choice = st.selectbox("警长竞选", ["随人数（10 人起开启）", "开启", "关闭"],
-                          index=(1 if default == "开启" else 2) if event else 0, key=key + "_election")
+    options = ["随人数（10 人起开启）", "开启", "关闭"]
+    policy = event.get("policy") or (options[1 if event.get("election", True) else 2] if event else options[0])
+    choice = st.selectbox("警长竞选", options, index=options.index(policy), key=key + "_election")
     return size, (size >= 10 if choice.startswith("随人数") else choice == "开启"), board
 
 
@@ -180,7 +180,7 @@ def _example():
         # into a different example. Its underlying table stays in memory.
         for key in ("club_menu", "club_owner_menu", "club_trial_seat", "club_perspective",
                     "club_hosting", "club_notice", "club_last_recap", "club_demo_actor",
-                    "club_follow", "club_fast", "club_result", "club_personal_panel", "club_mine_only"):
+                    "club_composing", "club_create_draft", "club_follow", "club_fast", "club_result", "club_personal_panel", "club_mine_only"):
             ss.pop(key, None)
         ss.club_active_example = mode
         ss.club_last_meet = eid
@@ -527,6 +527,7 @@ def _choose(data, statuses, key):
         widget = f"club_pick_{key}_" + _snapshot(list(labels.items()))
         selected = st.selectbox(
             "选择场次", ids, index=ids.index(selected), format_func=labels.__getitem__, key=widget,
+            label_visibility="collapsed" if key == "meet" else "visible",
             on_change=_remember_picker, args=(saved, widget),
         )
     ss[saved] = selected
@@ -562,24 +563,38 @@ def _delegation(club, who, data):
                 _notice(f"已撤销 {nickname} 的代管权限，成员身份和既有活动保留。")
 
 
-def _publish(club, who, *, expanded=False):
-    with st.expander("发布新活动", expanded=expanded):
-        rules_button("publish")
-        if who.name:
-            st.caption("发起活动不占名额。想上桌或当法官，发布后再报名。自动场发起人也可以组织开局。")
-        with st.form("club_create", clear_on_submit=True):
-            mode = st.selectbox("主持模式", list(MODES), format_func=MODES.get, key="club_new_mode")
-            size, election, board = _settings("club_publish", title="预计玩家人数")
-            st.caption("真人法官另计 1 人。锁定名单前可按到场人数调整。")
-            day = st.date_input("日期（北京时间）", _next_day())
-            hour = st.time_input("开场时间", time(18, 30))
-            place = st.text_input("集合地点", placeholder="桌游社或群内约定地点", max_chars=48)
-            st.caption("时间和地点全群可见，请勿填写私人住址或联系方式。")
-            if st.form_submit_button("发布活动", type="primary", width="stretch"):
-                eid = club.create(who, f"{day} {hour:%H:%M}", place.strip(), mode=mode, size=size,
-                                  election=election, board=board)
-                st.session_state.club_last_meet = eid
-                _notice("活动已发布，群友可从固定入口报名。")
+def _publish(club, who, *, first=False):
+    ss = st.session_state
+    draft = ss.get("club_create_draft", {})
+    if draft.get("author") != who.name:
+        draft = {}
+    st.subheader("发布新活动")
+    # Returning submits only to the local draft. Never send an incomplete
+    # gathering to the store or carry it across a logout or example change.
+    with st.form("club_create", border=False, enter_to_submit=False):
+        day = st.date_input("日期（北京时间）", draft.get("day", _next_day()))
+        hour = st.time_input("开场时间", draft.get("hour", time(18, 30)))
+        place = st.text_input("集合地点", value=draft.get("place", ""), placeholder="桌游社或群内约定地点", max_chars=48)
+        st.caption("时间和地点全群可见，请勿填写私人住址或联系方式。")
+        mode = st.selectbox("主持模式", list(MODES), format_func=MODES.get, key="club_new_mode",
+                            index=list(MODES).index(draft.get("mode", "paper")))
+        size, election, board = _settings("club_publish", draft, title="预计玩家人数")
+        st.caption("真人法官另计 1 人。" + ("发起活动不占名额，发布后可报名。" if who.name else ""))
+        publish = st.form_submit_button("发布活动", type="primary", width="stretch")
+        back = not first and st.form_submit_button("返回约局，保留草稿", width="stretch", type="tertiary")
+    if publish or back:
+        ss.club_create_draft = dict(author=who.name, day=day, hour=hour, place=place, mode=mode, size=size,
+                                    election=election, board=board, policy=ss.get("club_publish_election"))
+        if publish:
+            eid = club.create(who, f"{day} {hour:%H:%M}", place.strip(), mode=mode, size=size,
+                              election=election, board=board)
+            ss.club_last_meet = eid
+            ss.pop("club_create_draft", None)
+        ss.pop("club_composing", None)
+        if publish:
+            _notice("活动已发布，群友可从固定入口报名。")
+        st.rerun()
+    rules_button("publish")
 
 
 def _capacity_notice(used):
@@ -674,7 +689,7 @@ def _changes(old, new):
     return [f"{label}从 {a} 改为 {b}" for label, a, b in fields if a != b]
 
 
-def _signup(club, who, eid, event, *, subsequent=False):
+def _signup(club, who, eid, event, *, subsequent=False, primary=True):
     name = who.name
     status = signup_status(event, name)
     q = event["queue"]
@@ -710,9 +725,10 @@ def _signup(club, who, eid, event, *, subsequent=False):
         st.caption("原来的选择已不可用，请核对当前状态。")
 
     if status == "未报名":
+        emphasis = "primary" if primary else "secondary"
         with st.container(horizontal=True, key="club_actions"):
             for label in (joining, "先待定"):
-                offer(label, actions[label], width="stretch", type="primary" if label == joining else "secondary")
+                offer(label, actions[label], width="stretch", type=emphasis if label == joining else "tertiary")
         st.caption("有空位按顺序递补，待定不占名额。" if full else "待定不占名额，确定能来后再报名。")
         if "我来当法官" in actions:
             offer("我来当法官", "担任法官", type="tertiary")
@@ -726,6 +742,9 @@ def _signup(club, who, eid, event, *, subsequent=False):
         actions.pop(joining)
     if status == "暂定":
         actions.pop("先待定")
+        offer("加入候补" if full else "确认参加", "确定参加", width="stretch",
+              type="primary" if primary else "secondary", suffix="_attend")
+        actions.pop(joining)
     actions["取消报名"] = "取消报名"
     with st.expander("更改报名", key=club_sync.edit_key("signup", eid), on_change="rerun"):
         if name in q:
@@ -753,7 +772,7 @@ def _personal_status(who, eid, event):
     return "已报名 · " + status if status.startswith("正选") else status.replace("暂定", "待定")
 
 
-def _share(event, demo, data, *, eid, number=1, updated=False):
+def _share(event, demo, data, *, eid, number=1, updated=False, primary=False):
     capacity = event.get("size", 12)
     size = min(len(event["queue"]), capacity)
     vacancy = f"还差 {capacity-size} 人" if size < capacity else "已满员，可候补"
@@ -763,7 +782,10 @@ def _share(event, demo, data, *, eid, number=1, updated=False):
     if mode == "auto":
         host = "无需另找法官"
     game = f"第 {number} 局 · " if number > 1 else ""
-    with st.expander("复制活动变更通知" if updated else "分享本局到群里", expanded=updated):
+    share = (st.expander("复制活动变更通知", expanded=True) if updated else
+             st.popover("分享本局到群里", icon=":material/share:", width="stretch",
+                        type="primary" if primary else "tertiary", key="club_share_" + eid))
+    with share:
         st.caption("复制到微信群，最新人数以报名页为准。")
         st.code(
             ("【活动安排已更新】请以本条时间和地点为准。\n" if updated else "")
@@ -819,20 +841,29 @@ def _meet(club, who, data, demo, *, revision=None):
     if ended := ss.get("club_sync_ended"):
         _unavailable(data, ended)
         return
-    eid = _choose(data, ["报名中", "进行中"], "meet")
+    if ss.get("club_composing") == who.name:
+        _publish(club, who)
+        return
+    if ss.get("club_hosting"):
+        eid = _choose(data, ["报名中", "进行中"], "meet")
+    else:
+        with st.container(horizontal=True, vertical_alignment="center", key="club_event_bar"):
+            eid = _choose(data, ["报名中", "进行中"], "meet")
+            if eid and st.button("发布新活动", icon=":material/add:", type="tertiary", key="club_compose"):
+                ss.club_composing = who.name
+                st.rerun()
     if not eid:
         ss.pop("club_hosting", None)
         if not demo and ss.get("club_link"):
             _unavailable(data, ss.get("club_last_meet"))
             return
         st.info("还没有活动，来约一局吧。")
-        _publish(club, who, expanded=True)
+        _publish(club, who, first=True)
         return
     e = data["events"][eid]
     if eid in series_ui.breaks(data):
         ss.pop("club_hosting", None)
         series_ui.break_panel(club, who, data, eid)
-        _publish(club, who)
         return
     group = series_ui.gathering(data, eid)
     number = series_ui.number(data, eid)
@@ -861,8 +892,9 @@ def _meet(club, who, data, demo, *, revision=None):
         tag = f"第 {number} 局 · " + tag
     if mine:
         tag = "我发起的 · " + tag
+    confirming = "club_review_signup" in ss
     if revision is not None:
-        club_sync.observe(club, who, data, eid, revision, confirming="club_review_signup" in ss)
+        club_sync.observe(club, who, data, eid, revision, confirming=confirming)
         tag += " · 自动同步"
     count = layout.count
     vacancy = "已到场" if active else ("已满员" if count == size else f"还差 {size-count} 人")
@@ -872,17 +904,21 @@ def _meet(club, who, data, demo, *, revision=None):
     host = "自动法官" if auto else "法官 · " + (referee["nickname"] if referee else e["judge"] or "招募中")
     cards = "实体牌" if mode == "paper" else "电子牌"
     # A proposed substitute does not change the number of confirmed signups.
-    progress = "".join('<i class="filled"></i>' if n < count else "<i></i>" for n in range(size))
+    updated = ss.pop("club_updated_event", None) == eid
+    lead = club_seating.next_step(active, can_start, mine or data["can_organize"], count, size, confirming)
+
+    def share():
+        _share(e, demo, data, eid=group["games"][0] if group else eid, number=number,
+               updated=updated, primary=lead == "share")
+
     st.html(
         f'<div class="c-meet"><div><small>{tag}</small><small>{cards} · {board_name(size, e.get("board"))} · {race}</small></div>'
         f'<b>{escape(_when(e))}</b><span>{escape(e["place"])}</span></div>'
     )
-    with st.container(border=True, key="club_signup_card"):
+    with st.container(key="club_signup_card"):
         st.html(
-            f'<div class="c-capacity"><div><strong>{count}<small> / {size} 人</small></strong>'
-            f'<b>{vacancy}</b><span class="c-judge">{personal.face(referee, 24)}{escape(host)}'
-            f'{personal.recent_badge(referee)}</span></div>'
-            f'<div class="c-meter" aria-hidden="true">{progress}</div></div>'
+            f'<div class="c-capacity"><div><b>{vacancy}</b><small>共 {size} 人</small>'
+            f'<span class="c-judge">{personal.face(referee, 24)}{escape(host)}{personal.recent_badge(referee)}</span></div></div>'
         )
         if who.name:
             status = layout.personal_status(who.name, _personal_status(who, eid, e))
@@ -890,14 +926,23 @@ def _meet(club, who, data, demo, *, revision=None):
                 st.html(f'<div class="c-personal">{escape(status)}</div>')
             if status.startswith("候补"):
                 st.caption("有空位自动递补，无微信通知。")
+            elif status == "待定":
+                st.caption("待定不占名额。确定能来后，请报名。")
+        if not active:
+            if mode == "paper":
+                st.caption("请自备实体牌。")
+            else:
+                st.caption("每人需一部联网手机。终局身份、票型和行动随战报向成员公开。")
+            if lead == "share" or updated:
+                share()
         if at_table or can_start or can_upload:
             if at_table:
                 action = "进入电子牌桌"
             elif automatic_host:
-                action = "准备开局"
+                action = "核对到场" if lead == "desk" else "准备开局"
             else:
                 action = "代传对局记录" if owner else ("继续主持" if active else "进入法官台")
-            if st.button(action, key="club_desk_" + eid, type="primary", width="stretch"):
+            if st.button(action, key="club_desk_" + eid, type="primary" if lead == "desk" else "tertiary", width="stretch"):
                 ss.club_hosting = eid
                 st.rerun()
         if active and automatic_host:
@@ -906,19 +951,22 @@ def _meet(club, who, data, demo, *, revision=None):
                 st.rerun()
             st.caption("本机播报可在牌桌开启。投屏请用公屏，退出公屏会登出该设备。")
         if not active and who.name:
-            _signup(club, who, eid, e, subsequent=number > 1)
+            _signup(club, who, eid, e, subsequent=number > 1, primary=lead == "signup")
         if active:
             st.caption("战报保存后可在「复盘」查看。")
         elif owner:
             st.caption("群主管理中。自己参加请用成员账号登录。")
-    if mode == "paper":
-        st.caption("实体牌场，请自备纸牌。")
-    else:
-        st.caption(
-            "每人一部联网手机。全员就绪发牌，请勿共享屏幕。断线可重登，云端重启需作废重开。"
-            "终局身份、票型和行动随战报向成员公开。"
-        )
-    # Keep the management controls in their own slot across lock/reopen reruns.
+    if active and mode != "paper":
+        st.caption("全员就绪发牌，请勿共享屏幕。断线可重登，云端重启需作废重开。终局身份、票型和行动随战报向成员公开。")
+    if not active and (data["can_organize"] or mine):
+        _manage_event(club, who, eid, e, ongoing=number > 1)
+        if number > 1 and data.get("multi"):
+            series_ui.end_button(club, who, eid, group, e)
+    if not active and data.get("multi") and (data["can_organize"] or mine or judge):
+        scope = personal.scope(data, q + e["maybe"])
+        key = "club_plan_" + _snapshot([eid, e, scope])
+        if message := seating_editor(club, who, eid, e, data, layout, key):
+            _notice(message)
     with st.container(key="club_meeting_roster"):
         if active:
             series_ui.intentions(club, who, data, eid, playing=True)
@@ -933,30 +981,20 @@ def _meet(club, who, data, demo, *, revision=None):
                 with st.expander("查看正选报名顺序"):
                     st.caption("仅用于报名和递补，座号见建议座次。")
                     st.text(" → ".join(personal.label(data, n) for n in layout.confirmed))
-            if data.get("multi") and (data["can_organize"] or mine or judge):
-                scope = personal.scope(data, q + e["maybe"])
-                key = "club_plan_" + _snapshot([eid, e, scope])
-                if message := seating_editor(club, who, eid, e, data, layout, key):
-                    _notice(message)
             if not auto and not e["judge"] and (options := rotation(data, e)):
                 st.html(personal.member_line(data, "自愿轮值建议", options[:3]))
             if demo and who.name == "我" and who.name in q[size:] and "青禾" in q:
                 if st.button("模拟青禾临时退出", key="club_drop"):
                     club.signup(ss.club_examples[ss.club_active_example][1]["青禾"], eid, "取消报名")
                     _notice("已模拟退出，候补按顺序递补。")
-            _share(e, demo, data, eid=group["games"][0] if group else eid, number=number,
-                   updated=ss.pop("club_updated_event", None) == eid)
+            if lead != "share" and not updated:
+                share()
         rules_button("meet_" + eid, size, e.get("board"), e.get("election", True))
-    if not active and (data["can_organize"] or mine):
-        _manage_event(club, who, eid, e, ongoing=number > 1)
-        if number > 1 and data.get("multi"):
-            series_ui.end_button(club, who, eid, group, e)
-    elif active and (data["can_organize"] or (mode != "paper" and can_start)):
+    if active and (data["can_organize"] or (mode != "paper" and can_start)):
         if mode == "paper":
             _manage_event(club, who, eid, e)
         else:
             _reopen_digital(club, who, eid, e)
-    _publish(club, who)
 
 
 def _digital_table(club, who, eid, e, demo, data):
@@ -1179,7 +1217,7 @@ def _judge_panel(club, who, eid, e, data):
                        profile_revisions=data.get("profile_revisions"))
             _seat_example(club, eid)
             if "mode" in e:
-                _notice("名单已锁定。请大家刷新「约局」，点击「进入电子牌桌」选座。")
+                _notice("名单已锁定。请大家在「约局」点击「进入电子牌桌」选座。")
             if board == MECHANICAL:
                 _notice("名单已锁定。发实体牌后，请法官私下登记全部身份再开始首夜。")
             _notice("名单已锁定。发实体牌后，按夜间口令逐个登记身份。")
@@ -1345,7 +1383,7 @@ def _inside(club, who, demo, *, locator=None):
     arrived = locator and locator != ss.get("club_link")
     if arrived:
         _leave_table()
-        for key in ("club_menu", "club_owner_menu", "club_notice", "club_updated_event", "club_sync_ended"):
+        for key in ("club_composing", "club_menu", "club_owner_menu", "club_notice", "club_updated_event", "club_sync_ended"):
             ss.pop(key, None)
         for key in list(ss):
             if key.startswith("club_pick_meet_"):
@@ -1382,7 +1420,7 @@ def _inside(club, who, demo, *, locator=None):
             st.caption("示例 · 不影响正式报名")
         else:
             header = st.empty()
-        st.button("刷新", key="club_refresh")
+        st.button("刷新", key="club_refresh", type="tertiary")
         if demo or not who.name:
             st.button("退出体验" if demo else "退出", on_click=_reset, key="club_exit")
     # Read the counter before the document. A racing commit must remain visible
@@ -1421,6 +1459,7 @@ def _inside(club, who, demo, *, locator=None):
         "页面", pages, required=True, label_visibility="collapsed", key=menu_key, width="stretch",
     )
     if page != pages[0]:
+        ss.pop("club_composing", None)
         ss.pop("club_hosting", None)
     if page != "我的":
         ss.pop("club_personal_panel", None)
