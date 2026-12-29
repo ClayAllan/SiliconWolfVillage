@@ -263,6 +263,11 @@
 - **Delivery:** Scoped PRs, exact-head review, green checks, merge only when safe, automatic deployment and anonymous or disposable examples. Real players, WeChat devices and iPad audio remain separate.
 - **Limits:** No rule, authority, visibility, retention, schema or history changes. No production writes, settings, credentials, manual restarts, paid calls or sending messages to groups. No campus, remote spectator, AI analysis or extra recap work.
 
+### DEC-031 — Meeting signup and seat display
+
+- **State:** APPROVED on 2026-12-29 Beijing time. The Owner reported inconsistent numbers on the signup and suggested seating views and requested a synchronized two-column layout for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
+- **Scope:** Meeting UI and its view logic. Preserve the existing table orientation, signup precedence, lock and swap rules, access boundaries and historical records.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

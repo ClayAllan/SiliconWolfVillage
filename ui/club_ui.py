@@ -19,10 +19,10 @@ from service.club_rollout import RolloutStore, STAGES, read_stage, stage_for
 from service.club_table import judge_draft, judge_seed, table_action, table_view
 from service.club_reports import battle_text, parse_report, statistics, validate_report
 from storage.club_store import MAX_CLUB_BYTES, ClubStoreError, GitHubStore, MemoryStore
-from ui import club_personal as personal, club_series as series_ui, moonlight, ui_design
+from ui import club_personal as personal, club_seating, club_series as series_ui, moonlight, ui_design
 from ui.club_component import judge_html, judge_widget
 
-HOST_READINESS = 1
+MEETING_LAYOUT = 2
 CLUB_URL = "https://siliconwolfvillage.streamlit.app/?play=club"
 CST = timezone(timedelta(hours=8))
 
@@ -456,24 +456,15 @@ def _entry(club):
     _blank_judge()
 
 
-def _roster(names, current="", roles=None, size=12, *, cards=None):
+def _report_roster(players, cards):
     body = []
-    for i in range(len(names) if roles else size):
-        number = f"{i+1:02}"
-        if i >= len(names) or names[i] is None:
-            body.append(
-                f'<div class="free" role="listitem" aria-label="第 {i+1} 位空缺">'
-                f'<small>{number}</small><span aria-hidden="true">—</span></div>'
-            )
-        else:
-            cls = "self" if names[i] == current else ""
-            note = f"{number} {roles[i]}" if roles else number
-            card = cards[names[i]] if cards is not None else {"nickname": names[i]}
-            recent = personal.recent_badge(card)
-            body.append(
-                f'<div class="{cls}" role="listitem"><small>{escape(note)}</small>'
-                f'{personal.face(card)}<span>{escape(card["nickname"])}</span>{recent}</div>'
-            )
+    for seat, player in enumerate(players, 1):
+        name = player["name"]
+        card = cards.get(name, {"nickname": name})
+        body.append(
+            f'<div role="listitem"><small>{seat:02} {escape(player["role"])}</small>'
+            f'{personal.face(card)}<span>{escape(card["nickname"])}</span></div>'
+        )
     st.html('<div class="c-roster" role="list">' + "".join(body) + "</div>")
 
 
@@ -661,7 +652,7 @@ def _submit_signup(club, who, seen):
             "未报名": "已取消报名。",
             "本局法官": "你是本局法官。到场后，请从本局进入法官台。",
             "暂定": "已标记待定，暂不占名额。",
-        }.get(result, "报名成功 · " + result)
+        }.get(result, "报名成功 · 正选" if result.startswith("正选") else "报名成功 · " + result)
 
 
 def _changes(old, new):
@@ -840,7 +831,7 @@ def _meet(club, who, data, demo):
     q, active = e["queue"], e["status"] == "进行中"
     judge = e["judge"] == who.name
     size = e.get("size", 12)
-    players = e["roster"] if active else q[:size]
+    layout = club_seating.Seating.from_event(e)
     mine = eid in data["created_events"]
     mode = e.get("mode", "paper")
     auto = mode == "auto"
@@ -862,15 +853,14 @@ def _meet(club, who, data, demo):
         tag = f"第 {number} 局 · " + tag
     if mine:
         tag = "我发起的 · " + tag
-    count = len(players)
+    count = layout.count
     vacancy = "已到场" if active else ("已满员" if count == size else f"还差 {size-count} 人")
     race = "有警" if e.get("election", True) else "无警"
     profiles = data.get("snapshot_cards", {}).get(eid) or data.get("cards")
     referee = profiles[e["judge"]] if e["judge"] and profiles else None
     host = "自动法官" if auto else "法官 · " + (referee["nickname"] if referee else e["judge"] or "招募中")
     cards = "实体牌" if mode == "paper" else "电子牌"
-    equipment = "每人一部联网手机" if mode != "paper" else "请自备纸牌"
-    # Attendance order is separate from the later on-site seat selection.
+    # A proposed substitute does not change the number of confirmed signups.
     progress = "".join('<i class="filled"></i>' if n < count else "<i></i>" for n in range(size))
     st.html(
         f'<div class="c-meet"><div><small>{tag}</small><small>{cards} · {board_name(size, e.get("board"))} · {race}</small></div>'
@@ -884,7 +874,7 @@ def _meet(club, who, data, demo):
             f'<div class="c-meter" aria-hidden="true">{progress}</div></div>'
         )
         if who.name:
-            status = _personal_status(who, eid, e)
+            status = layout.personal_status(who.name, _personal_status(who, eid, e))
             if status != "未报名":
                 st.html(f'<div class="c-personal">{escape(status)}</div>')
             if status.startswith("候补"):
@@ -910,41 +900,42 @@ def _meet(club, who, data, demo):
             st.caption("战报保存后可在「复盘」查看。")
         elif owner:
             st.caption("群主管理中。自己参加请用成员账号登录。")
-    if mode != "paper":
+    if mode == "paper":
+        st.caption("实体牌场，请自备纸牌。")
+    else:
         st.caption(
-            "全员就绪发牌，请勿共享屏幕。断线可重登，云端重启需作废重开。"
+            "每人一部联网手机。全员就绪发牌，请勿共享屏幕。断线可重登，云端重启需作废重开。"
             "终局身份、票型和行动随战报向成员公开。"
         )
-    if active:
-        series_ui.intentions(club, who, data, eid, playing=True)
-    heading = "到场名单" if active else "报名名单"
-    st.html(f'<div class="c-meta"><b>{heading}</b><span>{equipment}</span></div>')
-    rules_button("meet_" + eid, size, e.get("board"), e.get("election", True))
-    _roster(players, who.name, size=size, cards=profiles)
-    if not active and "proposed" in e:
-        plan = series_ui.seats_for(e, size)
-        mine_at = f" · 你在 {plan.index(who.name) + 1:02} 号" if who.name in plan else ""
-        with st.expander("本局建议座次" + mine_at):
-            st.caption("最终到场名单以锁定时为准。")
-            _roster(plan, who.name, size=size, cards=profiles)
-    if not active and data.get("multi") and (data["can_organize"] or mine or judge):
-        series_ui.seating_editor(club, who, eid, e, data)
-    if not active:
-        others = personal.member_line(data, "候补", q[size:])
-        if e["maybe"]:
-            others += personal.member_line(data, "待定", e["maybe"])
-        if group and group.get("bench"):
-            others += personal.member_line(data, "本局休息", group["bench"])
-        if others:
-            st.html(others)
-        if not auto and not e["judge"] and (options := rotation(data, e)):
-            st.html(personal.member_line(data, "自愿轮值建议", options[:3]))
-        if demo and who.name == "我" and who.name in q[size:] and "青禾" in q:
-            if st.button("模拟青禾临时退出", key="club_drop"):
-                club.signup(ss.club_examples[ss.club_active_example][1]["青禾"], eid, "取消报名")
-                _notice("已模拟退出，候补按顺序递补。")
-        _share(e, demo, data, eid=group["games"][0] if group else eid, number=number,
-               updated=ss.pop("club_updated_event", None) == eid)
+    # Keep the management controls in their own slot across lock/reopen reruns.
+    with st.container(key="club_meeting_roster"):
+        if active:
+            series_ui.intentions(club, who, data, eid, playing=True)
+        st.html(layout.html(who.name, profiles))
+        if not active:
+            others = layout.overflow(data)
+            if group and group.get("bench"):
+                others += personal.member_line(data, "本局休息", group["bench"])
+            if others:
+                st.html(others)
+            if layout.kind == "plan" and len(layout.confirmed) > 1:
+                with st.expander("查看正选报名顺序"):
+                    st.caption("仅用于报名和递补，座号见建议座次。")
+                    st.text(" → ".join(personal.label(data, n) for n in layout.confirmed))
+            if data.get("multi") and (data["can_organize"] or mine or judge):
+                scope = personal.scope(data, q + e["maybe"])
+                key = "club_plan_" + _snapshot([eid, e, scope])
+                if message := club_seating.seating_editor(club, who, eid, e, data, layout, key):
+                    _notice(message)
+            if not auto and not e["judge"] and (options := rotation(data, e)):
+                st.html(personal.member_line(data, "自愿轮值建议", options[:3]))
+            if demo and who.name == "我" and who.name in q[size:] and "青禾" in q:
+                if st.button("模拟青禾临时退出", key="club_drop"):
+                    club.signup(ss.club_examples[ss.club_active_example][1]["青禾"], eid, "取消报名")
+                    _notice("已模拟退出，候补按顺序递补。")
+            _share(e, demo, data, eid=group["games"][0] if group else eid, number=number,
+                   updated=ss.pop("club_updated_event", None) == eid)
+        rules_button("meet_" + eid, size, e.get("board"), e.get("election", True))
     if not active and (data["can_organize"] or mine):
         _manage_event(club, who, eid, e, ongoing=number > 1)
         if number > 1 and data.get("multi"):
@@ -1072,9 +1063,7 @@ def _show_report(report, avatars=None):
         f'<div class="c-meta"><b>{report["winner"]}获胜</b>'
         f'<span>法官　{judge_face}{escape(report["judge"] or "自动法官")}</span></div>'
     )
-    names = [p["name"] for p in report["players"]]
-    _roster(names, roles=[p["role"] for p in report["players"]],
-            cards=cards if all(n in cards for n in names) else None)
+    _report_roster(report["players"], cards)
     if report["timeline"]:
         st.html(
             '<div class="c-steps">'
@@ -1163,7 +1152,7 @@ def _judge_panel(club, who, eid, e, data):
         selected = st.multiselect(
             "本局玩家",
             list(by_label),
-            default=[personal.label(data, n) for n in series_ui.seats_for(e, size) if n],
+            default=[personal.label(data, n) for n in club_seating.seats_for(e, size) if n],
             max_selections=size,
             key=f"club_roster_{context}_{size}",
         )

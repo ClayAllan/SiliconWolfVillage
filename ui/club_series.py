@@ -3,12 +3,10 @@
 from hashlib import sha256
 from html import escape
 import json
-import secrets
 
 import streamlit as st
 
 from service.club_reports import statistics
-from service.club_series import reseat
 from ui import club_personal as personal
 
 
@@ -136,49 +134,6 @@ def end_button(club, who, gid, series, event):
             st.session_state.pop("club_result", None)
             st.session_state.pop("club_hosting", None)
             _notice("活动已结束，可在「复盘」回看本晚全部对局。")
-
-
-def seats_for(event, size):
-    """Keep in-range seats first, then fill from displaced and available players."""
-    seats = reseat(event.get("proposed", []), size, event["queue"] + event["maybe"])
-    extras = iter(name for name in event["queue"] if name not in seats)
-    return [name or next(extras, None) for name in seats]
-
-
-def seating_editor(club, who, gid, event, data):
-    size = event.get("size", 12)
-    seats = seats_for(event, size)
-    pool = event["queue"] + event["maybe"]
-    key = "club_plan_" + _key(gid, [event, personal.scope(data, pool)])
-    with st.expander("安排座次"):
-        st.caption("空位按报名顺序补齐。电子牌每局都需本人重新准备。")
-        if not pool:
-            st.caption("还没有玩家报名。")
-            return
-        with st.form(key + "_seating"):
-            edited = []
-            by_label = {personal.label(data, n): n for n in pool}
-            options = [None, *by_label]
-            # Row-major DOM order also keeps narrow screens and keyboard navigation in seat order.
-            with st.container(key="club_seat_grid"):
-                for start in range(0, size, 2):
-                    columns = st.columns(2)
-                    for index in range(start, min(start + 2, size)):
-                        seat = index + 1
-                        with columns[index - start]:
-                            default = personal.label(data, seats[index]) if seats[index] else None
-                            display = st.selectbox(
-                                f"{seat:02} 号", options, index=options.index(default),
-                                format_func=lambda item: item or "空位", key=f"{key}_{seat}",
-                            )
-                            edited.append(by_label.get(display))
-            if st.form_submit_button("保存座次", width="stretch"):
-                club.arrange(who, gid, edited, previous=event)
-                _notice("已保存本局建议座次。")
-        if st.button("随机排座", key=key + "_shuffle", width="stretch"):
-            secrets.SystemRandom().shuffle(seats)
-            club.arrange(who, gid, seats, previous=event)
-            _notice("已随机排列本局座位。")
 
 
 def summary(data, series):

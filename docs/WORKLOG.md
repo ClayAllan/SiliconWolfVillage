@@ -351,6 +351,11 @@
 - On the first #140 head, simultaneous navigation and a stale button could write to the old event while showing success on the new one. Reproduced with Streamlit AppTest before adding the switch and action-selection guards. [Final review](https://github.com/ClayAllan/SiliconWolfVillage/pull/140#issuecomment-8179385044) cleared the revised head. PR tests passed 645 cases per Python version plus packaged assets and the 8/12-seat four-session Chromium journeys.
 - The 8-seat fixture archived a game, preserved its profile snapshot and required fresh readiness in game two. The 12-seat fixture lost its in-memory deal and retained the manual void gate. Local Chrome also passed offline paper export and reimport, human judgment, denied audio/wake, old-command rejection and foreground resync. Within the cache window, ten polling rounds with either display used one read and zero writes at both sizes. Real players, WeChat and speaker audibility remain unverified.
 
+### 2026-12-29 — Meeting layout follow-up
+
+- [#141](https://github.com/ClayAllan/SiliconWolfVillage/pull/141) reviewed at `bd20f40e69704fe439f1102d9d3ef1a096d95504`, merged at `98755074302f0855cb2801da3c365c4650952c83`. [PR tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52482618165), [main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52483212697) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52483575923) passed.
+- [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) Owner follow-up requested a synchronized two-column signup view. A single plan now drives the personal seat, meeting chart and editor. The lock dialog uses the same ordering function. Synthetic checks cover a first signup assigned seat 04, planned substitutes, odd sizes and a post-lock electronic swap. The Issue tracks final release evidence and outstanding device checks.
+
 ## Append new entries
 
 For each meaningful milestone, record:

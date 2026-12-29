@@ -145,7 +145,7 @@
 .c-people>span,.c-judge{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .c-people>span{background:var(--surface2);border-radius:14px;padding:3px 8px 3px 4px}
 .c-roster em,.c-people em,.c-judge em{color:var(--gold);font:500 11px/1.3 var(--st-font,sans-serif)}
-.c-roster>div:has(.c-avatar){flex-direction:column;gap:4px;text-align:center}
+.c-roster:not(.meet-places)>div:has(.c-avatar){flex-direction:column;gap:4px;text-align:center}
 .c-table td{overflow-wrap:anywhere}
 .c-table td .c-avatar,.c-meta span .c-avatar{margin:0 6px 3px 0}
 @media(max-width:430px){
@@ -154,4 +154,25 @@
  .c-profile{gap:16px;padding:18px 15px}
  .c-metrics span{font-size:13px}
  .c-metrics small{font-size:11px}
+}
+
+/* Meeting cards use the same two sides as the editor. Keep report cards separate. */
+.meet-seating .c-meta{margin-bottom:10px}
+.meet-seating .c-meta span{font-size:13px}
+.meet-seating .meet-places{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 14px}
+.meet-seating .meet-places>div{display:flex;flex-direction:row;align-items:center;gap:10px;
+ min-width:0;min-height:54px;padding:8px 12px;text-align:left;border-radius:12px;line-height:1.35}
+.meet-places .place-name{min-width:0;overflow-wrap:anywhere;display:flex;align-items:baseline;gap:3px 8px;flex-wrap:wrap}
+.meet-places .place-name b{font-size:15px;font-weight:580;color:var(--ink)}
+.meet-places .place-name em{font-size:12px}
+.meet-places>div small{font:650 16px/1.3 var(--st-font,sans-serif);font-variant-numeric:tabular-nums}
+.meet-places>div.free{border-color:color-mix(in srgb,var(--muted) 40%,transparent);font-size:14px}
+.meet-places .free span{padding-left:2px}
+.meet-places .self .place-name b{font-weight:700}
+@media(max-width:500px){
+ .meet-seating .meet-places{gap:6px}
+ .meet-seating .meet-places>div{gap:6px;padding:7px;min-height:50px;border-radius:9px}
+ .meet-places>div small{font-size:14px}
+ .meet-places .place-name b{font-size:14px}
+ .meet-places .place-name{gap:1px 5px}
 }
