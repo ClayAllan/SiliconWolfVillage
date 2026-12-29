@@ -4,7 +4,7 @@ export default function ({parentElement, data, setTriggerValue}) {
   const root = parentElement.querySelector(".cg");
   const {presets, skills, learn, practice} = data;
   const browse = presets.length > 1;
-  const state = root.reader ??= {size:12, mech:false, tab:"概览"};
+  const state = root.reader ??= {size:12, board:null, tab:"概览"};
   const s = state;
   setPortraitSheet(root, "--art", data.atlas, data.fallback);
   function el(type, cls, text) {
@@ -42,13 +42,13 @@ export default function ({parentElement, data, setTriggerValue}) {
     if (browse) {
       const sizes = el("div","sizes");
       for (const size of [...new Set(presets.map(v => v.size))].sort((a,b) => a-b)) {
-        sizes.append(button(size+" 人","",()=>change({size, mech:s.mech && presets.some(v=>v.size===size && v.mech),
+        sizes.append(button(size+" 人","",()=>change({size, board:presets.some(v=>v.size===size && v.board===s.board) ? s.board : null,
           role:null, learned:null},'.sizes [aria-pressed=true]'),s.size===size));
       }
       page.append(sizes);
     }
     const items = browse ? presets.filter(v=>v.size===s.size) : presets;
-    const p = items.find(v=>v.mech===s.mech) || items[0];
+    const p = items.find(v=>v.board===s.board) || items[0];
     const names = Object.keys(p.roles);
     const gods = p.size - p.wolves - p.roles["平民"];
     const badges = el("div","badges");
@@ -56,7 +56,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     if (items.length>1) {
       const boards = el("div","boards");
       for (const v of items) {
-        const b = button("", "", ()=>change({mech:v.mech, role:null, learned:null},'.boards [aria-pressed=true]'),p===v);
+        const b = button("", "", ()=>change({board:v.board, role:null, learned:null},'.boards [aria-pressed=true]'),p===v);
         b.setAttribute("aria-label",v.name);
         b.append(art(v.mech?"机械狼":"预言家"),el("b","",v.name));
         boards.append(b);
@@ -65,7 +65,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     }
     const intro = el("div","intro");
     intro.append(el("small","",p.size+" 人  /  "+ (browse?"默认":"本局")+(p.election?"有警长竞选":"无警长竞选")),
-      el("h2","",p.name),el("div","counts",p.wolves+" 狼　"+gods+" 神　"+p.roles["平民"]+" 民"));
+      el("h2","",p.name+(p.trial?" · 试玩":"")),el("div","counts",p.wolves+" 狼　"+gods+" 神　"+p.roles["平民"]+" 民"));
     banner.append(art(p.mech?"机械狼":"预言家"),intro);
     page.append(banner);
     for (const tag of p.tags.slice(0,p.dual?3:2)) badges.append(el("span",tag==="守卫双边"?"em":"",tag));
@@ -90,7 +90,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     }
     if (s.tab==="概览") {
       content.append(el("p","lead",p.mech?"机械狼单独行动。通灵师能验出具体身份，机械狼学习后会伪装成学到的身份。":
-        "预言家查阵营，女巫掌握解药和毒药，猎人出局时可能开枪。"+(p.roles["守卫"]?"守卫每晚可守护一人。":"")));
+        "预言家查阵营，女巫掌握解药和毒药。"+(p.roles["猎人"]?"猎人出局时可能开枪。":"")+(p.roles["守卫"]?"守卫每晚可守护一人。":"")));
       content.append(roles);
       section(content,p.dual?"本群房规 · 守卫双边":"胜负 · 屠边局",p.win);
       if(p.mech) section(content,"试行规则","机械狼暂定不能自爆。破盾刀须另选目标，穿守护、不穿解药。");
@@ -119,7 +119,7 @@ export default function ({parentElement, data, setTriggerValue}) {
         (p.mech?"机械狼每晚单独验枪，避免泄露学习结果。":"")));
       if(p.election) {
         section(content,"02　竞选与死讯","先竞选再报死讯。无人或全员上警，警徽流失。一人上警直接当选。警长放逐票计 1.5 票。"+p.badge);
-        section(content,"竞选时自爆","自爆者先留遗言，再公布昨夜死讯，处理猎人技能与首夜遗言。满足胜负条件先结算。");
+        section(content,"竞选时自爆","自爆者先留遗言，再公布昨夜死讯，处理"+(p.roles["猎人"]?"猎人技能与":"")+"首夜遗言。满足胜负条件先结算。");
       } else {
         section(content,"02　公布死讯","天亮直接报出局座号或平安夜。首夜出局者有遗言。");
         if (browse) section(content,"可选 · 警长竞选","手动开启时先竞选，再报死讯。"+p.badge);
@@ -137,7 +137,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     if (practice) {
       const role=s.tab==="身份"?selected:null;
       page.append(button(role?"体验"+role:"体验这套板子","launch",()=>{
-        setTriggerValue("practice",{size:p.size,mechanical:p.mech,role});
+        setTriggerValue("practice",{size:p.size,board:p.board,role});
       }));
     }
     root.replaceChildren(page);

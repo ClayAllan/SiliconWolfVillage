@@ -8,7 +8,7 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v2 as components
 
-from engine.club_boards import MECHANICAL, PRESETS, board_name, rules_for
+from engine.club_boards import MECHANICAL, PRESETS, TRIAL_BOARDS, board_name, require_playable, rules_for
 from ui.role_assets import PORTRAITS, atlas_url, fallback_url, image_script
 
 
@@ -67,7 +67,9 @@ def highlights(size, board, election):
     if "机械狼" in rules.roles:
         items += ["机械狼不能自爆", "先学后验", "破盾刀不穿解药"]
     else:
-        items += ["预言家查阵营", "仅首夜可自救", "中毒不能开枪"]
+        items += ["预言家查阵营", "仅首夜可自救"]
+        if "猎人" in rules.roles:
+            items.append("中毒不能开枪")
     if "守卫" in rules.roles:
         items.append("普通刀同守同救出局")
     return items
@@ -96,7 +98,7 @@ def _preset(size, board, election=None):
                    "假设机械狼守 5 号，女巫毒 5 号。盾挡住这瓶毒，毒药消耗，女巫不会被反弹。"))
     if "守卫" in deck:
         qa.append(("守卫和女巫同时救了刀口呢？", "同一人被普通刀命中，又被守护和解救，仍会出局。普通守卫不能挡毒。"))
-    if not mech:
+    if not mech and "猎人" in deck:
         qa.append(("预言家能查到猎人吗？", "查验猎人只会看到好人阵营。可以再次查验，结果保留在自己的记录里。"))
     qa.extend([
         ("女巫可以自救吗？", "仅首夜可以。用过解药后不再获知刀口，每晚最多使用一瓶药。"),
@@ -104,7 +106,10 @@ def _preset(size, board, election=None):
         ("好人可以弃票吗？", "可以。自动场每轮各投一次，交票后不能修改，票齐才公开票型。真人法官可在确认前更正误记。"),
         ("夜里如何暂停？", "主持人可以直接暂停。电子牌玩家可匿名申请。恢复时请等闭眼和当前角色口令。"),
     ])
-    return dict(size=size, name=board_name(size, board), mech=mech, election=vote,
+    if "猎人" not in deck:
+        qa = [(q, a) for q, a in qa if "猎人" not in q]
+    return dict(size=size, name=board_name(size, board), board=board, trial=board in TRIAL_BOARDS,
+                mech=mech, election=vote,
                 roles={r: deck.count(r) for r in dict.fromkeys(deck)}, dual=rules.dual_guard,
                 wolves=rules.wolves, order=rules.night_order, tags=highlights(size, board, vote),
                 win="狼队全部出局，好人获胜。" + win, qa=qa,
@@ -121,7 +126,7 @@ def widget_source(filename):
 
 def _component():
     return components.component(
-        "club_guide", isolate_styles=False, html='<section class="cg" aria-label="板子图鉴"></section>',
+        "club_preset_guide", isolate_styles=False, html='<section class="cg" aria-label="板子图鉴"></section>',
         css=widget_source("guide.css"), js=image_script() + widget_source("guide.js"),
     )
 
@@ -139,12 +144,18 @@ def _render(key, size=None, board=None, election=None, *, practice=False):
 
 def practice_request(value):
     """Guide may launch an isolated demo only, using an existing public preset."""
-    if not isinstance(value, Mapping) or set(value) != {"size", "mechanical", "role"}:
+    if not isinstance(value, Mapping):
         raise ValueError("请重新选择体验板子。")
-    size, mechanical, role = value["size"], value["mechanical"], value["role"]
-    if type(mechanical) is not bool:
+    if set(value) == {"size", "board", "role"}:
+        board = value["board"]
+    elif set(value) == {"size", "mechanical", "role"} and type(value["mechanical"]) is bool:
+        board = MECHANICAL if value["mechanical"] else None
+    else:
         raise ValueError("请选择有效的板子。")
-    board = MECHANICAL if mechanical else None
+    size, role = value["size"], value["role"]
+    require_playable(size, board)
+    if board == board_name(size):
+        board = None
     roles = rules_for(size, board).roles
     if role is not None and (type(role) is not str or role not in roles):
         raise ValueError("这套板子没有该身份。")

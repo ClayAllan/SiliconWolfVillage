@@ -33,13 +33,16 @@ class GuideTests(TestCase):
                 self.assertTrue(_valid(index))
                 for role in [None, *p["roles"]]:
                     self.assertTrue(role is None or role in _ART)
-                    value = UserDict(size=size, mechanical=board == MECHANICAL, role=role)
+                    value = UserDict(size=size, board=board, role=role)
                     self.assertEqual(practice_request(value), (size, size >= 10, role, board))
 
     def test_house_rules_adapt_to_actual_election_and_guard(self):
         for size, board in PRESETS:
             with self.subTest(size=size, board=board):
-                if size < 11:
+                if "猎人" not in rules_for(size, board).roles:
+                    self.assertNotIn("猎人", str(_preset(size, board)))
+                    self.assertNotIn("开枪", str(_preset(size, board)))
+                if "守卫" not in rules_for(size, board).roles:
                     self.assertNotIn("守卫", str(_preset(size, board)))
                 on, off = (_preset(size, board, enabled) for enabled in (True, False))
                 self.assertTrue(on["election"])
