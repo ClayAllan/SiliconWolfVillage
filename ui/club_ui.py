@@ -20,7 +20,7 @@ from service.club_rollout import RolloutStore, STAGES, read_stage, stage_for
 from service.club_table import judge_draft, judge_seed, table_action, table_view
 from service.club_reports import battle_text, parse_report, statistics, validate_report
 from storage.club_store import MAX_CLUB_BYTES, ClubStoreError, GitHubStore, MemoryStore
-from ui import club_personal as personal, club_seating, club_series as series_ui, club_sync, moonlight, ui_design
+from ui import club_personal as personal, club_meeting, club_seating, club_series as series_ui, club_sync, moonlight, ui_design
 from ui.club_seat_editor import seating_editor
 from ui.club_component import judge_html, judge_widget
 
@@ -742,7 +742,7 @@ def _signup(club, who, eid, event, *, subsequent=False, primary=True):
         actions.pop(joining)
     if status == "暂定":
         actions.pop("先待定")
-        offer("加入候补" if full else "确认参加", "确定参加", width="stretch",
+        offer("确认加入候补" if full else "确认参加", "确定参加", width="stretch",
               type="primary" if primary else "secondary", suffix="_attend")
         actions.pop(joining)
     actions["取消报名"] = "取消报名"
@@ -870,7 +870,7 @@ def _meet(club, who, data, demo, *, revision=None):
     q, active = e["queue"], e["status"] == "进行中"
     judge = e["judge"] == who.name
     size = e.get("size", 12)
-    layout = club_seating.Seating.from_event(e)
+    layout = club_meeting.Seating.from_event(e)
     mine = eid in data["created_events"]
     mode = e.get("mode", "paper")
     auto = mode == "auto"
@@ -905,7 +905,7 @@ def _meet(club, who, data, demo, *, revision=None):
     cards = "实体牌" if mode == "paper" else "电子牌"
     # A proposed substitute does not change the number of confirmed signups.
     updated = ss.pop("club_updated_event", None) == eid
-    lead = club_seating.next_step(active, can_start, mine or data["can_organize"], count, size, confirming)
+    lead = club_meeting.next_step(active, can_start, mine or data["can_organize"], count, size, confirming)
 
     def share():
         _share(e, demo, data, eid=group["games"][0] if group else eid, number=number,

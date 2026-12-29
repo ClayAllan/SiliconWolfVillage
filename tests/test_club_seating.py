@@ -5,7 +5,8 @@ from unittest import TestCase
 
 from service.club_table import table_action, table_view
 from ui import club_ui
-from ui.club_seating import Seating, next_step, rows, seats_for
+from ui.club_meeting import Seating, next_step
+from ui.club_seating import rows, seats_for
 
 
 class MeetingSeatingTests(TestCase):
@@ -20,6 +21,21 @@ class MeetingSeatingTests(TestCase):
         self.assertEqual(chart.count('role="listitem"'), 1)
         self.assertNotIn("空位", chart)
         self.assertEqual(queue.personal_status("甲", "已报名 · 正选第 1 位"), "已报名 · 等待排座")
+
+    def test_rolling_update_accepts_the_previous_seating_module(self):
+        # An already-imported layout 3 worker has the old seating module.
+        from importlib.util import module_from_spec, spec_from_file_location
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        old = SimpleNamespace(rows=rows, seats_for=seats_for, Seating=object)
+        spec = spec_from_file_location("ui.club_rollout_view", club_ui.__file__)
+        current = module_from_spec(spec)
+        with patch("ui.club_seating", old):
+            spec.loader.exec_module(current)
+            self.assertIs(current.club_seating, old)
+            self.assertIs(current.club_meeting.Seating, Seating)
+            self.assertIs(current.club_meeting.next_step, next_step)
 
     def test_mirrored_numbers_include_odd_middle_once(self):
         for size in range(8, 13):

@@ -159,11 +159,11 @@ def exercise(page, url, folder):
     click("确认调整")
     check("活动已取消")
     check("加入候补")
-    # Keep the change panel open as the previous status notice disappears.
+    # The direct action must belong to the new tentative state.
     page.set_viewport_size({"width": 320, "height": 760})
     click("先待定")
     check("已标记待定")
-    click("加入候补")
+    click("确认加入候补")
     check("模拟青禾临时退出")
     click("我的")
     check("我的账号")
