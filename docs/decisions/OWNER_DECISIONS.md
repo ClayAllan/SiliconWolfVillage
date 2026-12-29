@@ -244,6 +244,12 @@
 - **Compatibility:** Extend V2 incrementally, preserve schema 3 records and legacy spellings, use schema 4 for new profile-aware archives, and aggregate by ID. Deploy compatible readers before enabling new writes. The initial V1 migration must never be repeated.
 - **Limits:** No change to rules, live secret retention, AI play, private role visibility or paid services. No production data modification, secret change or application restart is authorized by this development decision.
 
+### DEC-028 — One reboot for the club profile reader
+
+- **State:** APPROVED AND USED on 2026-12-29 Beijing time.
+- **Decision:** The Owner explicitly permitted a Streamlit restart for the delayed profile release. The preflight found no locked club game. After one restart the [hosted anonymous checks](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) passed.
+- **Limits:** No standing restart permission, production data modification, profile enablement or secret change.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:
