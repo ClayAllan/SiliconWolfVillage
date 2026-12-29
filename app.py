@@ -25,8 +25,15 @@ if "remote" in st.query_params.get_all("play"):
 
 if "club" in st.query_params.get_all("play"):
     st.set_page_config(page_title="线下约局 · 硅基狼村", page_icon="🌙", layout="centered")
-    from ui.club_ui import render_club
-    render_club()
+    from ui import club_ui
+    if not hasattr(club_ui, "RolloutStore"):
+        # A rolling deployment can leave an older module in this worker. Avoid
+        # mutating its globals while another session is rendering a table.
+        importlib.invalidate_caches()
+        spec = spec_from_file_location("ui.club_rollout_view", Path(__file__).parent / "ui" / "club_ui.py")
+        club_ui = module_from_spec(spec)
+        spec.loader.exec_module(club_ui)
+    club_ui.render_club()
     st.stop()
 
 from engine import config

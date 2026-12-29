@@ -250,6 +250,12 @@
 - **Decision:** The Owner explicitly permitted a Streamlit restart for the delayed profile release. The preflight found no locked club game. After one restart the [hosted anonymous checks](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) passed.
 - **Limits:** No standing restart permission, production data modification, profile enablement or secret change.
 
+### DEC-029 — Enable club member profiles in stages
+
+- **State:** APPROVED on 2026-12-29 Beijing time.
+- **Decision:** The Owner authorized direct completion of the production rollout when offered a separate private setting or a hosted configuration change. Use the private non-secret setting for this release, with a protected backup and checks at each stage.
+- **Scope:** Existing V2 snapshots, avatars, member nicknames and owner management under DEC-027. Preserve existing credentials, accounts, reports, rules and permissions. No standing authorization for future changes, restarts or data restoration. See [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667).
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:
