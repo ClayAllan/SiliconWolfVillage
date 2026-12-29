@@ -142,8 +142,7 @@ class ProfileArchives(TestCase):
         self.assertEqual(old["蓝桉"], old_choice)
         second = self.club.next_game(self.host, self.gid,
                                      previous=self.club.view(self.host)["gatherings"][self.gid])
-        with patch("service.club_profiles.default_avatar", return_value=NEUTRAL_AVATAR):
-            attempt = self.lock(second)
+        attempt = self.lock(second)
         current = self.store.raw_snapshot()[1]
         self.assertEqual(encode(decode(current), current), (current, {}))
         frozen = snapshot_cards(self.store.read(), second)

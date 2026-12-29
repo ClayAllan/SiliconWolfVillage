@@ -46,6 +46,14 @@ function avatarBook({sheets = {}, tiles = {}}) {
     if (!id) return;
     const source = cell(id);
     target.dataset.avatarState = "fallback";
+    if (id === "neutral") {
+      // Keep a neutral occupant distinct from a vacant seat even offline.
+      target.dataset.avatar = id;
+      target.style.backgroundColor = "#516c7c";
+      target.style.backgroundSize = "cover";
+      target.style.backgroundImage = "radial-gradient(circle at 50% 35%,#e2ebef 21%,transparent 22%)," +
+        "radial-gradient(ellipse 36% 36% at 50% 95%,#e2ebef 97%,transparent 100%)";
+    }
     if (!source) return;
     target.dataset.avatar = id;
     source.loaded.then(image => {

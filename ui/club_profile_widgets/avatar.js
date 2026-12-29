@@ -28,10 +28,12 @@ export default function ({parentElement, data, setStateValue, key}) {
     if (!data.sheets[group]) return null;
     if (!cache.has(group)) {
       const src = new URL(data.sheets[group].replace(/^\/media\//, "./media/"), document.baseURI).href;
+      if (new URL(src).origin !== new URL(document.baseURI).origin) return null;
       const image = new Image();
       image.src = src;
       cache.set(group, image.decode().then(() =>
-        image.naturalWidth === 512 && image.naturalHeight === 384 ? src : null
+        (group === "neutral" ? image.naturalWidth === 128 && image.naturalHeight === 128 :
+          image.naturalWidth === 512 && image.naturalHeight === 384) ? src : null
       ).catch(() => null));
     }
     return cache.get(group);
@@ -40,13 +42,17 @@ export default function ({parentElement, data, setStateValue, key}) {
     const [group, ordinal] = id.split("_");
     const index = Number(ordinal) - 1;
     el.dataset.avatar = id;
-    el.textContent = data.catalog[id].slice(-1);
-    el.style.backgroundImage = "none";
+    el.classList.add("ca-fallback");
+    el.style.backgroundImage = "";
+    el.style.backgroundSize = "";
+    el.style.backgroundPosition = "";
     const src = await load(group);
     if (el.dataset.avatar !== id || !src) return;
-    el.textContent = "";
+    el.classList.remove("ca-fallback");
     el.style.backgroundImage = "url(" + JSON.stringify(src) + ")";
-    el.style.backgroundPosition = ((index % 4) * 100 / 3) + "% " + (Math.floor(index / 4) * 50) + "%";
+    el.style.backgroundSize = group === "neutral" ? "cover" : "400% 300%";
+    el.style.backgroundPosition = group === "neutral" ? "center" :
+      ((index % 4) * 100 / 3) + "% " + (Math.floor(index / 4) * 50) + "%";
   }
   const head = node(root, "div", "ca-head");
   const preview = node(head, "span", "ca-face");
@@ -58,8 +64,9 @@ export default function ({parentElement, data, setStateValue, key}) {
   function update() {
     const id = selected || data.defaultId;
     paint(preview, id);
-    caption.textContent = data.catalog[id] + (!selected ? " · 默认" : id === data.current ? " · 当前" : " · 待保存");
-    for (const btn of grid.children) btn.setAttribute("aria-pressed", btn.dataset.id === id);
+    const label = selected ? data.catalog[id] : "默认头像";
+    caption.textContent = label + (selected === data.current ? "" : " · 待保存");
+    for (const btn of grid.children) btn.setAttribute("aria-pressed", btn.dataset.id === selected);
   }
   function select(id) {
     selected = id;
@@ -77,16 +84,13 @@ export default function ({parentElement, data, setStateValue, key}) {
       const face = node(btn, "span", "ca-face");
       face.setAttribute("aria-hidden", "true");
       paint(face, id);
-      node(btn, "span", "ca-text", name);
+      btn.title = name;
     }
     update();
   }
   for (const [group, name] of Object.entries(groups)) {
     button(tabs, name, () => show(group)).dataset.group = group;
   }
-  button(root, "恢复默认头像", () => {
-    select("");
-    show(data.defaultId.split("_")[0]);
-  }).className = "ca-reset";
-  show(selected.split("_")[0]);
+  button(root, "恢复默认头像", () => select("")).className = "ca-reset";
+  show(selected ? selected.split("_")[0] : "forest");
 }

@@ -44,6 +44,10 @@ def _demo(mode, size=12, election=True, practice=None, board=None):
     seed["members"] = {p.name: sha256(p.key.encode()).hexdigest() for p in people}
     club = MeetingClub(MemoryStore(seed), secrets.token_urlsafe(32), owner.key,
                 features={"snapshots", "avatars", "profiles", "admin"})
+    # A handful of demo members have chosen artwork. Leave the viewer,
+    # judge and other unedited accounts on the same neutral default as live.
+    for person, image in zip(people[1:4], ("forest_01", "traveler_04", "fantasy_02"), strict=True):
+        club.edit_profile(person, revision=0, operation_id=secrets.token_hex(16), avatar_id=image)
     if mode == "paper":
         eid = club.create(owner, f"{_next_day()} 18:30", "青松桌游社 · 二号厅",
                           size=size, election=election, board=board)
@@ -1490,7 +1494,7 @@ def _inside(club, who, demo, *, locator=None):
             st.caption("仅在本机生效。每次开局请在实际播报设备上手动开启语音。")
             render_preferences()
             return
-        if ss.get("club_personal_panel") == "edit" and data.get("ids"):
+        if ss.get("club_personal_panel") in ("edit", "avatar") and data.get("ids"):
             personal.edit(club, who, data, demo)
             return
         personal.overview(data, who)

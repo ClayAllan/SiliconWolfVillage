@@ -12,7 +12,10 @@ import streamlit.components.v2 as components
 
 from engine.club_boards import WOLF_ROLES
 from service.club_reports import statistics
-from ui.club_avatars import CATALOG, avatar_html, sheets
+from ui.club_avatars import CATALOG, _url as _asset_url, avatar_html, sheets
+
+NEUTRAL_AVATAR_WRITER = 1
+_WIDGETS = Path(__file__).with_name("club_profile_widgets")
 
 
 def label(data, login):
@@ -117,12 +120,34 @@ def _metrics(player):
     ) + "</div>"
 
 
+def _portrait_url(avatar_id):
+    """Use the same public media registration path as the staged reader."""
+    path = "large/" + avatar_id + ".webp" if avatar_id in CATALOG else "club_neutral.svg"
+    return _asset_url(path)
+
+
 def overview(data, who):
     card = data.get("cards", {}).get(who.name)
     role = "活动代管员" if data["can_organize"] else "普通成员"
-    st.html(f'<section class="c-profile">{face(card, 80)}<div><small>我的账号</small>'
-            f'<h2>{escape(label(data, who.name))}</h2><span>{role}</span></div></section>')
-    if {"avatars", "profiles"} & set(data.get("features", ())):
+    features = data.get("features", ())
+    if "avatars" in features and card:
+        # Use a native button for both the image and its label. No fragment
+        # navigation, URL parameter or login identifier is needed.
+        hero = components.component(
+            "club_profile_portrait", isolate_styles=False,
+            html=('<section class="c-profile"><button type="button" aria-label="换头像">'
+                  '<span class="c-avatar" role="img"></span><span>换头像</span></button>'
+                  '<div><small>我的账号</small><h2></h2><span></span></div></section>'),
+            js=(_WIDGETS / "portrait.js").read_text(encoding="utf-8"),
+        )
+        image = card["avatar_id"]
+        hero(key="club_change_photo", on_open_change=lambda: open_panel("avatar"),
+             data=dict(nickname=card["nickname"], role=role, image=_portrait_url(image),
+                       label=CATALOG.get(image, "默认头像")))
+    else:
+        st.html(f'<section class="c-profile">{face(card, 80)}<div><small>我的账号</small>'
+                f'<h2>{escape(label(data, who.name))}</h2><span>{role}</span></div></section>')
+    if "profiles" in features and not st.session_state.get("club_active_example"):
         st.button("编辑资料", key="club_open_edit", width="stretch", on_click=open_panel, args=("edit",))
     player = _score(data, who)
     if not player:
@@ -182,16 +207,15 @@ def _notice(message):
 
 
 def _avatars(club, who, profile, member_scope):
-    folder = Path(__file__).with_name("club_profile_widgets")
     picker = components.component(
-        "club_avatar_picker", html='<section class="ca-picker"></section>',
-        css=(folder / "avatar.css").read_text(encoding="utf-8"),
-        js=(folder / "avatar.js").read_text(encoding="utf-8"),
+        "club_neutral_picker", html='<section class="ca-picker"></section>',
+        css=(_WIDGETS / "avatar.css").read_text(encoding="utf-8"),
+        js=(_WIDGETS / "avatar.js").read_text(encoding="utf-8"),
     )
     revision = profile["profile_revision"]
-    current = profile["avatar_id"]
+    current = profile["avatar_id"] if profile["avatar_id"] in CATALOG else ""
     payload = dict(current=current, catalog=CATALOG, sheets=sheets(), defaultId=profile["default_avatar_id"])
-    with st.form(f"club_avatar_form_{member_scope}_{revision}"):
+    with st.form(f"club_avatar_form_{member_scope}_{revision}", border=False, enter_to_submit=False):
         value = picker(key=f"club_avatar_{member_scope}_{revision}", data=json.dumps(payload, ensure_ascii=False).encode(),
                        default={"selection": current}, on_selection_change=lambda: None)
         if st.form_submit_button("保存头像", type="primary", disabled=profile["locked"], width="stretch"):
@@ -203,7 +227,10 @@ def _avatars(club, who, profile, member_scope):
 
 
 def edit(club, who, data, demo):
-    st.button("返回个人中心", key="club_back_to_me", on_click=open_panel, icon=":material/arrow_back:")
+    avatar = st.session_state.get("club_personal_panel") == "avatar" and "avatars" in data["features"]
+    with st.container(horizontal=True, vertical_alignment="center", key="club_profile_heading"):
+        st.subheader("换头像" if avatar else "修改昵称")
+        st.button("返回个人中心", key="club_back_to_me", on_click=open_panel, type="tertiary")
     profile = club.profile(who)
     member_scope = scope(data, [who.name])
     if profile["locked"]:
@@ -213,13 +240,12 @@ def edit(club, who, data, demo):
                 st.text(event["place"])
                 st.button(f'返回约局 · {event["when"]}', key="club_locked_" + gid,
                           on_click=_jump, args=("约局", gid), width="stretch")
-    if "avatars" in data["features"]:
-        st.subheader("选择头像")
+    if avatar:
+        _avatars(club, who, profile, member_scope)
         if demo:
             st.caption("仅更改当前示例中的头像，退出体验后清除。")
-        _avatars(club, who, profile, member_scope)
+        return
     if not demo and "profiles" in data["features"]:
-        st.subheader("修改昵称")
         cooling = _cooldown(profile)
         st.caption("昵称对群友可见，修改后 7 天内显示「近期改名」。登录账号保持不变。")
         st.caption("请避免使用容易混淆的字符，如字母 O 和数字 0、大写 I 和小写 l。")

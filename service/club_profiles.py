@@ -4,10 +4,11 @@ import re
 import time
 import unicodedata
 
-from service.club_avatar_ids import AVATARS, legacy_default_avatar, valid_avatar
+from service.club_avatar_ids import AVATARS, NEUTRAL_AVATAR, legacy_default_avatar, valid_avatar
 from service.club_reports import validate_name
 from storage.club_store import ClubStoreError
 
+NEUTRAL_AVATAR_WRITER = 1
 WEEK = 7 * 86400
 HOLD = 30 * 86400
 RETENTION = 90 * 86400
@@ -42,7 +43,11 @@ def feature_set(features):
 
 
 def default_avatar(mid):
-    return legacy_default_avatar(mid)
+    # During a rolling update an older reader cannot consume a new identifier.
+    from service import club_codec
+    if getattr(club_codec, "NEUTRAL_AVATAR_READER", 0) != 1:
+        return legacy_default_avatar(mid)
+    return NEUTRAL_AVATAR
 
 
 def key(name):
