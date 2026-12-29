@@ -23,10 +23,10 @@ if "remote" in st.query_params.get_all("play"):
     render_remote()
     st.stop()
 
-if "club" in st.query_params.get_all("play"):
+if "club" in st.query_params.get_all("play") or "event" in st.query_params:
     st.set_page_config(page_title="线下约局 · 硅基狼村", page_icon="🌙", layout="centered")
     from ui import club_ui
-    if not hasattr(club_ui, "club_signup"):
+    if not hasattr(club_ui, "event_locator"):
         # A rolling deployment can leave an older module in this worker. Avoid
         # mutating its globals while another session is rendering a table.
         importlib.invalidate_caches()

@@ -2,11 +2,13 @@
 
 > Snapshot date: 2026-12-29 (UTC and Beijing)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `f23d20a6715f3ade8deea1ceda55262be334de01`
+> Main SHA at snapshot: `62b4c579b69c0a940784b534c171aea6c9e06504`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
+
+- [#138](https://github.com/ClayAllan/SiliconWolfVillage/pull/138) merged at `62b4c579b69c0a940784b534c171aea6c9e06504`. Codex reviewed `581143e4d96c9322cb3f176f37494ca1a34fe0ee`. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52476486458), [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52477535264) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52477934420) passed. Anonymous Chrome verified the signup-review marker, full registration controls, waitlisting and promotion in the paper example without a restart.
 
 - [#104 gathering upgrade](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8178513350) under DEC-030 starts with signup review, then authenticated links and private table checks. Preserve the full rollout. Recheck for locked games before merging and verify the actual club page after automatic deployment. No manual restart.
 

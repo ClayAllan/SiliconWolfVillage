@@ -11,6 +11,7 @@ import streamlit as st
 
 from engine.club_boards import MECHANICAL, board_name, roles_for
 from ui.club_rules import board_label as _board_label, field_guide, opening_summary, practice_request, rules_button
+from ui.club_links import event_locator, latest_game, parse_entry
 from ui.club_picker import pick_board
 from service import club_signup
 from service.club import BOARD, MODES, Club, Identity, empty_v2, rotation, signup_status
@@ -370,8 +371,10 @@ def _entry(club):
         stage = club.store.stage if remote else stage_for(club.features)
         source = "store" if remote else "override"
         release += f' data-profile-source="{source}" data-profile-stage="{stage}"'
-    st.html(f'<div class="c-welcome"{release} data-profile-reader="1" data-profile-rollout="1" data-signup-review="1">'
+    st.html(f'<div class="c-welcome" data-club-links="1"{release} data-profile-reader="1" data-profile-rollout="1" data-signup-review="1">'
             '<b>周末，一起玩狼人杀</b><span>约局报名 · 查看战绩</span></div>')
+    if "event" in st.query_params:
+        st.caption("登录或注册后查看分享的活动。")
     if club is None:
         st.info("正式报名尚未启用。可查看示例或下载空白法官助手。")
     else:
@@ -512,7 +515,13 @@ def _choose(data, statuses, key):
     selected = ss.get(saved)
     if selected not in ids:
         group = series_ui.gathering(data, selected)
-        selected = group["games"][-1] if group and group["games"][-1] in ids else ids[0]
+        if group and group["games"][-1] in ids:
+            selected = group["games"][-1]
+        elif key == "meet" and ss.get("club_link"):
+            # Never turn a stale link or a cancelled selection into another signup.
+            return None
+        else:
+            selected = ids[0]
     if len(ids) > 1 and not (key == "meet" and ss.get("club_hosting") == selected):
         labels = {eid: label(eid) for eid in ids}
         widget = f"club_pick_{key}_" + _snapshot(list(labels.items()))
@@ -743,7 +752,7 @@ def _personal_status(who, eid, event):
     return "已报名 · " + status if status.startswith("正选") else status.replace("暂定", "待定")
 
 
-def _share(event, demo, data, *, number=1, updated=False):
+def _share(event, demo, data, *, eid, number=1, updated=False):
     capacity = event.get("size", 12)
     size = min(len(event["queue"]), capacity)
     vacancy = f"还差 {capacity-size} 人" if size < capacity else "已满员，可候补"
@@ -760,9 +769,29 @@ def _share(event, demo, data, *, number=1, updated=False):
             + f"🐺 {_when(event)} · {game}{board_name(capacity, event.get('board'))} · {race} · {MODES[mode]}\n"
             f"{event['place']}\n已报 {size}/{capacity}，{vacancy}，{host}\n"
             "报名、候补和取消都用这个链接。首次注册请用群里分享的邀请码。\n"
-            + ("【示例 · 不对外招募】" if demo else CLUB_URL),
+            + ("【示例 · 不对外招募】" if demo else CLUB_URL + "&event=" + event_locator(eid)),
             language=None, wrap_lines=True,
         )
+
+
+def _unavailable(data, eid):
+    # Several games may have elapsed while the old page was asleep.
+    if group := series_ui.gathering(data, eid):
+        eid = group["games"][-1]
+    event = data["events"].get(eid)
+    if event:
+        number = series_ui.number(data, eid)
+        if event["status"] == "已取消" and number == 1:
+            st.info("本次活动已取消 · 第 1 局")
+        else:
+            status = "已取消" if event["status"] == "已取消" else "已归档"
+            st.info(f"本次活动已结束 · 第 {number} 局{status}")
+        st.text(f"{_when(event)} · {event['place']}")
+    else:
+        st.warning("分享的活动不可用，请向发起人核对链接。")
+    if st.button("查看其他活动", key="club_browse"):
+        st.query_params.from_dict({"play": "club"})
+        st.rerun()
 
 
 def _meet(club, who, data, demo):
@@ -786,6 +815,9 @@ def _meet(club, who, data, demo):
     eid = _choose(data, ["报名中", "进行中"], "meet")
     if not eid:
         ss.pop("club_hosting", None)
+        if not demo and ss.get("club_link"):
+            _unavailable(data, ss.get("club_last_meet"))
+            return
         st.info("还没有活动，来约一局吧。")
         _publish(club, who, expanded=True)
         return
@@ -903,7 +935,8 @@ def _meet(club, who, data, demo):
             if st.button("模拟青禾临时退出", key="club_drop"):
                 club.signup(ss.club_examples[ss.club_active_example][1]["青禾"], eid, "取消报名")
                 _notice("已模拟退出，候补按顺序递补。")
-        _share(e, demo, data, number=number, updated=ss.pop("club_updated_event", None) == eid)
+        _share(e, demo, data, eid=group["games"][0] if group else eid, number=number,
+               updated=ss.pop("club_updated_event", None) == eid)
     if not active and (data["can_organize"] or mine):
         _manage_event(club, who, eid, e, ongoing=number > 1)
         if number > 1 and data.get("multi"):
@@ -1297,12 +1330,22 @@ def _leave_table():
     st.session_state.pop("club_result", None)
 
 
-def _inside(club, who, demo):
+def _inside(club, who, demo, *, locator=None):
     ss = st.session_state
+    # Consume a link once, after authentication. Later reruns follow the member's
+    # own navigation, even if the original URL still appears in the address bar.
+    arrived = locator and locator != ss.get("club_link")
+    if arrived:
+        _leave_table()
+        for key in ("club_menu", "club_owner_menu", "club_notice", "club_updated_event"):
+            ss.pop(key, None)
+        for key in list(ss):
+            if key.startswith("club_pick_meet_"):
+                ss.pop(key, None)
     # Consume once before any read can fail. Refresh never retries a write.
     ss.pop("club_review_signup", None)
     clicked = ss.pop("club_clicked_signup", None)
-    if clicked and ss.get(clicked[0]):
+    if not arrived and clicked and ss.get(clicked[0]):
         try:
             _submit_signup(club, who, clicked[1])
         except PermissionError:
@@ -1334,6 +1377,9 @@ def _inside(club, who, demo):
         if who.name and not demo:
             st.button("退出", on_click=_reset, key="club_expired")
         raise
+    if arrived:
+        ss.club_last_meet = latest_game(data, locator)
+        ss.club_link = locator
     if not hosting and not demo:
         title = personal.label(data, who.name) if who.name else "群主管理"
         header.html('<div class="c-name">' + escape(title) + "</div>")
@@ -1392,7 +1438,10 @@ def render_club():
         '<a href="?" target="_self">返回大厅 ↗</a></div>',
         unsafe_allow_html=True,
     )
-    if st.query_params.get_all("play") != ["club"] or set(st.query_params) != {"play"}:
+    try:
+        locator = parse_entry(st.query_params)
+    except ValueError:
+        ss.pop("club_clicked_signup", None)
         st.error("入口参数无效，请从大厅重新进入。")
         return
     try:
@@ -1401,6 +1450,10 @@ def render_club():
             club = ss.club_examples[ss.club_active_example][0] if demo else _configured()
             _public_table(club, who, eid, rid, demo)
             return
+        if locator is None:
+            ss.pop("club_link", None)
+        elif "club_identity" in ss and locator != ss.get("club_link"):
+            ss.pop("club_library", None)
         if ss.get("club_library") and "club_examples" not in ss:
             signed_in = "club_identity" in ss
             if st.button("返回我的" if signed_in else "返回约局", icon=":material/arrow_back:", key="club_book_back"):
@@ -1423,7 +1476,7 @@ def render_club():
             if club is None or "club_identity" not in ss:
                 _entry(club)
             else:
-                _inside(club, ss.club_identity, False)
+                _inside(club, ss.club_identity, False, locator=locator)
     except (ValueError, PermissionError, ClubStoreError) as exc:
         st.warning(str(exc))
     except Exception:
