@@ -33,6 +33,11 @@ _MECHANICAL_NIGHT = {
     "hunter": ("猎人", 10, "通灵师请闭眼。猎人请睁眼，查看开枪状态。"),
     "mechanic_gun": ("机械狼", 10, "猎人请闭眼。机械狼请睁眼，确认开枪状态。"),
 }
+_NIGHT_PHASES = {
+    "守卫": "guard", "狼人": "wolf", "普狼": "wolf", "机械狼": "mechanic",
+    "女巫": "witch", "预言家": "seer", "通灵师": "medium", "猎人验枪": "hunter",
+    "机械狼验枪": "mechanic_gun",
+}
 _ELECTION = {"join", "election_speech", "withdraw", "election_pk"}
 _DISCUSSION = {"order", "speech", "recommend", "exile_pk"}
 _BALLOTS = {"election_vote", "election_runoff", "vote", "exile_runoff"}
@@ -102,7 +107,11 @@ class Referee:
         # The pack is a visibility/action group. Victory uses the actual camp.
         g.wolves = [s for s in self._seats if roles[s-1] == "狼人"]
         self._mechanic = g.roles.get(g.role_seats.get("机械狼"))
-        self._night_roles = _MECHANICAL_NIGHT if self._mechanic else _NIGHT
+        cues = _MECHANICAL_NIGHT if self._mechanic else _NIGHT
+        self._night_roles = {}
+        for step in rules.night_order:
+            phase = _NIGHT_PHASES[step]
+            self._night_roles[phase] = cues[phase]
         self._seer = g.role_seats["通灵师" if self._mechanic else "预言家"]
         g.published_alive = dict.fromkeys(self._seats, True)
         self.timeline = []
@@ -167,7 +176,7 @@ class Referee:
         g.day += 1
         g.night = {}
         self._deaths = {}
-        self._night_step("guard" if "守卫" in g.role_seats else "wolf", now)
+        self._night_step(next(iter(self._night_roles)), now)
 
     def _night_step(self, phase, now):
         g = self._game
@@ -736,6 +745,10 @@ class Referee:
             self._speeches("last_words", [seat], now)
 
     def _death_window(self, now):
+        if "猎人" not in self._game.role_seats:
+            # No gun exists on this public deck, even before any deaths.
+            self._finish_deaths(now)
+            return
         # Always show the same neutral phase, even for non-hunters and poisoned
         # hunters. Not shooting never publishes the dying player's identity.
         deaths = {self._exiled: "vote"} if self._exiled else self._deaths
@@ -765,6 +778,9 @@ class Referee:
         if self._pending_guns or (target and self._mechanic):
             self._next_gun(now)
             return
+        self._finish_deaths(now)
+
+    def _finish_deaths(self, now):
         words = sorted(s for s in self._deaths if s != self._last_wolf)
         if not self._exiled and self._game.day == 1 and words:
             self._speeches("last_words", words, now)
