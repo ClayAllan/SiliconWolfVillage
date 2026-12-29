@@ -405,15 +405,25 @@ function mount(root) {
   });
   function visibility() {
     if (document.hidden) stop();
-    else if (enabled) {
-      // A phone may have stopped polling for an entire night. Never announce
-      // the cached role on wake. Wait for a fresh server-side projection.
+    else if (trigger) {
+      // Even a muted device can replay a cue manually. Never offer a cached
+      // instruction on wake. Wait for a fresh server-side projection.
       syncing = true;
       refresh();
       trigger("sync", true);
     }
   }
+  function offline() {
+    stop();
+    syncing = true;
+    refresh();
+  }
   document.addEventListener("visibilitychange", visibility);
+  // The stand-alone paper judge still works offline using its local state.
+  if (root.id !== "judge-audio") {
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", visibility);
+  }
   function update(next, setTriggerValue) {
     trigger = setTriggerValue;
     const resumed = syncing && data && next.sync !== data.sync;
@@ -451,6 +461,8 @@ function mount(root) {
     disposed = true;
     stop();
     document.removeEventListener("visibilitychange", visibility);
+    window.removeEventListener("offline", offline);
+    window.removeEventListener("online", visibility);
     ctx?.close().catch(() => {});
   }
   return {update, destroy};

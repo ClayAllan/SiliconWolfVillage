@@ -1,16 +1,19 @@
 """Only the frozen public cards may accompany a projected hand or a judge seed."""
 from hashlib import sha256
 import json
+from pathlib import Path
+from runpy import run_path
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
 from engine.club_boards import roles_for
 from service.club import Club, Identity, empty_v2
-from service.club_table import judge_seed, table_action, table_view
+from service.club_preflight import table_view
+from service.club_table import judge_seed, table_action
 from storage.club_store import MemoryStore
 from ui.club_component import _judge_source, judge_html
-from ui.club_table import _hand, render_preferences
+from ui.club_table import _hand, _table_contents, render_preferences
 
 
 class PortraitProjection(TestCase):
@@ -80,6 +83,91 @@ class PortraitProjection(TestCase):
                 online = _judge_source(seed, offline=False)
             self.assertIn("./media/test.webp", online)
             self.assertNotIn("data:image/webp;base64,AAAA", online)
+
+    def test_preflight_uses_frozen_names_and_tracks_swaps_until_all_cards_confirmed(self):
+        def projection(member, public=False):
+            view = table_view(self.club, member, self.gid, self.rid, public=public)
+            with patch("ui.club_table._widget") as widget, patch("ui.club_avatars.sheets", return_value={}):
+                widget.return_value.return_value = SimpleNamespace(move=None)
+                _hand(view, "test", None, public, member in self.people, False)
+                data = widget.return_value.call_args.kwargs["data"]
+            self.assertNotIn("登录", json.dumps(data, ensure_ascii=False))
+            self.assertEqual(data.get("preflight"), view.get("preflight"))
+            return data
+
+        creator, other = self.people[:2]
+        for seat, p in enumerate(self.people[:-1], 1):
+            self.act(p, "seat", seat)
+        for p in self.people[2:-1]:
+            self.act(p, "ready")
+        # A creator on a human-judged table is not the judge. Even the
+        # serialized component data must omit the missing player's name.
+        for member, public in [(creator, False), (other, False), (self.judge, True)]:
+            data = projection(member, public)
+            self.assertNotIn("preflight", data)
+            self.assertNotIn("星光7", str(data))
+        self.assertEqual(projection(self.judge)["preflight"], {"unseated": ["星光7"], "unready": [1, 2]})
+        token = table_view(self.club, creator, self.gid, self.rid)["token"]
+        self.act(creator, "swap", 2)
+        self.act(other, "swap", 1)
+        with self.assertRaises(ValueError):
+            table_action(self.club, creator, self.gid, self.rid, token, "ready")
+        self.act(creator, "ready")
+        data = projection(self.judge)
+        self.assertEqual(data["preflight"], {"unseated": ["星光7"], "unready": [1]})
+        self.assertEqual(data["seats"][0]["name"], "星光1")
+        self.assertEqual(data["seats"][0]["avatar"], data["seats"][1]["avatar"])
+        self.act(self.people[-1], "seat", 8)
+        self.act(other, "ready")
+        self.assertEqual(projection(self.judge)["preflight"], {"unseated": [], "unready": [8]})
+        with patch("service.club_table._deal", return_value=list(roles_for(8))):
+            self.act(self.people[-1], "ready")
+        for p in self.people[:-1]:
+            self.act(p, "read")
+        self.assertEqual(projection(self.judge)["preflight"], {"unread": [8]})
+        self.assertNotIn("preflight", projection(self.judge, True))
+        self.assertNotIn("preflight", projection(creator))
+        self.act(self.people[-1], "read")
+        self.assertNotIn("preflight", projection(self.judge))
+        self.act(self.judge, "pause")
+        self.assertNotIn("preflight", projection(self.judge))
+
+    def test_recovery_messages_distinguish_authentication_sync_and_lost_deal(self):
+        from storage.club_store import ClubStoreError
+
+        def message(who, public=False):
+            with patch("ui.club_table.st.warning") as warn, patch("ui.club_table._widget") as widget:
+                _table_contents(self.club, who, self.gid, {"round_id": self.rid, "mode": "digital"},
+                                False, public, False)
+                widget.assert_not_called()
+                return warn.call_args.args[0]
+
+        self.assertIn("原账号重新登录", message(Identity(self.people[1].name, "invalid")))
+        self.assertIn("无法查看本场", message(self.people[1], True))
+        with patch.object(self.club.tables, "read", side_effect=ClubStoreError("unavailable")):
+            self.assertIn("等待同步", message(self.judge))
+        self.club.tables.drop(self.gid)
+        self.assertIn("确认作废重开", message(self.judge))
+        self.assertEqual(self.club.store.read()["events"][self.gid]["status"], "进行中")
+
+    def test_rolling_worker_keeps_the_original_runtime_and_widget_registration(self):
+        import ui
+        from service import club_table
+        from ui import club_desk
+
+        old_ui = SimpleNamespace(render_table=object())
+        table = self.club.tables.tables[self.gid]
+        with patch.object(ui, "club_table", old_ui):
+            updated = run_path(str(Path(club_desk.__file__)))["club_table"]
+            self.assertIs(ui.club_table, old_ui)
+        self.assertIs(updated.table_action, club_table.table_action)
+        self.assertIs(self.club.tables.tables[self.gid], table)
+        self.assertIn("preflight", updated.table_view(self.club, self.judge, self.gid, self.rid))
+        with patch.object(updated.components, "component") as component:
+            for name in ("hand", "voice"):
+                self.assertIs(updated._registered_widget(name, None), updated._registered_widget(name, None))
+                self.assertEqual(component.call_args.args[0], "club_ready_" + name)
+            self.assertEqual(component.call_count, 2)
 
     def test_no_profile_or_account_in_device_settings(self):
         with patch("ui.club_table._widget") as widget:

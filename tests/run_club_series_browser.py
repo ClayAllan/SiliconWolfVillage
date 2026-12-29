@@ -82,7 +82,7 @@ def exercise(page, url, folder):
     check("已随机排列本局座位")
     check("本局建议座次")
     choose("切换模拟视角", "真人法官 · 阿岚")
-    click("让出法官席，改当玩家")
+    click("让出法官席，加入候补")
     check("候补第 1 位")
     choose("切换模拟视角", "青禾")
     check("已报名 · 正选第 1 位")

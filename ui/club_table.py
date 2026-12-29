@@ -11,7 +11,8 @@ import streamlit.components.v2 as components
 from streamlit import runtime
 
 from engine.club_boards import MECHANICAL, board_name
-from service.club_table import demo_focus, table_action, table_view
+from service.club_preflight import TableLoginRequired, table_view
+from service.club_table import demo_focus, table_action
 from storage.club_store import ClubStoreError, MemoryStore
 from ui.club_portraits import portrait_css
 from ui.club_voice import public_cue, sound_bank
@@ -37,7 +38,8 @@ def _registered_widget(name, _runtime):
     if name == "hand":
         script += "\n" + (ASSETS / "avatars.js").read_text(encoding="utf-8")
     component = components.component(
-        "club_" + name,
+        # A previous worker may still have the old widget definitions registered.
+        "club_ready_" + name,
         html='<div class="table-widget"></div>',
         css=(ASSETS / "widgets.css").read_text(encoding="utf-8")
         + (stylesheet() + _seats_css() if name == "hand" else (ASSETS / "voice.css").read_text(encoding="utf-8")),
@@ -153,6 +155,7 @@ def _hand(view, key, submit, public, can_sit, demo):
     if view.get("avatars") and not view.get("archived"):
         from ui.club_avatars import sheets as avatar_sheets
         sheets = avatar_sheets()
+    preflight = not public and view["controller"] and stage["stage"] in ("seating", "cards")
     result = _widget("hand")(
         key=key + "_hand",
         data={
@@ -164,13 +167,14 @@ def _hand(view, key, submit, public, can_sit, demo):
             "notes": game.get("notes", []), "marks": game.get("marks", {}),
             "result": game.get("result"), "roleInfo": game.get("role_info"),
             "rest": rest,
+            **({"preflight": view["preflight"]} if preflight and "preflight" in view else {}),
             "seats": [] if view.get("archived") else _seat_rows(view, demo=demo),
             "sheets": sheets,
             "submitted": bool(game.get("submitted")), "canSit": sitting, "ready": ready,
             "swap": view.get("swap"), "confirmed": view["ready"],
             "automatic": view["mode"] == "auto", "board": view.get("board"),
         },
-        on_move_change=lambda: None,
+        on_move_change=lambda: None, on_wake_change=_sync_hand,
     )
     move = result.move
     if public or move is None:
@@ -212,6 +216,11 @@ def _hand(view, key, submit, public, can_sit, demo):
                 submit("game:" + action, value)
                 return
     st.warning("操作已变化，请重新核对本轮提示。")
+
+
+def _sync_hand():
+    # Invalidate this tab's stale component key without storing any move.
+    st.session_state.club_hand_sync = st.session_state.get("club_hand_sync", 0) + 1
 
 
 def _sync_voice():
@@ -320,11 +329,14 @@ def _table_contents(club, who, eid, event, demo, public, archived):
                 with controls.container():
                     who = _demo_actor(club, eid, round_id, example[1]["席位"], example[1].get("练习"))
         view = table_view(club, who, eid, round_id, public=public)
+    except TableLoginRequired:
+        st.warning("登录已失效。请退出并用原账号重新登录，再从约局进入本桌。")
+        return
     except PermissionError:
         st.warning("当前账号无法查看本场，请返回约局并刷新。")
         return
     except (ValueError, ClubStoreError):
-        st.warning("牌局暂时无法读取。请保持页面打开，或返回约局刷新。")
+        st.warning("等待同步牌局。请保持页面打开，恢复后先核对座位和进度，再决定是否重试。")
         return
     stage, game = view["stage"], view.get("game")
     if stage == "ended" and view.get("archived") and not public:
@@ -339,13 +351,14 @@ def _table_contents(club, who, eid, event, demo, public, archived):
             game.update(result[2])
     if stage in ("closed", "lost"):
         if stage == "lost":
-            st.warning("当前牌局已中断。请返回约局刷新，与组织者核对后再处理。")
+            st.warning("云端已丢失本局，无法恢复底牌或行动。请返回约局，由主持人核对并确认作废重开。")
         else:
             st.info("本场已关闭或名单已变化，请返回约局刷新。")
         return
 
     room = "club_table_" + _scope(eid, round_id, who.name, public)
-    key = room + "_" + _scope(stage, view.get("token"), (game or {}).get("turn"), (game or {}).get("phase"))
+    key = room + "_" + _scope(stage, view.get("token"), (game or {}).get("turn"),
+                            (game or {}).get("phase"), st.session_state.get("club_hand_sync", 0))
     status = st.empty()
 
     def submit(action, value=None):
@@ -363,7 +376,7 @@ def _table_contents(club, who, eid, event, demo, public, archived):
         except (ValueError, PermissionError) as exc:
             status.warning("战报未保存，请稍后重试。" if action == "archive" else str(exc))
         except ClubStoreError:
-            status.warning("操作未确认，请先核对最新进度。")
+            status.warning("操作结果未确认，请先核对最新进度，勿重复提交。")
 
     st.html(table_style())
     if stage == "judge" and not public and who.name == event["judge"]:

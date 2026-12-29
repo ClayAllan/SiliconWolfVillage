@@ -22,6 +22,7 @@ from storage.club_store import MAX_CLUB_BYTES, ClubStoreError, GitHubStore, Memo
 from ui import club_personal as personal, club_series as series_ui, moonlight, ui_design
 from ui.club_component import judge_html, judge_widget
 
+HOST_READINESS = 1
 CLUB_URL = "https://siliconwolfvillage.streamlit.app/?play=club"
 CST = timezone(timedelta(hours=8))
 
@@ -805,7 +806,7 @@ def _meet(club, who, data, demo):
         if (ss.get("club_hosting") == eid and event.get("mode") == "auto"
                 and event.get("attempt_id", rid) == rid and event["status"] == "已归档"
                 and data["reports"].get(eid, {}).get("schema") == 2):
-            from ui.club_table import render_table
+            from ui.club_desk import render_table
 
             with st.container(key="club_play"):
                 render_table(club, who, eid, {**event, "round_id": rid}, demo, archived=True)
@@ -950,7 +951,7 @@ def _meet(club, who, data, demo):
 
 
 def _digital_table(club, who, eid, e, demo, data):
-    from ui.club_table import render_table
+    from ui.club_desk import render_table
 
     if e["mode"] == "auto":
         # Another phone can archive between the last poll and a manual refresh.
@@ -984,7 +985,7 @@ def _reopen_digital(club, who, eid, e):
 
 
 def _public_table(club, who, eid, rid, demo):
-    from ui.club_table import render_table
+    from ui.club_desk import render_table
 
     # A display device has no route back to a private hand without logging in again.
     st.button("退出公屏并登出", key="club_screen_exit", on_click=_reset)
@@ -1077,7 +1078,7 @@ def _show_report(report, avatars=None):
 
 def _judge(club, who, eid, e, data):
     if e["status"] == "进行中" and who.name:
-        from ui.club_table import table_style
+        from ui.club_desk import table_style
         st.html(table_style())
         with st.container(key="club_play"):
             _judge_panel(club, who, eid, e, data)
@@ -1406,7 +1407,7 @@ def _inside(club, who, demo, *, locator=None):
         _stats(data, who)
     elif page == "我的" and who.name:
         if ss.get("club_personal_panel") == "preferences":
-            from ui.club_table import render_preferences
+            from ui.club_desk import render_preferences
             st.button("返回个人中心", icon=":material/arrow_back:", on_click=personal.open_panel)
             st.subheader("游戏偏好")
             st.caption("仅在本机生效。每次开局请在实际播报设备上手动开启语音。")
