@@ -401,7 +401,7 @@ def demo_focus(club, eid, rid, *, fast=False):
         now = table.time()
         for seat in range(1, len(table.seats) + 1):
             game_view = game.view(seat, now)
-            if any(a["action"] != "explode" for a in game_view["actions"]):
+            if any(a["action"] not in ("explode", "explode_take") for a in game_view["actions"]):
                 return seat
             if not fast and game_view["phase"] == "witch" and game_view["notes"] and not game_view["submitted"]:
                 return seat

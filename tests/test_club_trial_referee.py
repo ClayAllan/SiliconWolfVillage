@@ -2,7 +2,7 @@
 
 from unittest import TestCase
 
-from engine.club_boards import GUARD_ONLY, PRESETS, TRIAL_BOARDS, roles_for
+from engine.club_boards import GUARD_ONLY, PRESETS, TRIAL_BOARDS, WHITE_GUARD, roles_for
 from engine.club_referee import Referee
 from service.club_reports import validate_report
 
@@ -171,3 +171,180 @@ class GuardOnlyTests(GameCase):
             self.advance()
         self.assertEqual(self.view()["prompt"], "预言家请闭眼。")
         self.advance("speech")
+
+
+class WhiteWolfTests(GameCase):
+    def setUp(self):
+        self.new_game(12, WHITE_GUARD)  # 4 king, 9 seer, 10 witch, 11 hunter, 12 guard.
+
+    def actions(self, seat):
+        return {b["action"]: [c["value"] for c in b["choices"]] for b in self.view(seat)["actions"]}
+
+    def first_night(self, kill=0, witch=("skip", None), guard=0):
+        self.act(12, "guard", guard)
+        self.advance("wolf")
+        self.act(4, "wolf", kill)
+        self.advance("witch")
+        self.act(10, *witch)
+        self.advance("seer")
+        self.act(9, "seer", 4)
+        self.assertEqual(self.view(9)["result"]["camp"], "狼人")
+        self.act(9, "ack_seer")
+        self.advance("hunter")
+        self.act(11, "ack_hunter")
+        self.advance()
+
+    def test_pack_recognition_and_one_knife_across_wolf_types(self):
+        self.act(12, "guard", 0)
+        self.advance("wolf")
+        self.assertEqual(self.view(4)["marks"], {1: "狼队", 2: "狼队", 3: "狼队"})
+        self.assertEqual(self.view(1)["marks"], {2: "狼队", 3: "狼队", 4: "狼队"})
+        self.assertFalse(self.view(7)["marks"])
+        self.assertEqual(self.view(4)["role_info"], self.view(1)["role_info"])
+        self.act(1, "wolf", 5)
+        with self.assertRaises(ValueError):
+            self.act(4, "wolf", 7)
+        self.assertEqual(self.view(4)["result"], {"kind": "wolf", "target": 5})
+
+    def test_only_king_may_take_and_invalid_target_never_becomes_explosion(self):
+        self.first_night(5)
+        self.advance("last_words")
+        self.act(5, "speak")
+        self.assertEqual(self.r.phase, "speech")
+        self.assertIn("explode", self.actions(4))
+        self.assertEqual(self.actions(4)["explode_take"], [1, 2, 3, 6, 7, 8, 9, 10, 11, 12])
+        self.assertNotIn("explode_take", self.actions(1))
+        before = self.view()
+        for who, action, target in [(4, "explode_take", value) for value in
+                                    [None, 0, 4, 5, 13, -1, True, 1.0, "1", []]] + [
+                                        (1, "explode_take", 6), (5, "explode_take", 6), (4, "explode", 7)]:
+            with self.subTest(who=who, target=target), self.assertRaises(ValueError):
+                self.act(who, action, target)
+            self.assertEqual(self.view(), before)
+        self.act(4, "explode_take", 8)
+        self.assertEqual(self.r.phase, "death")
+        self.assertNotIn(8, self.view()["alive"])
+        self.assertNotIn("平民", str(self.view()["public"]))
+        self.assertIn("4号白狼王带走8号", self.view()["prompt"])
+        self.advance("guard")  # No duplicate first-night words.
+        self.act(12, "guard", 0)
+        self.advance("wolf")
+        self.assertIn("wolf", self.actions(4))
+        self.act(4, "wolf", 0)
+        self.advance("witch")
+        self.assertNotIn("wolf", self.actions(4))
+
+    def test_no_capture_in_election_death_skills_last_words_or_votes(self):
+        self.new_game(12, WHITE_GUARD, election=True)
+        self.first_night(11)
+        self.assertIn("explode", self.actions(4))
+        self.assertNotIn("explode_take", self.actions(4))
+        with self.assertRaises(ValueError):
+            self.act(4, "explode_take", 5)
+        for s in range(1, 13):
+            self.act(s, "join", 0)
+        self.assertEqual(self.r.phase, "death")
+        with self.assertRaises(ValueError):
+            self.act(4, "explode_take", 5)
+        self.act(11, "shoot", 0)
+        self.advance("last_words")
+        with self.assertRaises(ValueError):
+            self.act(4, "explode_take", 5)
+        self.act(11, "speak")
+        self.speeches("speech")
+        with self.assertRaises(ValueError):
+            self.act(4, "explode_take", 5)
+        self.vote(4)
+        self.assertNotIn("explode_take", self.actions(4))
+        self.act(4, "speak")
+        self.advance("guard")
+        self.assertNotIn("带走", str(self.view()["public"]))
+
+    def test_ordinary_explosion_and_election_deferred_deaths(self):
+        self.first_night()
+        self.act(4, "explode")
+        self.assertEqual(self.r.phase, "guard")
+        self.assertEqual(len(self.view()["alive"]), 11)
+        self.assertNotIn("白狼王", str(self.view()["public"]))
+        self.new_game(12, WHITE_GUARD, election=True)
+        self.first_night(11)
+        self.act(4, "explode")
+        self.assertEqual(self.view()["speaker"], 4)
+        self.assertIn(11, self.view()["alive"])
+        self.act(4, "speak")
+        self.act(11, "shoot", 0)
+        self.advance("last_words")
+        self.act(11, "speak")
+        self.assertEqual(self.r.phase, "guard")
+        self.assertIn("竞选顺延", str(self.view()["public"]))
+
+    def test_guard_or_antidote_does_not_save_captured_hunter_shot_precedes_badge(self):
+        for kill, witch, guard in [(0, ("skip", None), 11), (11, ("antidote", 11), 0)]:
+            with self.subTest(kill=kill):
+                self.new_game(12, WHITE_GUARD, election=True)
+                self.first_night(kill, witch, guard)
+                for s in range(1, 13):
+                    self.act(s, "join", int(s == 11))
+                self.assertEqual(self.r.phase, "order")
+                self.act(4, "explode_take", 11)
+                self.assertEqual(self.r.phase, "death")
+                self.assertNotIn("猎人", str(self.view()["public"]))
+                self.assertIn("shoot", self.actions(11))
+                self.act(11, "shoot", 6)
+                self.advance("transfer")
+                self.assertNotIn(6, self.view()["alive"])
+                self.act(11, "transfer", 10)
+                self.assertEqual(self.view()["sheriff"], 10)
+                self.assertEqual(self.r.phase, "guard")
+
+    def test_tally_and_badge_do_not_delay_a_terminal_result(self):
+        for remove, target, outcome in [([1, 2, 3], 11, "好人"),
+                                        ([9, 10, 12], 11, "狼人"), ([1, 2], 3, "好人")]:
+            with self.subTest(remove=remove):
+                self.new_game(12, WHITE_GUARD)
+                self.first_night()
+                self.r._remove(remove)
+                self.r._game.sheriff = target
+                self.act(4, "explode_take", target)
+                self.assertEqual(self.r.phase, "end")
+                self.assertEqual(self.r.winner, outcome)
+                self.assertEqual(target in self.view()["alive"], remove == [1, 2, 3])
+                self.assertEqual("带走" in self.view()["prompt"], remove != [1, 2, 3])
+                self.assertFalse(self.actions(target))
+        self.new_game(12, WHITE_GUARD)
+        self.first_night()
+        self.r._remove([1, 2])
+        self.r._game.sheriff = 4
+        self.act(4, "explode_take", 11)
+        self.act(11, "shoot", 3)
+        self.advance("end")
+        self.assertEqual(self.r.winner, "好人")
+
+    def test_poison_and_night_death_never_grant_capture(self):
+        for kill, witch in [(4, ("skip", None)), (0, ("poison", 4))]:
+            with self.subTest(kill=kill):
+                self.new_game(12, WHITE_GUARD)
+                self.first_night(kill, witch)
+                self.assertEqual(self.r.phase, "death")
+                self.assertFalse(self.actions(4))
+                self.advance("last_words")
+                self.act(4, "speak")
+                self.assertFalse(self.actions(4))
+                self.assertNotIn("带走", str(self.view()["public"]))
+
+    def test_recommend_and_exile_pk_allow_an_interrupt(self):
+        self.new_game(12, WHITE_GUARD, election=True)
+        self.first_night()
+        for seat in range(1, 13):
+            self.act(seat, "join", int(seat == 3))
+        self.act(3, "order", 2)
+        self.speeches("speech")
+        self.assertEqual(self.r.phase, "recommend")
+        self.assertIn("explode_take", self.actions(4))
+        self.act(3, "recommend", 0)
+        for seat in range(1, 13):
+            self.act(seat, "vote", {1: 9, 2: 10}.get(seat, 0))
+        self.assertEqual(self.r.phase, "exile_pk")
+        self.act(4, "explode_take", 10)
+        self.advance("guard")
+        self.assertNotIn(10, self.view()["alive"])

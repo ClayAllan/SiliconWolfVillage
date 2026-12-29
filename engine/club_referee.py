@@ -9,7 +9,7 @@ from collections import Counter
 from math import ceil
 from random import randint
 
-from engine.club_boards import require_playable, rules_for
+from engine.club_boards import PACK_ROLES, require_playable, rules_for
 from engine.club_mechanical import MechanicalWolf, Medium, settle as settle_mechanical
 from engine.game_engine import GameEngine
 from engine.roles import create_role
@@ -105,7 +105,7 @@ class Referee:
         g.roles = {s: local[r](s) if r in local else create_role(r, s) for s, r in enumerate(roles, 1)}
         g.role_seats = {r: s for s, r in enumerate(roles, 1) if r not in ("狼人", "平民")}
         # The pack is a visibility/action group. Victory uses the actual camp.
-        g.wolves = [s for s in self._seats if roles[s-1] == "狼人"]
+        g.wolves = [s for s in self._seats if roles[s-1] in PACK_ROLES]
         self._mechanic = g.roles.get(g.role_seats.get("机械狼"))
         cues = _MECHANICAL_NIGHT if self._mechanic else _NIGHT
         self._night_roles = {}
@@ -287,11 +287,13 @@ class Referee:
         g, phase = self._game, self.phase
         alive = self._alive()
         buttons = []
+        others = [s for s in alive if s != seat]
         if seat in g.wolves and seat in alive and phase in _ELECTION | _DISCUSSION:
             buttons.append(_action("explode", "自爆"))
+            if phase in _DISCUSSION and g.players[seat]["role"] == "白狼王":
+                buttons.append(_action("explode_take", "自爆带人", _targets(others)))
         if seat not in self._required or self._submitted(seat):
             return buttons
-        others = [s for s in alive if s != seat]
         if phase == "mechanic":
             return self._mechanic_actions(alive, others)
         if phase == "guard":
@@ -427,8 +429,10 @@ class Referee:
                 raise ValueError("请选择本轮允许的选项。")
         elif value is not None:
             raise ValueError("此操作无需目标。")
-        if action == "explode":
-            self._explode(seat, now)
+        if action in ("explode", "explode_take"):
+            # Distinct names and disjoint value types prevent a stale capture
+            # or a missing target from silently becoming an ordinary explosion.
+            self._explode(seat, now, value)
             return
         if self.phase == "mechanic":
             if not self._mechanic_choice(seat, action, value):
@@ -744,14 +748,17 @@ class Referee:
         if not self._end_if_won(now):
             self._speeches("last_words", [seat], now)
 
-    def _death_window(self, now):
+    def _death_window(self, now, *, taken=None):
         if "猎人" not in self._game.role_seats:
             # No gun exists on this public deck, even before any deaths.
             self._finish_deaths(now)
             return
         # Always show the same neutral phase, even for non-hunters and poisoned
         # hunters. Not shooting never publishes the dying player's identity.
-        deaths = {self._exiled: "vote"} if self._exiled else self._deaths
+        if taken is not None:
+            deaths = {taken: "taken"}
+        else:
+            deaths = {self._exiled: "vote"} if self._exiled else self._deaths
         self._pending_guns = [s for s in sorted(deaths)
                               if self._game.roles[s].has_death_action(self._game, deaths[s])]
         self._next_gun(now)
@@ -782,7 +789,10 @@ class Referee:
 
     def _finish_deaths(self, now):
         words = sorted(s for s in self._deaths if s != self._last_wolf)
-        if not self._exiled and self._game.day == 1 and words:
+        # A daytime take may follow a completed first dawn. Its victims
+        # receive no dawn speeches, and old speeches must never play twice.
+        dawn = not self._exiled and (not self._last_wolf or self._election)
+        if dawn and self._game.day == 1 and words:
             self._speeches("last_words", words, now)
         else:
             self._badge_or_continue(now)
@@ -828,13 +838,21 @@ class Referee:
             order = self._circle(anchor, -1 if choice in (1, 3) else 1, self._alive())
         self._speeches("speech", order, now)
 
-    def _explode(self, seat, now):
+    def _explode(self, seat, now, target):
         self._remove([seat])
         self._last_wolf = seat
         if self.phase in _ELECTION:
             self._publish(f"{seat}号狼人自爆。")
             self._speeches("last_words", [seat], now)
             return
-        self._publish(f"{seat}号狼人自爆，白天结束。")
-        if not self._end_if_won(now):
+        role = "白狼王" if target is not None else "狼人"
+        self._publish(f"{seat}号{role}自爆，白天结束。")
+        if self._end_if_won(now):
+            return
+        if target is None:
             self._badge_or_continue(now)
+            return
+        self._remove([target])
+        self._publish(f"{seat}号白狼王带走{target}号。")
+        if not self._end_if_won(now):
+            self._death_window(now, taken=target)
