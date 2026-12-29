@@ -123,6 +123,21 @@ class ClubLinksTest(TestCase):
         self.assertNotIn("甲厅", fresh.code[0].value)
         self.assertIn("新乙厅", fresh.code[0].value)
 
+    def test_coalesced_manual_switch_discards_old_signup(self):
+        before = self.club.store.read()
+        for label in ("我要参加", "先待定", "我来当法官"):
+            with self.subTest(label=label):
+                app = self.open(self.a)
+                self.login(app)
+                next(s for s in app.selectbox if s.label == "选择场次").select(self.b)
+                self.click(app, label)
+                self.check_target(app, self.b)
+                self.assertEqual(self.club.store.read(), before)
+                self.assertFalse(app.success)
+                self.assertTrue(any("未提交" in x.value for x in app.warning))
+        self.click(app, "我要参加")
+        self.assertEqual(self.club.view(self.owner)["events"][self.b]["queue"], [self.member.name])
+
     def test_opening_a_new_link_discards_a_delayed_signup_and_host_view(self):
         app = self.open(self.a)
         self.login(app)
