@@ -28,7 +28,7 @@ from engine.config import GAME_BOARDS
 from service.club import Club, Identity, empty_club
 from service.club_table import table_action, table_view
 from storage.club_store import MemoryStore
-from ui.club_table import render_table
+from ui.club_desk import render_table
 
 
 def act(club, who, eid, rid, action, value=None):
@@ -116,6 +116,7 @@ def reveal(page, expected):
 def exercise(browser, url):
     errors = []
     received = {}
+    preflight = set()
     offsets = json.loads((ROOT / "ui/club_table_widgets/host.json").read_text(encoding="utf8"))
 
     def plays(page, clip):
@@ -156,6 +157,8 @@ def exercise(browser, url):
         def inspect(frame):
             content = frame if isinstance(frame, str) else frame.decode("utf-8", errors="ignore")
             received[page].update(m for m in markers if m in content or json.dumps(m)[1:-1] in content)
+            if '"preflight":{' in content:
+                preflight.add(page)
 
         page.on("websocket", lambda ws: ws.on("framereceived", inspect))
         page.on("pageerror", lambda err: errors.append(type(err).__name__))
@@ -169,6 +172,17 @@ def exercise(browser, url):
     for page in (creator, member, public):
         phase(page, "9 / 12 人就绪")
     phase(public, "公共主持屏")
+    panel = creator.locator(".host-preflight")
+    expect(panel.locator("summary")).to_have_text("已就绪 9/12 · 未选座 2 人 · 待就绪 1 人")
+    panel.locator("summary").click()
+    expect(panel.locator(".waiting div")).to_have_text(["未选座 · 成员1", "未选座 · 成员2", "待就绪 · 12 号 成员12"])
+    for width, height in ((320, 720), (430, 900), (768, 1024), (1024, 768), (390, 844)):
+        creator.set_viewport_size({"width": width, "height": height})
+        assert panel.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+        assert panel.locator("summary").bounding_box()["height"] >= 44
+        assert panel.bounding_box()["y"] >= creator.locator(".field").evaluate("e => e.getBoundingClientRect().bottom - 1")
+    for page in member, public:
+        expect(page.locator(".host-preflight")).to_have_count(0)
     expect(button(member, "开启语音")).to_have_count(0)
     creator.get_by_text("声音 · 关闭", exact=True).click()
     expect(button(creator, "开启语音")).to_be_visible()
@@ -183,7 +197,7 @@ def exercise(browser, url):
     for choice in choices:
         choice.evaluate("el => el.click()")
     occupant = public.locator(".ct-seats > div").first.locator("b")
-    expect(occupant).not_to_have_text("空位")
+    expect(occupant).not_to_have_text("空位", timeout=16000)
     name = occupant.inner_text()
     assert name in ("成员1", "成员2")
     guard, wolf = (creator, member) if name == "成员1" else (member, creator)
@@ -194,6 +208,7 @@ def exercise(browser, url):
     for page in (guard, wolf):
         button(page, "确认座位").click()
     phase(public, "11 / 12 人就绪")
+    expect(panel.locator("summary")).to_have_text("已就绪 11/12 · 未选座 0 人 · 待就绪 1 人")
     helper = visit("deal")
     helper.get_by_text("模拟就绪完成", exact=True).wait_for()
     phase(public, "0 / 12 人已看牌")
@@ -206,6 +221,10 @@ def exercise(browser, url):
     helper.get_by_text("模拟看牌完成", exact=True).wait_for()
     button(guard, "已记住身份").click()
     phase(public, "11 / 12 人已看牌")
+    expect(panel.locator("summary")).to_have_text("待确认看牌 1 人")
+    panel.locator("summary").click()
+    expect(panel.locator(".waiting div")).to_have_text("待确认看牌 · 02 号 " + ("成员1" if wolf is creator else "成员2"))
+    panel.locator("summary").click()
     if not creator.get_by_label("氛围音效").is_visible():
         creator.get_by_text("声音 · 关闭", exact=True).click()
     creator.get_by_label("氛围音效").uncheck()
@@ -217,6 +236,7 @@ def exercise(browser, url):
     expect(button(guard, "空守")).to_have_count(0)
     for page in (guard, wolf, public):
         phase(page, "第1夜 · 守卫")
+    expect(panel).to_have_count(0)
     public.get_by_text("声音 · 关闭", exact=True).click()
     expect(button(public, "开启语音")).to_be_visible()
     plays(creator, "dark")
@@ -284,6 +304,8 @@ def exercise(browser, url):
     creator.wait_for_function("offset => window.played.filter(n => n === offset).length === 2",
                               arg=offsets["wolf"][0], timeout=12000)
     button(creator, "关闭语音").click()
+    expect(creator.get_by_text("等待同步座位和进度", exact=False)).to_have_count(0)
+    expect(button(creator, "本席操作")).to_be_enabled()
     if not button(wolf, "确认落刀").is_visible():
         button(wolf, "本席操作").click()
     wolf.get_by_text("狼队行动席位", exact=False).wait_for()
@@ -305,6 +327,7 @@ def exercise(browser, url):
     assert received[guard] == {markers[0], markers[3]}, received[guard]
     assert received[wolf] == {markers[1], markers[2]}, received[wolf]
     assert not received[public]
+    assert preflight == {creator}
     print("PASS contested seats, private hands, reconnect, public screen, 12 reads, pause and night handoffs")
 
 
@@ -433,6 +456,76 @@ def exercise_seat_speech(browser):
     page.close()
 
 
+def exercise_recovery(browser):
+    """Exercise denied browser capabilities and a tab waking on obsolete data."""
+    page = browser.new_page()
+    page.set_content('<div class="table-widget"></div>')
+    script = (ROOT / "ui/club_table_widgets/voice.js").read_text(encoding="utf8")
+    page.add_script_tag(content=script.replace("export default function", "window.renderVoice = function"))
+    page.evaluate("""() => {
+        window.spoken = [];
+        window.wakes = [];
+        Object.defineProperty(navigator, "wakeLock", {value: {request: async () => {
+            window.denied = true;
+            throw new DOMException("screen", "NotAllowedError");
+        }}});
+        Object.defineProperty(window, "speechSynthesis", {value: {
+            getVoices: () => [{lang:"zh-CN",localService:true}],
+            cancel: () => {},
+            speak: u => spoken.push(u.text)
+        }});
+        window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+        window.show = (sync, turn, text) => renderVoice({
+            parentElement:document.body, data:{sync, turn, lines:[{text, clips:[]}]},
+            setTriggerValue:key => wakes.push(key)
+        });
+        window.wake = () => {
+            Object.defineProperty(document, "hidden", {value:true, configurable:true});
+            document.dispatchEvent(new Event("visibilitychange"));
+            delete document.hidden;
+            document.dispatchEvent(new Event("visibilitychange"));
+        };
+        show(0, 1, "旧口令");
+    }""")
+    page.locator("summary").click()
+    button(page, "开启语音").click()
+    expect(page.get_by_text("请保持亮屏", exact=False)).to_be_visible()
+    assert page.evaluate("!!window.denied && spoken.join() === '旧口令'")
+    page.evaluate("wake(); show(0, 1, '旧口令')")
+    expect(button(page, "重播口令")).to_be_disabled()
+    assert page.evaluate("spoken") == ["旧口令"]
+    page.evaluate("show(1, 2, '新口令')")
+    assert page.evaluate("spoken") == ["旧口令", "新口令"]
+    # Replaying manually or re-enabling a muted speaker after sleep must
+    # not read a stale instruction while the network is catching up.
+    button(page, "关闭语音").click()
+    page.evaluate("wake()")
+    expect(button(page, "重播口令")).to_be_disabled(timeout=1000)
+    expect(button(page, "开启语音")).to_be_disabled()
+    page.evaluate("show(2, 3, '当前口令')")
+    expect(button(page, "开启语音")).to_be_enabled()
+    assert page.evaluate("spoken") == ["旧口令", "新口令"]
+    page.evaluate("window.dispatchEvent(new Event('offline'))")
+    expect(button(page, "重播口令")).to_be_disabled()
+    page.evaluate("window.dispatchEvent(new Event('online')); show(3, 4, '恢复口令')")
+    expect(button(page, "重播口令")).to_be_enabled()
+    assert page.evaluate("wakes") == ["sync", "sync", "sync"]
+    page.evaluate("""() => {
+        speechSynthesis.getVoices = () => [];
+        window.AudioContext = class {
+            state = "suspended";
+            async resume() { throw new DOMException("audio", "NotAllowedError"); }
+        };
+        renderVoice({parentElement:document.body, data:{turn:4, url:"data:audio/mpeg;base64,AA==",
+            lines:[{text:"屏幕口令", clips:[]}]}});
+    }""")
+    button(page, "试听").click()
+    expect(page.get_by_text("请按屏幕口令主持", exact=False)).to_be_visible()
+    expect(button(page, "开启语音")).to_be_enabled()
+    page.close()
+    print("PASS wake lock and audio denial, fresh voice after sleep, no stale muted replay")
+
+
 def exercise_morning_audio(browser):
     """Use the real sprite and verify completion, not just scheduled starts."""
     assets = ROOT / "ui/club_table_widgets"
@@ -505,7 +598,10 @@ def exercise_board(browser):
             window.cleanup?.();
             window.moves ??= [];
             window.cleanup = mount({data, parentElement:document.body,
-                setTriggerValue: (key, value) => moves.push(value)});
+                setTriggerValue: (key, value) => {
+                    if (key === "wake") (window.wakes ??= []).push(value);
+                    else moves.push(value);
+                }});
         }""", projection)
 
     def move(kind, value):
@@ -552,6 +648,21 @@ def exercise_board(browser):
     button(page, "确认投票").tap()
     expect(private).to_have_count(0)
     move("vote", 3)
+
+    # No receipt has arrived yet. A timeout must not claim the vote failed,
+    # and backgrounding the tab must never resubmit or expose the old ballot.
+    expect(page.get_by_text("操作结果未确认", exact=False)).to_be_visible(timeout=8000)
+    assert not page.evaluate("moves")
+    page.evaluate("""() => {
+        Object.defineProperty(document, "hidden", {value:true, configurable:true});
+        document.dispatchEvent(new Event("visibilitychange"));
+        delete document.hidden;
+        document.dispatchEvent(new Event("visibilitychange"));
+    }""")
+    expect(page.get_by_text("等待同步", exact=False)).to_be_visible(timeout=1000)
+    expect(button(page, "本席操作")).to_be_disabled()
+    assert not page.evaluate("moves")
+    assert page.evaluate("wakes") == [True]
 
     show(action("antidote", "使用解药", (2, "救2号")), action("poison", "使用毒药", (3, "3号")),
          action("skip", "今晚不用药"))
@@ -691,6 +802,7 @@ def main():
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(channel=os.getenv("SWV_BROWSER_CHANNEL") or None)
                 try:
+                    exercise_recovery(browser)
                     exercise_board(browser)
                     exercise_seat_speech(browser)
                     exercise_morning_audio(browser)

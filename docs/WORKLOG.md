@@ -340,6 +340,10 @@
 
 - [#138](https://github.com/ClayAllan/SiliconWolfVillage/pull/138) merged at `62b4c579b69c0a940784b534c171aea6c9e06504`. Codex reviewed `581143e4d96c9322cb3f176f37494ca1a34fe0ee`. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52476486458), [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52477535264) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52477934420) passed. Anonymous Chrome verified the signup-review marker, full registration controls, waitlisting and promotion in the paper example without a restart.
 
+### 2026-12-29 — [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8178513350) · DEC-030 B
+
+- [#139](https://github.com/ClayAllan/SiliconWolfVillage/pull/139) merged at `b89c1507b7794724f7cbf869a4d96d2769091f11`. Codex reviewed `16b9e75f97c8313681126ae71945da42a75e0eca`. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52478168519), [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52478698781) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52479113101) passed. The hosted anonymous page retained the locator without revealing a target. Full registration controls and the paper demo queue passed. No restart.
+
 ## Append new entries
 
 For each meaningful milestone, record:

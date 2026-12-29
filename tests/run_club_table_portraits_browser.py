@@ -193,3 +193,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # Exercise the full four-session flow after the isolated projection checks.
+    import run_club_journey_browser
+    run_club_journey_browser.main()

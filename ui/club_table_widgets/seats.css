@@ -191,6 +191,17 @@
     background:radial-gradient(circle at 35% 25%,white,transparent 20%),radial-gradient(circle,#cec5ff,#765abe 50%,#221132 70%,#a39fff);
     box-shadow:0 0 18px #956dff77;
 }
+.village .host-preflight {background:#10293a;border-top:1px solid #415969}
+.host-preflight summary {
+    cursor:pointer;color:#ffe2aa;font-size:14px;font-weight:600;
+    padding:12px 10px;min-height:46px;line-height:1.6;font-variant-numeric:tabular-nums;
+}
+.host-preflight summary:focus-visible {outline:2px solid #ffe2aa;outline-offset:-3px}
+.host-preflight .waiting {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));
+    gap:4px;padding:0 12px 12px;color:#d0eee9;font-size:14px;
+}
+.host-preflight .waiting div {padding:6px 8px;background:#0b2030;border-radius:6px}
 .village .dock {display:flex;gap:4px;border-top:1px solid #3c5260;padding:4px;background:#0d2131}
 .table-widget .village .dock button {flex:1;min-width:0;background:none;border:0;line-height:1.25}
 .table-widget .village .hold {touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;color:#ffe5ae}

@@ -7,7 +7,8 @@ from unittest.mock import patch
 from engine.club_boards import board_name, roles_for
 from service.club import BOARD, Club, Identity, empty_club
 from service.club_reports import statistics
-from service.club_table import demo_focus, judge_draft, judge_seed, table_action, table_view
+from service.club_preflight import table_view
+from service.club_table import demo_focus, judge_draft, judge_seed, table_action
 from storage.club_store import ClubStoreError, MemoryStore
 
 ROLES = "守卫 狼人 狼人 狼人 狼人 女巫 预言家 猎人 平民 平民 平民 平民".split()
@@ -232,6 +233,51 @@ class TableTest(TestCase):
             self.view(self.delegate)
         with self.assertRaises(ValueError):
             self.club.change_mode(self.owner, self.eid, "paper", previous=self.event())
+
+    def test_private_preflight_permissions_cache_and_process_loss(self):
+        self.prepare()
+        for size in (8, 12):
+            with self.subTest(size=size):
+                self.rid = self.club.start(self.host, self.eid, self.names[:size], previous=self.event(),
+                                           size=size, election=False)
+                original = self.store.read()
+                with patch.object(self.store, "read", wraps=self.store.read) as read, \
+                        patch.object(self.store, "update", wraps=self.store.update) as write:
+                    for host_screen in (False, True):
+                        self.club.tables.invalidate()
+                        read.reset_mock()
+                        for _ in range(10):
+                            for player in self.p[:size]:
+                                view = self.view(player, public=player == self.host and not host_screen)
+                                self.assertEqual("preflight" in view, player == self.host and host_screen)
+                            self.now += 1.5
+                        self.assertEqual(read.call_count, 1)
+                    self.assertEqual(write.call_count, 0)
+                self.assertEqual(self.view(self.owner)["preflight"], {"unseated": self.names[:size], "unready": []})
+                self.club.set_organizer(self.owner, self.p[1].name, True)
+                self.assertIn("preflight", self.view(self.p[1]))
+                self.club.set_organizer(self.owner, self.p[1].name, False)
+                self.assertNotIn("preflight", self.view(self.p[1]))
+                with self.assertRaises(PermissionError):
+                    self.view(self.other)
+                with self.assertRaises(PermissionError):
+                    self.view(Identity(self.host.name, "expired"))
+                for seat, player in enumerate(self.p[:size - 1], 1):
+                    self.act(player, "seat", seat)
+                    self.act(player, "ready")
+                self.assertEqual(self.view(self.host)["preflight"], {"unseated": [self.names[size - 1]], "unready": []})
+                for player, public in [(self.host, True), (self.p[1], False)]:
+                    view = self.view(player, public)
+                    self.assertNotIn("preflight", view)
+                    self.assertNotIn(self.names[size - 1], str(view))
+                self.club.tables.drop(self.eid)
+                lost = self.view(self.host)
+                self.assertEqual(lost["stage"], "lost")
+                self.assertNotIn("preflight", lost)
+                self.assertEqual(self.store.read()["events"], original["events"])
+                with self.assertRaises(ValueError):
+                    self.club.reopen_table(self.host, self.eid, previous=self.event())
+                self.club.reopen_table(self.host, self.eid, previous=self.event(), void=True)
 
     def test_seat_race_retries_replacement_and_old_round_rejection(self):
         self.start()

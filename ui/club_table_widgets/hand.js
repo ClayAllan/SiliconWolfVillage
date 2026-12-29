@@ -12,6 +12,7 @@ export default function ({parentElement, data, setTriggerValue}) {
   const state = root._hand = {
     signature, scope:data.scope, seen:previous?.seen || false, choices:previous?.choices || new Map(),
     mode:previous?.mode, manual:previous?.manual, open:previous?.open, until:previous?.until,
+    waiting:previous?.waiting,
   };
   const node = (tag, cls = "", text) => {
     const el = document.createElement(tag);
@@ -68,6 +69,29 @@ export default function ({parentElement, data, setTriggerValue}) {
   let pending = false, privacyDelay, releaseDelay, coverDelay, showDelay;
   let dismissal;
   const number = n => String(n).padStart(2, "0");
+  function hostChecklist(checks) {
+    const details = node("details", "host-preflight");
+    const summary = node("summary");
+    const waiting = node("div", "waiting");
+    const seated = (label, seats) => {
+      for (const n of seats) {
+        const name = data.seats[n - 1].name;
+        waiting.append(node("div", "", label + " · " + number(n) + " 号 " + name));
+      }
+    };
+    if (checks.unread) {
+      summary.textContent = "待确认看牌 " + checks.unread.length + " 人";
+      seated("待确认看牌", checks.unread);
+    } else {
+      summary.textContent = "已就绪 " + data.confirmed.length + "/" + data.seats.length +
+        " · 未选座 " + checks.unseated.length + " 人 · 待就绪 " + checks.unready.length + " 人";
+      for (const name of checks.unseated) waiting.append(node("div", "", "未选座 · " + name));
+      seated("待就绪", checks.unready);
+    }
+    details.append(summary, waiting);
+    details.open = !!previous?.checklist?.open && !document.hidden;
+    return details;
+  }
   const result = data.result;
   const info = data.roleInfo;
   const myTurn = data.actions.some(a => a.action !== "explode");
@@ -88,7 +112,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     wrap.querySelector(".wv-identity-face")?.remove();
   }
   function reveal() {
-    if (!privateSeat || document.hidden || wrap.querySelector(".wv-identity-face")) return;
+    if (!privateSeat || state.waiting || document.hidden || wrap.querySelector(".wv-identity-face")) return;
     imprint.innerHTML = data.face;
     const card = imprint.querySelector(".wv-identity-face");
     if (!card) return;
@@ -290,7 +314,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     }
   }
   function send(action, value) {
-    if (pending || document.hidden || state !== root._hand) return;
+    if (pending || state.waiting || document.hidden || state !== root._hand) return;
     pending = true;
     if (action !== "wolf") hide();
     note.textContent = "正在提交…";
@@ -303,7 +327,7 @@ export default function ({parentElement, data, setTriggerValue}) {
       if (confirm) confirm.disabled = !state.seen;
       if (state.open) open(state.manual);
       else paintSeats();
-      note.textContent = "请先核对进度，再决定是否重试。";
+      note.textContent = "操作结果未确认。请先核对最新进度，再决定是否重试。";
     }, 6000);
   }
   function actionPanel(spec) {
@@ -396,7 +420,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     return card;
   }
   function open(manual, restore=false) {
-    if (document.hidden || pending) return;
+    if (document.hidden || state.waiting || pending) return;
     state.open = true;
     state.manual = manual;
     closeSheet();
@@ -543,13 +567,32 @@ export default function ({parentElement, data, setTriggerValue}) {
     field.append(quick);
   }
   wrap.append(field, dock);
+  if (data.preflight && !data.public) {
+    state.checklist = hostChecklist(data.preflight);
+    wrap.append(state.checklist);
+  }
   wrap.onkeydown = e => { if (e.key === "Escape") hide(); };
   shield.hidden = true;
   if (data.playing && !document.hidden && (previous ? state.open : autoOpen)) open(!!state.manual, true);
   else hide();
   root.replaceChildren(wrap);
 
-  const obscured = () => { if (document.hidden) hide(); };
+  function waitForSync() {
+    if (data.public || data.stage === "ended") return;
+    // Neither a timeout nor a sleeping tab proves whether a move arrived.
+    // Ask only for a new projection, never replay a pending command.
+    clearTimeout(releaseDelay);
+    hide();
+    state.waiting = true;
+    if (state.checklist) state.checklist.hidden = true;
+    for (const b of wrap.querySelectorAll("button")) b.disabled = true;
+    note.textContent = "等待同步座位和进度。若长时间无响应，请刷新并用原账号进入本桌。";
+  }
+  const obscured = () => {
+    waitForSync();
+    if (state.waiting && !document.hidden) state.trigger("wake", true);
+  };
+  if (state.waiting) waitForSync();
   state.connect = (seconds, trigger, count, restSeconds) => {
     clearTimeout(dismissal);
     state.trigger = trigger;
@@ -572,10 +615,14 @@ export default function ({parentElement, data, setTriggerValue}) {
     window.addEventListener("blur", hide);
     window.addEventListener("pagehide", hide);
     document.addEventListener("visibilitychange", obscured);
+    window.addEventListener("offline", waitForSync);
+    window.addEventListener("online", obscured);
     return () => {
       window.removeEventListener("blur", hide);
       window.removeEventListener("pagehide", hide);
       document.removeEventListener("visibilitychange", obscured);
+      window.removeEventListener("offline", waitForSync);
+      window.removeEventListener("online", obscured);
       // A timer refresh immediately reconnects the same projection.
       dismissal = setTimeout(() => {
         clearTimeout(releaseDelay);

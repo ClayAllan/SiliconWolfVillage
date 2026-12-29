@@ -75,6 +75,16 @@ class SignupReviewTest(TestCase):
                 expected = [self.players[-1].name] if kind == "有人加入" else []
                 self.assertEqual(self.event()["queue"], expected + [self.member.name])
 
+    def test_changed_selection_cannot_confirm_the_old_action_in_one_rerun(self):
+        self.prepare()
+        self.run_app("我要参加")
+        next(s for s in self.app.selectbox if s.label == "改为").select("取消报名")
+        self.run_app()
+        next(s for s in self.app.selectbox if s.label == "改为").select("先待定")
+        self.rejected("确认取消报名", "未提交")
+        self.run_app("确认改为待定")
+        self.assertEqual(self.event()["maybe"], [self.member.name])
+
     def test_repeat_change_and_waitlist_race(self):
         self.prepare(filled=11)
         self.change("地点")

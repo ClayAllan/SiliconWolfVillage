@@ -22,6 +22,7 @@ from storage.club_store import MAX_CLUB_BYTES, ClubStoreError, GitHubStore, Memo
 from ui import club_personal as personal, club_series as series_ui, moonlight, ui_design
 from ui.club_component import judge_html, judge_widget
 
+HOST_READINESS = 1
 CLUB_URL = "https://siliconwolfvillage.streamlit.app/?play=club"
 CST = timezone(timedelta(hours=8))
 
@@ -491,6 +492,12 @@ def _snapshot(value):
     return sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
+def _remember_picker(saved, widget):
+    # A fast switch and a click on the previous card can share a rerun.
+    # Record navigation before _inside consumes any of the old controls.
+    st.session_state[saved] = st.session_state[widget]
+
+
 def _choose(data, statuses, key):
     breaks = series_ui.breaks(data) if key == "meet" else set()
     ids = sorted(
@@ -526,7 +533,8 @@ def _choose(data, statuses, key):
         labels = {eid: label(eid) for eid in ids}
         widget = f"club_pick_{key}_" + _snapshot(list(labels.items()))
         selected = st.selectbox(
-            "选择场次", ids, index=ids.index(selected), format_func=labels.__getitem__, key=widget
+            "选择场次", ids, index=ids.index(selected), format_func=labels.__getitem__, key=widget,
+            on_change=_remember_picker, args=(saved, widget),
         )
     ss[saved] = selected
     return selected
@@ -631,10 +639,10 @@ def _change_password(club, who):
                 _notice("密码已修改，其他设备需重新登录。")
 
 
-def _remember_signup(control, seen):
+def _remember_signup(control, seen, selector, selected):
     # Callbacks run before Streamlit reruns the script. Only remember what
     # the clicked button actually showed, never a fresh view from the rerun.
-    st.session_state.club_clicked_signup = (control, seen)
+    st.session_state.club_clicked_signup = (control, seen, selector, selected)
 
 
 def _submit_signup(club, who, seen):
@@ -684,12 +692,12 @@ def _signup(club, who, eid, event, *, subsequent=False):
         actions["我来当法官"] = "担任法官"
     key = "club_signup_" + _snapshot([eid, name, status, full, event["judge"]])
 
-    def offer(label, intent, *, suffix=None, **kwargs):
+    def offer(label, intent, *, suffix=None, selected=None, **kwargs):
         seen = club_signup.choice(who, eid, event, intent)
         # Retire the prior widget when terms change so a delayed duplicate
         # cannot target the new confirmation, even if the label is identical.
         control = key + (suffix or label) + _snapshot(vars(seen))
-        st.button(label, key=control, on_click=_remember_signup, args=(control, seen), **kwargs)
+        st.button(label, key=control, on_click=_remember_signup, args=(control, seen, key, selected), **kwargs)
 
     old = st.session_state.pop("club_review_signup", None)
     if old and old.matches(who, eid, old.intent):
@@ -734,7 +742,7 @@ def _signup(club, who, eid, event, *, subsequent=False):
         choice = st.selectbox("改为", list(actions), index=None, placeholder="选择新的报名状态", key=key)
         if choice:
             confirm = {"先待定": "改为待定", "我要参加": "参加", "我来当法官": "担任法官"}.get(choice, choice)
-            offer("确认" + confirm, actions[choice], width="stretch")
+            offer("确认" + confirm, actions[choice], selected=choice, width="stretch")
 
 
 def _personal_status(who, eid, event):
@@ -805,7 +813,7 @@ def _meet(club, who, data, demo):
         if (ss.get("club_hosting") == eid and event.get("mode") == "auto"
                 and event.get("attempt_id", rid) == rid and event["status"] == "已归档"
                 and data["reports"].get(eid, {}).get("schema") == 2):
-            from ui.club_table import render_table
+            from ui.club_desk import render_table
 
             with st.container(key="club_play"):
                 render_table(club, who, eid, {**event, "round_id": rid}, demo, archived=True)
@@ -950,7 +958,7 @@ def _meet(club, who, data, demo):
 
 
 def _digital_table(club, who, eid, e, demo, data):
-    from ui.club_table import render_table
+    from ui.club_desk import render_table
 
     if e["mode"] == "auto":
         # Another phone can archive between the last poll and a manual refresh.
@@ -984,7 +992,7 @@ def _reopen_digital(club, who, eid, e):
 
 
 def _public_table(club, who, eid, rid, demo):
-    from ui.club_table import render_table
+    from ui.club_desk import render_table
 
     # A display device has no route back to a private hand without logging in again.
     st.button("退出公屏并登出", key="club_screen_exit", on_click=_reset)
@@ -1077,7 +1085,7 @@ def _show_report(report, avatars=None):
 
 def _judge(club, who, eid, e, data):
     if e["status"] == "进行中" and who.name:
-        from ui.club_table import table_style
+        from ui.club_desk import table_style
         st.html(table_style())
         with st.container(key="club_play"):
             _judge_panel(club, who, eid, e, data)
@@ -1347,7 +1355,11 @@ def _inside(club, who, demo, *, locator=None):
     clicked = ss.pop("club_clicked_signup", None)
     if not arrived and clicked and ss.get(clicked[0]):
         try:
-            _submit_signup(club, who, clicked[1])
+            _, seen, selector, selected = clicked
+            if selected is not None and ss.get(selector) != selected:
+                st.warning("报名选择已切换，本次未提交。请核对后重新确认。")
+            else:
+                _submit_signup(club, who, seen)
         except PermissionError:
             if not demo:
                 st.button("退出", on_click=_reset, key="club_expired")
@@ -1406,7 +1418,7 @@ def _inside(club, who, demo, *, locator=None):
         _stats(data, who)
     elif page == "我的" and who.name:
         if ss.get("club_personal_panel") == "preferences":
-            from ui.club_table import render_preferences
+            from ui.club_desk import render_preferences
             st.button("返回个人中心", icon=":material/arrow_back:", on_click=personal.open_panel)
             st.subheader("游戏偏好")
             st.caption("仅在本机生效。每次开局请在实际播报设备上手动开启语音。")
