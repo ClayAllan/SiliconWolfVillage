@@ -1308,10 +1308,13 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 
   function takePage() {
     const king = state.take.king, victim = state.selected[0];
-    return heading(label(king) + "白狼王自爆", "请选择另一名存活玩家。若自爆已判胜，不再带人。") +
+    const last = numberOf("狼人") === 1;
+    const call = label(king) + "白狼王自爆" + (last ? "，游戏结束。" : "，带走 " + label(victim) + "。");
+    const confirm = !victim ? "请选择目标" : last ? "确认自爆，不带人" : "确认带走 " + label(victim);
+    return heading(victim ? "确认后宣读" : label(king) + "白狼王自爆",
+      victim ? call : "请选择另一名存活玩家。若自爆已判胜，不再带人。") +
       choices(living().filter(i => i !== king)) +
-      row(button("undo","返回"),button("confirmTake",victim ? "确认带走 " + label(victim) : "请选择目标",
-        "warn",takeKey(),!victim));
+      row(button("undo","返回"),button("confirmTake",confirm,"warn",takeKey(),!victim));
   }
 
   function takePlayer() {

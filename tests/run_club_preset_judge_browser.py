@@ -164,7 +164,10 @@ def matrix(page, directory, count, board, election, digital):
         hunter = seats_for(cards, "猎人")[0]
         play(page, "explode", king, "pickVictim")
         assert page.locator(f'[data-do="seat"][data-value="{king}"]').is_disabled()
-        play(page, hunter, "confirmTake")
+        play(page, hunter)
+        call = page.locator(".stage-core section").inner_text()
+        assert f"{king} 号白狼王自爆，带走 {hunter} 号。" in call and "猎人" not in call
+        play(page, "confirmTake")
         assert observe(page, digital)["dead"] == [king, hunter]
         assert "猎人行动" in page.locator(".stage-core").inner_text()
         assert not page.locator('[data-do="explode"]').count()
@@ -187,7 +190,10 @@ def matrix(page, directory, count, board, election, digital):
             cast(page, previous, voter)
         else:
             # The last wolf's departure settles the game before any carry.
-            play(page, "explode", king, "pickVictim", voter, "confirmTake")
+            play(page, "explode", king, "pickVictim", voter)
+            call = page.locator(".stage-core section").inner_text()
+            assert f"{king} 号白狼王自爆，游戏结束。" in call and f"{voter} 号" not in call
+            play(page, "confirmTake")
             assert voter not in observe(page, digital)["dead"]
             break
     assert "好人阵营胜利" in page.locator("#page").inner_text()
