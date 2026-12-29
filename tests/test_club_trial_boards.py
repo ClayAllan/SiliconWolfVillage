@@ -15,7 +15,7 @@ from service.club_table import _deal
 LEGACY = tuple((n, None) for n in range(8, 13)) + tuple((n, MECHANICAL) for n in range(9, 13))
 TRIALS = (
     (8, GUARD_ONLY, 2, 3), (9, GUARD_ONLY, 3, 3), (10, GUARD_ONLY, 3, 4),
-    (11, WHITE_GUARD, 2, 4), (12, WHITE_GUARD, 3, 4), (12, WHITE_GRAVE, 3, 4),
+    (12, WHITE_GUARD, 3, 4), (11, WHITE_GUARD, 2, 4), (12, WHITE_GRAVE, 3, 4),
 )
 
 

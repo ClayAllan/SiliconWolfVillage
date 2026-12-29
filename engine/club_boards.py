@@ -16,7 +16,7 @@ MECHANICAL_SIZES = tuple(_PACK)
 _SIZES_BY_BOARD = {
     MECHANICAL: MECHANICAL_SIZES,
     GUARD_ONLY: (8, 9, 10),
-    WHITE_GUARD: (11, 12),
+    WHITE_GUARD: (12, 11),
     WHITE_GRAVE: (12,),
 }
 # Existing picker indices never move. Reading and starting a preset are
@@ -25,8 +25,7 @@ READ_PRESETS = tuple((n, None) for n in SIZES) + tuple(
     (n, board) for board, sizes in _SIZES_BY_BOARD.items() for n in sizes
 )
 _ENABLED_TRIALS = (GUARD_ONLY, WHITE_GUARD)
-PRESETS = tuple((n, b) for n, b in READ_PRESETS
-                if (b not in TRIAL_BOARDS or b in _ENABLED_TRIALS) and (b != WHITE_GUARD or n == 12))
+PRESETS = tuple((n, b) for n, b in READ_PRESETS if b not in TRIAL_BOARDS or b in _ENABLED_TRIALS)
 
 
 @dataclass(frozen=True)
