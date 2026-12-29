@@ -268,6 +268,11 @@
 - **State:** APPROVED on 2026-12-29 Beijing time. The Owner reported inconsistent numbers on the signup and suggested seating views and requested a synchronized two-column layout for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
 - **Scope:** Meeting UI and its view logic. Preserve the existing table orientation, signup precedence, lock and swap rules, access boundaries and historical records.
 
+### DEC-032 — Automatic signup and seating updates
+
+- **State:** APPROVED on 2026-12-29 Beijing time. The Owner requested automatic cross-device updates to signups and seats while retaining the low-cost architecture for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
+- **Scope:** The meeting view. Preserve existing authorization, table and judge boundaries, transaction checks, history and the manual refresh fallback. No new paid service, persistent heartbeat, schema change or claim of real-device acceptance.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

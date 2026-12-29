@@ -2,11 +2,13 @@
 
 > Snapshot date: 2026-12-29 (UTC and Beijing)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `1cb2d56628bf434fe641c5494aaf721d58fcf516`
+> Main SHA at snapshot: `8c2c262f1b63517596e48388764980d24ed5d3c7`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
+
+- The preceding [#143](https://github.com/ClayAllan/SiliconWolfVillage/pull/143) handoff passed [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52491304706) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52491756667). DEC-032 adds an in-process change counter for open meeting pages. Idle checks use no private-store requests. A batch of changed views shares one validated read and checks each identity separately. See [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) for release evidence and [the guide](manuals/线下俱乐部.md) for editor pauses and process boundaries.
 
 - **DEC-031 is live.** [#142](https://github.com/ClayAllan/SiliconWolfVillage/pull/142) merged at `1cb2d56628bf434fe641c5494aaf721d58fcf516` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/142#issuecomment-8180338664) of `1d5d4a22ad3a8862f2e3760348e54c61f1db3af6`. [PR checks](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52488320611), [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52489536606) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52489908983) passed. The two-column meeting view shows seat numbers only for the proposed plan. After lock, the judge assistant or electronic table may change seats independently. [#104 acceptance](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8180836389) covers the hosted demo and separate device checks.
 

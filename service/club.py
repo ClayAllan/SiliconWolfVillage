@@ -330,31 +330,8 @@ class Club(series.Series, club_profiles.Profiles):
     def view(self, who):
         """Server-only UI model. Project display cards before rendering any browser controls."""
         data = validate(self.store.read())
-        self._check(data, who)
-        view = {
-            "members": sorted(data["members"]),
-            "organizers": sorted(data.get("organizers", [])) if not who.name else [],
-            "can_organize": not who.name or who.name in data.get("organizers", []),
-            "created_events": [eid for eid, e in data["events"].items() if e.get("creator") == who.name],
-            "events": {eid: _event_view(e) for eid, e in data["events"].items()},
-            "reports": copy.deepcopy(data["reports"]),
-        }
-        view["features"] = self.features if "ids" in data else frozenset()
-        if not who.name:
-            view["manifest_bytes"] = getattr(self.store, "manifest_bytes", None)
-        view["cards"] = {n: club_profiles.card(data, n) for n in data["members"]}
-        view["profile_revisions"] = {n: c["profile_revision"] for n, c in view["cards"].items()}
-        view["snapshot_cards"] = {}
-        if "gatherings" in data:
-            from service.club_codec import snapshot_cards
-            view["ids"] = data["ids"].copy()
-            view["snapshot_cards"] = {gid: snapshot_cards(data, gid) for gid, game in data["events"].items()
-                                      if game["status"] == "进行中"}
-            view.update(multi=data["multi"], gatherings={
-                eid: series.public_group(g) for eid, g in data["gatherings"].items()})
-            view["created_events"] = [g["games"][-1] for g in data["gatherings"].values()
-                                      if g.get("creator") == who.name and not g["closed"]]
-        return view
+        from service.club_meetings import project
+        return project(self, who, data)
 
     def report(self, who, gid):
         def authorize(data):
@@ -367,6 +344,10 @@ class Club(series.Series, club_profiles.Profiles):
             self._check(validate(data), who)
             _require(gid in data["reports"], "未找到已归档对局。")
         return self.store.replay(gid, authorize=authorize)
+
+    def _notify_meetings(self):
+        from service.club_meetings import feed_for
+        feed_for(self).changed()
 
     def _write(self, who, operation, *, registration=False):
         def transaction(data):
@@ -385,6 +366,8 @@ class Club(series.Series, club_profiles.Profiles):
                 return self.store.update(transaction)
             finally:
                 self.tables.invalidate()
+                # Even a lost write response may represent a successful commit.
+                self._notify_meetings()
 
     def register(self, group, name, password, nickname=None):
         if not _matches(group, self.group):
