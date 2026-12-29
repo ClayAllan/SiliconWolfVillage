@@ -596,7 +596,7 @@ class Club(series.Series, club_profiles.Profiles):
         with self.tables.lock:
             locked = self._event(who, eid, apply)
             if isinstance(locked, dict):
-                self.tables.open(eid, locked)
+                club_table.open_table(self.tables, eid, locked)
                 return rid
             return locked
 

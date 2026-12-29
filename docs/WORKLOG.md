@@ -384,3 +384,8 @@ Never claim a manual acceptance, review, test, or deployment succeeded without a
 
 - #146 final 6319d19c510522c93c98643b31de0e79578f040a, review 8198192474 and PR CI 52602697850 (656 tests per Python). Merged as 831dd89de6d26d39f21006d14fde80e2f4dd5054. Anonymous 390 px demo exercised tentative signup, waitlist, promotion and draft return. Main CI 52603932127 launched.
 - #104 read-first stage accepts neutral frozen cards and six trial combinations. Keep old defaults and nine enabled presets. Validate server write fences, frozen choices, old reports and wolf team scoring.
+
+### 2026-12-30 · #104 · Rollout check after #147
+
+- [#147](https://github.com/ClayAllan/SiliconWolfVillage/pull/147) merged at `8f43727cba9cf2658cf8db351578b7e7b5b9d775` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/147#issuecomment-8198483676) of `c984a92ac9a063f5ad88928a3f62f9ac5501eabe`. [CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52604410988), [main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52605236563) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52605638867) passed. #146 [main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52603932127) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52604389272) passed too.
+- Multiple anonymous club reads showed old dependencies. An isolated hot update from 831dd89 preserved synthetic login throttling, the open deal, sync feed and existing session, then started all nine existing automatic presets. No process restart or production writes.

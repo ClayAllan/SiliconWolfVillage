@@ -98,6 +98,11 @@ class _Runtime:
         return table if table and table.matches(e) else None
 
 
+def open_table(router, eid, event):
+    # A retained router owns the lock and live deals. New deals use this release.
+    _Runtime.open(router, eid, event)
+
+
 def _deal(size, board=None):
     require_playable(size, board)
     roles = roles_for(size, board)

@@ -93,6 +93,11 @@ _feeds = WeakKeyDictionary()
 _registry_lock = Lock()
 
 
+def read_feed(feed, club, who):
+    # Reuse the counter, cache and locks, but project with the current reader.
+    return MeetingFeed.read(feed, club, who)
+
+
 def feed_for(club):
     with _registry_lock:
         if club.tables not in _feeds:
