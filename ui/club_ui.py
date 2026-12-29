@@ -14,15 +14,17 @@ from ui.club_rules import board_label as _board_label, field_guide, opening_summ
 from ui.club_links import event_locator, latest_game, parse_entry
 from ui.club_picker import pick_board
 from service import club_signup
-from service.club import BOARD, MODES, Club, Identity, empty_v2, rotation, signup_status
+from service.club import BOARD, MODES, Identity, empty_v2, rotation, signup_status
+from service.club_meetings import MeetingClub, feed_for
 from service.club_rollout import RolloutStore, STAGES, read_stage, stage_for
 from service.club_table import judge_draft, judge_seed, table_action, table_view
 from service.club_reports import battle_text, parse_report, statistics, validate_report
 from storage.club_store import MAX_CLUB_BYTES, ClubStoreError, GitHubStore, MemoryStore
-from ui import club_personal as personal, club_seating, club_series as series_ui, moonlight, ui_design
+from ui import club_personal as personal, club_seating, club_series as series_ui, club_sync, moonlight, ui_design
+from ui.club_seat_editor import seating_editor
 from ui.club_component import judge_html, judge_widget
 
-MEETING_LAYOUT = 2
+MEETING_LAYOUT = 3
 CLUB_URL = "https://siliconwolfvillage.streamlit.app/?play=club"
 CST = timezone(timedelta(hours=8))
 
@@ -40,7 +42,7 @@ def _demo(mode, size=12, election=True, practice=None, board=None):
     seed["ids"] = {name: "m_" + sha256(("swv-demo-v1:" + name).encode()).hexdigest()[:32] for name in names}
     people = [Identity(n, secrets.token_urlsafe(32), seed["ids"][n]) for n in names]
     seed["members"] = {p.name: sha256(p.key.encode()).hexdigest() for p in people}
-    club = Club(MemoryStore(seed), secrets.token_urlsafe(32), owner.key,
+    club = MeetingClub(MemoryStore(seed), secrets.token_urlsafe(32), owner.key,
                 features={"snapshots", "avatars", "profiles", "admin"})
     if mode == "paper":
         eid = club.create(owner, f"{_next_day()} 18:30", "青松桌游社 · 二号厅",
@@ -296,14 +298,14 @@ def _configured():
         return None
     repo, token, group, admin = values
     if features is not missing:  # An explicit empty setting is an emergency override.
-        return Club(GitHubStore(repo, token), group, admin, features=features)
+        return MeetingClub(GitHubStore(repo, token), group, admin, features=features)
     store = RolloutStore(repo, token)
     who = st.session_state.get("club_identity")
     if who is not None and not who.name:
         store.stage = read_stage(store)
     else:
         store.stage = _preview_stage(store.login_scope, sha256(token.encode()).digest(), store)
-    return Club(store, group, admin, features=STAGES.get(store.stage, ""))
+    return MeetingClub(store, group, admin, features=STAGES.get(store.stage, ""))
 
 
 def _reset():
@@ -372,7 +374,7 @@ def _entry(club):
         stage = club.store.stage if remote else stage_for(club.features)
         source = "store" if remote else "override"
         release += f' data-profile-source="{source}" data-profile-stage="{stage}"'
-    st.html(f'<div class="c-welcome" data-club-links="1"{release} data-profile-reader="1" data-profile-rollout="1" data-signup-review="1">'
+    st.html(f'<div class="c-welcome" data-club-links="1"{release} data-profile-reader="1" data-profile-rollout="1" data-signup-review="1" data-meeting-sync="1">'
             '<b>周末，一起玩狼人杀</b><span>约局报名 · 查看战绩</span></div>')
     if "event" in st.query_params:
         st.caption("登录或注册后查看分享的活动。")
@@ -725,7 +727,7 @@ def _signup(club, who, eid, event, *, subsequent=False):
     if status == "暂定":
         actions.pop("先待定")
     actions["取消报名"] = "取消报名"
-    with st.expander("更改报名"):
+    with st.expander("更改报名", key=club_sync.edit_key("signup", eid), on_change="rerun"):
         if name in q:
             st.caption("更改后会让出当前名额。重新报名时需要重新排队。")
         elif status == "本局法官":
@@ -789,11 +791,12 @@ def _unavailable(data, eid):
     else:
         st.warning("分享的活动不可用，请向发起人核对链接。")
     if st.button("查看其他活动", key="club_browse"):
+        st.session_state.pop("club_sync_ended", None)
         st.query_params.from_dict({"play": "club"})
         st.rerun()
 
 
-def _meet(club, who, data, demo):
+def _meet(club, who, data, demo, *, revision=None):
     ss = st.session_state
     owner = not who.name
     # An archived game is no longer in the open-event picker. Keep the result
@@ -811,6 +814,11 @@ def _meet(club, who, data, demo):
             series_ui.break_panel(club, who, data, eid, result=True)
             return
         ss.pop("club_result", None)
+    # A remote cancellation must not silently move an open signup form to a
+    # different gathering. Require an explicit choice before browsing again.
+    if ended := ss.get("club_sync_ended"):
+        _unavailable(data, ended)
+        return
     eid = _choose(data, ["报名中", "进行中"], "meet")
     if not eid:
         ss.pop("club_hosting", None)
@@ -853,6 +861,9 @@ def _meet(club, who, data, demo):
         tag = f"第 {number} 局 · " + tag
     if mine:
         tag = "我发起的 · " + tag
+    if revision is not None:
+        club_sync.observe(club, who, data, eid, revision, confirming="club_review_signup" in ss)
+        tag += " · 自动同步"
     count = layout.count
     vacancy = "已到场" if active else ("已满员" if count == size else f"还差 {size-count} 人")
     race = "有警" if e.get("election", True) else "无警"
@@ -878,7 +889,7 @@ def _meet(club, who, data, demo):
             if status != "未报名":
                 st.html(f'<div class="c-personal">{escape(status)}</div>')
             if status.startswith("候补"):
-                st.caption("有空位自动递补。请刷新查看，无微信通知。")
+                st.caption("有空位自动递补，无微信通知。")
         if at_table or can_start or can_upload:
             if at_table:
                 action = "进入电子牌桌"
@@ -925,7 +936,7 @@ def _meet(club, who, data, demo):
             if data.get("multi") and (data["can_organize"] or mine or judge):
                 scope = personal.scope(data, q + e["maybe"])
                 key = "club_plan_" + _snapshot([eid, e, scope])
-                if message := club_seating.seating_editor(club, who, eid, e, data, layout, key):
+                if message := seating_editor(club, who, eid, e, data, layout, key):
                     _notice(message)
             if not auto and not e["judge"] and (options := rotation(data, e)):
                 st.html(personal.member_line(data, "自愿轮值建议", options[:3]))
@@ -1013,7 +1024,7 @@ def _manage_event(club, who, eid, e, *, ongoing=False):
                 club.manage(who, eid, "重新开放", previous=e)
                 _notice("已重新开放报名。请法官从本场进入法官台，重新确认到场玩家。")
     else:
-        with st.expander("调整本局配置" if ongoing else "调整本次活动"):
+        with st.expander("调整本局配置" if ongoing else "调整本次活动", key=club_sync.edit_key("event", eid), on_change="rerun"):
             if not ongoing:
                 previous = (e["when"], e["place"])
                 moment = datetime.strptime(e["when"], "%Y-%m-%d %H:%M")
@@ -1334,7 +1345,7 @@ def _inside(club, who, demo, *, locator=None):
     arrived = locator and locator != ss.get("club_link")
     if arrived:
         _leave_table()
-        for key in ("club_menu", "club_owner_menu", "club_notice", "club_updated_event"):
+        for key in ("club_menu", "club_owner_menu", "club_notice", "club_updated_event", "club_sync_ended"):
             ss.pop(key, None)
         for key in list(ss):
             if key.startswith("club_pick_meet_"):
@@ -1357,6 +1368,8 @@ def _inside(club, who, demo, *, locator=None):
     notice = st.empty()
     hosting = bool(ss.get("club_hosting"))
     if msg := ss.pop("club_notice", None):
+        # Submitted forms should not keep a finished edit blocking future updates.
+        ss.club_edit_epoch = ss.get("club_edit_epoch", 0) + 1
         if hosting:
             st.toast(msg)
         else:
@@ -1372,8 +1385,20 @@ def _inside(club, who, demo, *, locator=None):
         st.button("刷新", key="club_refresh")
         if demo or not who.name:
             st.button("退出体验" if demo else "退出", on_click=_reset, key="club_exit")
+    # Read the counter before the document. A racing commit must remain visible
+    # to the next tick even when the current network response is older.
+    feed = feed_for(club)
+    revision = feed.version
+    pending = ss.pop("club_sync_pending", None)
     try:
-        data = club.view(who)
+        if (not demo and not hosting and not arrived and not clicked and
+                pending == (feed.identity, who, ss.get("club_last_meet"))):
+            revision, data = feed.read(club, who)
+            current = ss.get("club_last_meet")
+            if data["events"].get(current, {}).get("status") == "已取消":
+                ss.club_sync_ended = current
+        else:
+            data = club.view(who)
     except (ValueError, PermissionError, ClubStoreError):
         if who.name and not demo:
             st.button("退出", on_click=_reset, key="club_expired")
@@ -1425,7 +1450,7 @@ def _inside(club, who, demo, *, locator=None):
             personal.account(club, who, data, _change_password)
             st.button("退出登录", on_click=_reset, key="club_exit", width="stretch")
     else:
-        _meet(club, who, data, demo)
+        _meet(club, who, data, demo, revision=None if demo else revision)
 
 
 def render_club():
