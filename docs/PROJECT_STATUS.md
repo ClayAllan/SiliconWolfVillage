@@ -1,17 +1,19 @@
 # SiliconWolfVillage — Project Status
 
-> Snapshot date: 2026-12-28 (UTC), 2026-12-29 in Beijing
+> Snapshot date: 2026-12-29 (UTC and Beijing)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `e6d7410c701f577ca9cc36e11bd3743fc889e92f`
+> Main SHA at snapshot: `cca21f77c80cfcadf8203423627c7ee1e8a59776`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
 
+- **Member profiles are live.** [#136](https://github.com/ClayAllan/SiliconWolfVillage/pull/136) passed [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52416695378) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52416997692). DEC-029 rollout reached `full` after verifying each hosted stage. The anonymous registration page exposes the optional nickname field. No real account was used. See the [member guide](manuals/线下俱乐部.md#个人中心与头像) and [acceptance record](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667). WeChat and in-person checks remain open.
+
 - [#135](https://github.com/ClayAllan/SiliconWolfVillage/pull/135) added mobile and packaged avatar regression coverage. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52413816651) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52414161773) passed. The protected V2 backup and independent comparison passed. DEC-029 authorizes the staged release. Check the [current stage and acceptance evidence](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) before any maintenance.
 
 - [#132](https://github.com/ClayAllan/SiliconWolfVillage/pull/132) and [#133](https://github.com/ClayAllan/SiliconWolfVillage/pull/133) merged the V2 profile reader, gated edits, frozen game records, mobile personal centre and 36 presets. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52405837931) passed 621 tests per Python version and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52406195255) succeeded.
-- **Hosted reader and demo verified.** After [#134](https://github.com/ClayAllan/SiliconWolfVillage/pull/134), the old club page persisted despite a passing lobby smoke. One authorized restart under DEC-028 restored the expected reader. [Anonymous checks](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) verified all three avatar sheets, editing and restoration in the disposable demo. Live profile writes remain gated. No production data or settings were changed.
+- **Hosted reader and demo verified.** After [#134](https://github.com/ClayAllan/SiliconWolfVillage/pull/134), the old club page persisted despite a passing lobby smoke. One authorized restart under DEC-028 restored the expected reader. [Anonymous checks](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) verified all three avatar sheets, editing and restoration in the disposable demo. At that point live edits were still disabled.
 
 - [#131](https://github.com/ClayAllan/SiliconWolfVillage/pull/131) synchronized the previously verified guide and V2 records.
 
