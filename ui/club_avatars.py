@@ -6,9 +6,10 @@ from pathlib import Path
 
 from streamlit import runtime
 
-from service.club_profiles import AVATARS, valid_avatar
+from service.club_avatar_ids import AVATARS, NEUTRAL_AVATAR, valid_avatar
 
 
+NEUTRAL_AVATAR_READER = 1
 CATALOG = dict(zip(AVATARS, (
     "枫火赤狐", "雾枝松鼠", "午夜黑猫", "暖炉橘猫", "霜岭雪豹", "蜂蜜棕熊",
     "林间白鹿", "暮羽渡鸦", "古树夜枭", "秋栗小熊猫", "溪岸水獭", "苔原刺猬",
@@ -21,8 +22,10 @@ _ROOT = Path(__file__).with_name("assets") / "avatars"
 _GROUPS = ("forest", "traveler", "fantasy")
 
 
-@lru_cache(maxsize=75)
+@lru_cache(maxsize=76)
 def _asset(path):
+    if path == "club_neutral.svg":
+        return (_ROOT.parent / path).read_bytes()
     return (_ROOT / path).read_bytes()
 
 
@@ -31,17 +34,25 @@ def _url(path):
         return ""
     try:
         raw = _asset(path)
-        src = runtime.get_instance().media_file_mgr.add(raw, "image/webp", "club-avatar-" + path)
+        mime = "image/svg+xml" if path == "club_neutral.svg" else "image/webp"
+        src = runtime.get_instance().media_file_mgr.add(raw, mime, "club-avatar-" + path)
     except (OSError, RuntimeError):
         return ""
     return "." + src if src.startswith("/media/") else src
 
 
 def sheets():
-    return {group: url for group in _GROUPS if (url := _url(group + "_v1.webp"))}
+    sources = {group: group + "_v1.webp" for group in _GROUPS}
+    sources[NEUTRAL_AVATAR] = "club_neutral.svg"
+    return {group: url for group, path in sources.items() if (url := _url(path))}
 
 
 def thumbnail(avatar_id):
+    if avatar_id == NEUTRAL_AVATAR:
+        try:
+            return "data:image/svg+xml;base64," + b64encode(_asset("club_neutral.svg")).decode("ascii")
+        except OSError:
+            return ""
     if not valid_avatar(avatar_id):
         return ""
     try:
@@ -55,7 +66,11 @@ def avatar_html(avatar_id, size=40):
     size = max(16, min(int(size), 256))
     label = "默认头像"
     image = ""
-    if valid_avatar(avatar_id):
+    if avatar_id == NEUTRAL_AVATAR:
+        src = _url("club_neutral.svg")
+        if src:
+            image = f"url('{src}') center/cover no-repeat,"
+    elif valid_avatar(avatar_id):
         label = CATALOG[avatar_id]
         group, number = avatar_id.split("_")
         index = int(number) - 1

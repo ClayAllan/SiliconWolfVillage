@@ -13,9 +13,11 @@ import re
 
 from engine.club_boards import board_name
 from service import club_profiles
+from service.club_avatar_ids import matches_locked_card, valid_snapshot_avatar
 from service.club_reports import statistics, validate_name, validate_report
 
 
+NEUTRAL_AVATAR_READER = 1
 _V1 = {"version", "members", "events", "reports"}
 _V2 = {"version", "members", "events", "games", "report_index", "writable", "multi"}
 _INDEX = {"schema", "winner", "positions", "roles", "sha256"}
@@ -170,7 +172,7 @@ def _check_cards(data, gid, cards):
     for item in cards.values():
         _require(type(item) is dict and set(item) == {"nickname", "avatar_id"})
         labels.add(validate_name(item["nickname"]))
-        _require(club_profiles.valid_avatar(item["avatar_id"]))
+        _require(valid_snapshot_avatar(item["avatar_id"]))
     # Legacy accounts can differ only in case. Exact labels remain distinct.
     _require(len(labels) == len(cards))
 
@@ -191,8 +193,7 @@ def validate_snapshots(data):
             for name in _participants(game):
                 mid = data["ids"][name]
                 if gid in snapshots:
-                    card = club_profiles.card(data, name)
-                    _require(snapshots[gid][mid] == {k: card[k] for k in ("nickname", "avatar_id")})
+                    _require(matches_locked_card(data, name, snapshots[gid][mid]))
                 else:
                     # Only pre-upgrade locks without edited members can use
                     # the old login-label path for delayed offline imports.

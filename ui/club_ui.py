@@ -24,7 +24,7 @@ from ui import club_personal as personal, club_meeting, club_seating, club_serie
 from ui.club_seat_editor import seating_editor
 from ui.club_component import judge_html, judge_widget
 
-MEETING_LAYOUT = 4
+MEETING_LAYOUT = 5
 CLUB_URL = "https://siliconwolfvillage.streamlit.app/?play=club"
 CST = timezone(timedelta(hours=8))
 
@@ -367,6 +367,8 @@ def _blank_judge():
 
 
 def _entry(club):
+    from engine import club_boards
+    from service import club as club_service, club_codec, club_profiles, club_reports
     ss = st.session_state
     release = ' data-club-release="series-v2-1"' if club is not None else ""
     if club is not None:
@@ -374,6 +376,17 @@ def _entry(club):
         stage = club.store.stage if remote else stage_for(club.features)
         source = "store" if remote else "override"
         release += f' data-profile-source="{source}" data-profile-stage="{stage}"'
+    # Report the real registry and write fence, independent of the lobby marker.
+    board_reader = (len(getattr(club_boards, "READ_PRESETS", ())) == 15
+                    and hasattr(club_service, "require_playable") and hasattr(club_reports, "WOLF_ROLES"))
+    release += f' data-board-reader="{int(board_reader)}" data-boards="{len(club_boards.PRESETS)}"'
+    # Probe the loaded modules, since a rolling worker can retain an older reader.
+    from ui import club_avatars, club_component, club_desk
+    readers = (club_codec, club_avatars, club_component, club_desk.club_table)
+    reader = all(getattr(module, "NEUTRAL_AVATAR_READER", 0) == 1 for module in readers)
+    writer = reader and all(getattr(module, "NEUTRAL_AVATAR_WRITER", 0) == 1
+                            for module in (club_profiles, personal))
+    release += f' data-avatar-reader="{int(reader)}" data-avatar-writer="{int(writer)}"'
     st.html(f'<div class="c-welcome" data-club-links="1"{release} data-profile-reader="1" data-profile-rollout="1" data-signup-review="1" data-meeting-sync="1">'
             '<b>周末，一起玩狼人杀</b><span>约局报名 · 查看战绩</span></div>')
     if "event" in st.query_params:

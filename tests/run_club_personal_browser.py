@@ -49,6 +49,8 @@ def exercise(page, url, folder):
         app = page
         page.goto(url + "?play=club", wait_until="domcontentloaded")
         expect(app.locator('.c-welcome')).to_have_attribute("data-profile-reader", "1", timeout=20000)
+        expect(app.locator(".c-welcome")).to_have_attribute("data-avatar-reader", "1")
+        expect(app.locator(".c-welcome")).to_have_attribute("data-avatar-writer", "0")
         click("查看示例")
     else:
         from run_role_library_browser import visit

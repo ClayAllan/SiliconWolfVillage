@@ -133,7 +133,7 @@ def check_offline(browser, folder):
     page.on("request", lambda r: requests.append(r.url) if r.url.startswith("http") else None)
     names = [f"秋叶{i}" for i in range(1, 13)]
     avatars = {name: f"forest_{i:02}" for i, name in enumerate(names, 1)}
-    avatars.update({"秋叶2": "fantasy_12", "秋叶3": "forest_01", "晚钟": "traveler_02"})
+    avatars.update({"秋叶2": "fantasy_12", "秋叶3": "forest_01", "秋叶4": "neutral", "晚钟": "neutral"})
     seed = dict(event_id="0123456789abcdef", attempt_id="123456789abcdef0", players=names,
                 judge="晚钟", board="预女猎守", avatars=avatars)
     file = folder / "judge.html"
@@ -145,6 +145,8 @@ def check_offline(browser, folder):
     expect(portraits).to_have_count(12)
     expect(portraits.first).to_have_attribute("data-avatar", "fantasy_12")
     expect(portraits.nth(1)).to_have_attribute("data-avatar", "forest_01")
+    expect(portraits.nth(3)).to_have_attribute("data-avatar", "neutral")
+    assert portraits.nth(3).evaluate('el => getComputedStyle(el).backgroundImage.includes("image/svg+xml")')
     capture(page, "club-table-paper")
     page.evaluate("""() => {
       const draw = CanvasRenderingContext2D.prototype.drawImage;

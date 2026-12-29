@@ -19,6 +19,7 @@ from ui.club_voice import public_cue, sound_bank
 from ui.moon_cards import face_html, stylesheet
 
 
+NEUTRAL_AVATAR_READER = 1
 ASSETS = Path(__file__).with_name("club_table_widgets")
 
 
@@ -39,7 +40,7 @@ def _registered_widget(name, _runtime):
         script += "\n" + (ASSETS / "avatars.js").read_text(encoding="utf-8")
     component = components.component(
         # A previous worker may still have the old widget definitions registered.
-        "club_ready_" + name,
+        "club_portrait_hand" if name == "hand" else "club_ready_" + name,
         html='<div class="table-widget"></div>',
         css=(ASSETS / "widgets.css").read_text(encoding="utf-8")
         + (stylesheet() + _seats_css() if name == "hand" else (ASSETS / "voice.css").read_text(encoding="utf-8")),

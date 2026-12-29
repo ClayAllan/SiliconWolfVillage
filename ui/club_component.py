@@ -5,7 +5,6 @@ from collections import Counter
 import json
 from pathlib import Path
 from functools import lru_cache
-import re
 
 import streamlit.components.v2 as components
 
@@ -14,6 +13,7 @@ from service.club_reports import parse_report
 from ui.club_portraits import portrait_css
 from ui.club_voice import _bank, _mechanical_bank, sound_bank
 
+NEUTRAL_AVATAR_READER = 1
 ROOT = Path(__file__).parent
 
 
@@ -58,10 +58,10 @@ def _judge_art(seed, offline):
     """Never put a whole sheet or an external dependency in a portable file."""
     if not seed or not seed.get("avatars"):
         return ""
+    from service.club_avatar_ids import valid_snapshot_avatar
     from ui.club_avatars import sheets, thumbnail
     ids = sorted({value for name in [*seed["players"], seed.get("judge")]
-                  if isinstance(value := seed["avatars"].get(name), str)
-                  and re.fullmatch(r"(forest|traveler|fantasy)_(0[1-9]|1[0-2])", value)})
+                  if valid_snapshot_avatar(value := seed["avatars"].get(name))})
     if not ids:
         return ""
     config = {"tiles": {key: thumbnail(key) for key in ids}} if offline else {"sheets": sheets()}

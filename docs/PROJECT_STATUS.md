@@ -2,11 +2,13 @@
 
 > Snapshot date: 2026-12-30 (Beijing)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `61510d4688d8cc5001e08ecd193f2af8ae92ce6c`
+> Main SHA at snapshot: `831dd89de6d26d39f21006d14fde80e2f4dd5054`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
+
+- **Meeting UI live.** [#146](https://github.com/ClayAllan/SiliconWolfVillage/pull/146) passed [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/146#issuecomment-8198192474) and [CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52602697850). Anonymous Chrome confirmed promotion and draft return. Next verify compatible readers before changing defaults or opening new decks.
 
 - **DEC-033 approved.** [Meeting UX, avatars and trial boards](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8198121360) follow #145 ([main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52497469249), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52497914114)). First deliver the meeting flow. Deploy compatible readers before enabling new avatar or board identifiers. Track hosted checks separately from mobile and player acceptance.
 
