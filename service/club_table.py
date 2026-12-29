@@ -14,7 +14,7 @@ from threading import Lock, RLock
 from time import monotonic
 from weakref import WeakKeyDictionary
 
-from engine.club_boards import board_name, roles_for
+from engine.club_boards import board_name, require_playable, roles_for
 from service.club_reports import validate_report
 from storage.club_store import ClubStoreError, GitHubStore, MemoryStore
 
@@ -99,6 +99,7 @@ class _Runtime:
 
 
 def _deal(size, board=None):
+    require_playable(size, board)
     roles = roles_for(size, board)
     secrets.SystemRandom().shuffle(roles)
     return roles

@@ -9,7 +9,7 @@ from collections import Counter
 from math import ceil
 from random import randint
 
-from engine.club_boards import rules_for
+from engine.club_boards import require_playable, rules_for
 from engine.club_mechanical import MechanicalWolf, Medium, settle as settle_mechanical
 from engine.game_engine import GameEngine
 from engine.roles import create_role
@@ -88,6 +88,7 @@ class Referee:
         if (not isinstance(roles, (list, tuple)) or not all(type(r) is str for r in roles)
                 or type(election) is not bool):
             raise ValueError("请核对自动法官的身份配置与警长设置。")
+        require_playable(len(roles), board)
         rules = rules_for(len(roles), board)
         if Counter(roles) != Counter(rules.roles):
             raise ValueError("请核对自动法官的身份配置与警长设置。")
