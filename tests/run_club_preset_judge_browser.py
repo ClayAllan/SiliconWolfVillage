@@ -20,7 +20,8 @@ from service.club_reports import parse_report
 from ui.club_component import _judge_presets, _judge_source, judge_html
 
 
-TRIALS = ((8, GUARD_ONLY), (9, GUARD_ONLY), (10, GUARD_ONLY))
+TRIALS = ((8, GUARD_ONLY), (9, GUARD_ONLY), (10, GUARD_ONLY),
+          (12, WHITE_GUARD))
 
 
 def seed_for(count, board, election, digital):
@@ -216,12 +217,12 @@ def standalone_drafts(page, folder):
     page.goto((ROOT / "ui/club_judge/index.html").as_uri())
     assert json.loads(page.locator("#club-presets").text_content()) == json.loads(_judge_presets())
     select = page.locator('[data-config="board"]')
-    select.select_option(value='机械狼通灵师')
-    page.locator('[data-config="size"]').select_option("8")
+    select.select_option(value=WHITE_GUARD)
+    page.locator('[data-config="size"]').select_option("10")
     assert "请重新选择" in page.locator("#page").inner_text()
     assert not page.locator('[data-do="start"]').count()
     select.select_option(value=GUARD_ONLY)
-    play(page, "start", 8, "identify", 8, "next")
+    play(page, "start", 10, "identify", 10, "next")
     snapshot = draft(page)
     assert snapshot["version"] == 2 and snapshot["state"]["board"] == GUARD_ONLY
     page.reload()
@@ -270,7 +271,7 @@ def king_recovery(page, folder):
     assert saved["state"]["state"]["phase"] == "take"
     for patch in ({"raceBoom": True}, {"selected": [4]}, {"selected": [6]}, {"selected": [1, 2]},
                   {"take": {"king": 1, "day": 1}}, {"take": {"king": 4, "day": 2}},
-                  {"pending": ["shot"]}, {"board": WHITE_GUARD}):
+                  {"pending": ["shot"]}, {"board": WHITE_GRAVE}):
         broken = deepcopy(saved)
         broken["state"]["state"].update(patch)
         load(page, folder, seed, broken)
@@ -325,7 +326,7 @@ def grave_history(page, folder):
 
 
 def race_limits(page, folder):
-    for count in (11, 12):
+    for count in (12,):
         seed = seed_for(count, WHITE_GUARD, True, True)
         cards = seed["roles"]
         king = seats_for(cards, "白狼王")[0]
@@ -450,7 +451,7 @@ def main():
                 page.close()
 
         try:
-            for check in (standalone_drafts, guard_drugs, voice_script, seed_contract):
+            for check in (standalone_drafts, king_recovery, race_limits, guard_drugs, voice_script, seed_contract):
                 exercise(check)
                 print(f"PASS {check.__name__}")
             for count, board in TRIALS:
