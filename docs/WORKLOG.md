@@ -331,6 +331,11 @@
 - [#136](https://github.com/ClayAllan/SiliconWolfVillage/pull/136) merged at `cca21f77c80cfcadf8203423627c7ee1e8a59776`. Review on `a6de8cc429d4e7b26d86e5334b6cddb0b39fa60f` completed without findings. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52416297181) and [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52416695378) passed 627 tests per Python version (3.11, 3.12, 3.14) and packaged assets. PR browser jobs, [zero-API preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52416297184) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52416997692) passed.
 - [#104 evidence](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) records hosted verification of `off`, `snapshots`, `avatars` and `full`. Only the separate private setting changed. The hosted demo passed portrait selection and restoration. No restart or credential change was needed. Real member writes and physical device acceptance were not exercised.
 
+### 2026-12-29 — Reproduce stale signups and bind consent to the displayed game
+
+- [#137](https://github.com/ClayAllan/SiliconWolfVillage/pull/137) merged at `f23d20a6715f3ade8deea1ceda55262be334de01`. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52418309025) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52418597839) passed. Anonymous registration was still full. The hosted app received the synthetic extra event parameter and rejected it under the old allowlist.
+- [DEC-030 acceptance](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8178513350). Before editing production code, `SignupReviewTest.test_original_five_and_single_changes` failed for all seven changed arrangements on that base. Both controls passed. The fix checks every storage attempt, including a synthetic 409, before changing queues or bench intentions. No schema change.
+
 ## Append new entries
 
 For each meaningful milestone, record:

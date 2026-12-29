@@ -107,3 +107,9 @@ if __name__ == "__main__":
     else:
         with patch.object(run_club_browser, "exercise", exercise):
             run_club_browser.main()
+
+        # Keep hosted checks read-only. Extend the existing offline club job
+        # with a separate temporary server for the stale-phone signup race.
+        import run_club_signup_browser
+        with patch.object(run_club_browser, "exercise", run_club_signup_browser.exercise):
+            run_club_browser.main()

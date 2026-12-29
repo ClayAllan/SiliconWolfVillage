@@ -26,7 +26,7 @@ if "remote" in st.query_params.get_all("play"):
 if "club" in st.query_params.get_all("play"):
     st.set_page_config(page_title="线下约局 · 硅基狼村", page_icon="🌙", layout="centered")
     from ui import club_ui
-    if not hasattr(club_ui, "RolloutStore"):
+    if not hasattr(club_ui, "club_signup"):
         # A rolling deployment can leave an older module in this worker. Avoid
         # mutating its globals while another session is rendering a table.
         importlib.invalidate_caches()

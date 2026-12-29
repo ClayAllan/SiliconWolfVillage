@@ -2,11 +2,13 @@
 
 > Snapshot date: 2026-12-29 (UTC and Beijing)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `cca21f77c80cfcadf8203423627c7ee1e8a59776`
+> Main SHA at snapshot: `f23d20a6715f3ade8deea1ceda55262be334de01`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
+
+- [#104 gathering upgrade](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8178513350) under DEC-030 starts with signup review, then authenticated links and private table checks. Preserve the full rollout. Recheck for locked games before merging and verify the actual club page after automatic deployment. No manual restart.
 
 - **Member profiles are live.** [#136](https://github.com/ClayAllan/SiliconWolfVillage/pull/136) passed [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52416695378) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52416997692). DEC-029 rollout reached `full` after verifying each hosted stage. The anonymous registration page exposes the optional nickname field. No real account was used. See the [member guide](manuals/线下俱乐部.md#个人中心与头像) and [acceptance record](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667). WeChat and in-person checks remain open.
 
