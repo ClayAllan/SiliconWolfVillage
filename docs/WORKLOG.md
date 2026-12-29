@@ -318,6 +318,9 @@
 - [#134](https://github.com/ClayAllan/SiliconWolfVillage/pull/134) merged as `923d7a7a2036655ba4a2a9e5268bb74ae8bb6a7b`. [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52407021452) and [lobby smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52407356792) passed. The club still served the old page.
 - After the DEC-028 no-lock check and one restart, `python tests/run_club_personal_browser.py --hosted` passed in Chrome. [#104 evidence](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) covers the anonymous profile card, three decoded sheets, 36 choices, save, restore, preferences and history. Live edits, protected backup and WeChat device acceptance remain separate.
 
+- In the hosted anonymous 390 px examples, the automatic and human electronic tables each decoded all 12 seat portraits and made zero additional WebP requests over 3.4 seconds after loading.
+- [#135](https://github.com/ClayAllan/SiliconWolfVillage/pull/135) adds the isolated profile and table browser tests to pull requests, plus packaged asset verification on all three Python versions. The workflow uses read-only repository permissions and no production credentials. The [first mobile job](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52412998425/job/162129446961) passed on `7c862760ec4b74a3682af9f38f049245f1d0d7ba`.
+
 ## Append new entries
 
 For each meaningful milestone, record:
