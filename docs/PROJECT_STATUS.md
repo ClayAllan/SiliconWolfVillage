@@ -2,13 +2,13 @@
 
 > Snapshot date: 2026-12-30 (Beijing)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `2cd28192e0d95cb8fb957856b86fda24b976eac9`
+> Main SHA at snapshot: `b73b011aaeed6780490a30b073046dfb420d340c`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
 
-- **Guard-only trials live.** [#150](https://github.com/ClayAllan/SiliconWolfVillage/pull/150) follows the verified meeting, reader and neutral-profile releases #146–149. Hosted Chrome saw 12 options and launched 8-seat guard practice. Next verify White Wolf King and Grave Keeper under [DEC-033](decisions/OWNER_DECISIONS.md#dec-033--focused-meetings-neutral-profiles-and-six-in-person-variants) and [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8198121360).
+- **DEC-033 is live.** [#151](https://github.com/ClayAllan/SiliconWolfVillage/pull/151) completes the [#104 release](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8198121360). [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52611048880) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52611583282) passed. Chrome verified both readers, the neutral writer, 15 playable presets, practice and an offline download on the public site. On rollback keep the latest compatible readers and disable new trial creation first. See [club instructions and verification](manuals/线下俱乐部.md). Keep player usability, physical devices, room audio and balance open.
 
 - **DEC-032 is live.** [#144](https://github.com/ClayAllan/SiliconWolfVillage/pull/144) merged at `8804dc2c62f20bdffb1b09e1b5da4705a28e01c7` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/144#issuecomment-8181525260) of `cb9184dc3511d0808fb328e0a3eb75d823456139`. [PR checks](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52495065081), [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52495899248) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52496320623) passed. Meeting pages compare an in-process revision every four seconds. Idle checks use no private-store requests. Changed views share a short-lived read with per-viewer authorization. See [#104 acceptance](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8181759534) for test boundaries and [the guide](manuals/线下俱乐部.md) for edit pauses and manual recovery.
 
