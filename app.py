@@ -16,7 +16,7 @@ import streamlit as st
 
 from ui import moonlight, moon_cards, moon_recap
 
-MEETING_LAYOUT = 7
+MEETING_LAYOUT = 8
 
 # Route before loading archives, AI clients, owner state or diagnostic panels.
 if "remote" in st.query_params.get_all("play"):
