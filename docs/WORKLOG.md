@@ -321,6 +321,11 @@
 - In the hosted anonymous 390 px examples, the automatic and human electronic tables each decoded all 12 seat portraits and made zero additional WebP requests over 3.4 seconds after loading.
 - [#135](https://github.com/ClayAllan/SiliconWolfVillage/pull/135) adds the isolated profile and table browser tests to pull requests, plus packaged asset verification on all three Python versions. The workflow uses read-only repository permissions and no production credentials. The [first mobile job](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52412998425/job/162129446961) passed on `7c862760ec4b74a3682af9f38f049245f1d0d7ba`.
 
+### 2026-12-29 Beijing — Protected club rollout
+
+- [#135](https://github.com/ClayAllan/SiliconWolfVillage/pull/135) merged at `e6d7410c701f577ca9cc36e11bd3743fc889e92f` after review of `516634a4e43b5eadfba8783741dd6cad6b9deff9` and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52413316606). [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52413816651) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52414161773) passed.
+- Under DEC-029, the encrypted backup and read-back matched the V2 manifest, archives, member associations and statistics. No games were locked at verification. Added a separate setting with commit-bound checks for registration, locks and edits. See [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) for deployment evidence. Live device acceptance remains separate.
+
 ## Append new entries
 
 For each meaningful milestone, record:

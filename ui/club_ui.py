@@ -13,6 +13,7 @@ from engine.club_boards import MECHANICAL, board_name, roles_for
 from ui.club_rules import board_label as _board_label, field_guide, opening_summary, practice_request, rules_button
 from ui.club_picker import pick_board
 from service.club import BOARD, MODES, Club, Identity, empty_v2, rotation, signup_status
+from service.club_rollout import RolloutStore, STAGES, read_stage, stage_for
 from service.club_table import judge_draft, judge_seed, table_action, table_view
 from service.club_reports import battle_text, parse_report, statistics, validate_report
 from storage.club_store import MAX_CLUB_BYTES, ClubStoreError, GitHubStore, MemoryStore
@@ -275,16 +276,31 @@ def _seat_example(club, gid):
         table_action(club, person, gid, rid, token, "read")
 
 
+@st.cache_data(ttl=20, max_entries=16, show_spinner=False)
+def _preview_stage(scope, credential_fingerprint, _store):
+    # Only the stage label is cached. Writes independently check the current commit.
+    return read_stage(_store)
+
+
 def _configured():
+    missing = object()
     try:
         values = [st.secrets.get("SWV_CLUB_" + k) for k in ("REPO", "TOKEN", "GROUP", "ADMIN")]
-        features = st.secrets.get("SWV_CLUB_PROFILE_FEATURES", "")
+        features = st.secrets.get("SWV_CLUB_PROFILE_FEATURES", missing)
     except Exception:
         return None
     if not all(values):
         return None
     repo, token, group, admin = values
-    return Club(GitHubStore(repo, token), group, admin, features=features)
+    if features is not missing:  # An explicit empty setting is an emergency override.
+        return Club(GitHubStore(repo, token), group, admin, features=features)
+    store = RolloutStore(repo, token)
+    who = st.session_state.get("club_identity")
+    if who is not None and not who.name:
+        store.stage = read_stage(store)
+    else:
+        store.stage = _preview_stage(store.login_scope, sha256(token.encode()).digest(), store)
+    return Club(store, group, admin, features=STAGES.get(store.stage, ""))
 
 
 def _reset():
@@ -348,7 +364,12 @@ def _blank_judge():
 def _entry(club):
     ss = st.session_state
     release = ' data-club-release="series-v2-1"' if club is not None else ""
-    st.html(f'<div class="c-welcome"{release} data-profile-reader="1">'
+    if club is not None:
+        remote = isinstance(club.store, RolloutStore)
+        stage = club.store.stage if remote else stage_for(club.features)
+        source = "store" if remote else "override"
+        release += f' data-profile-source="{source}" data-profile-stage="{stage}"'
+    st.html(f'<div class="c-welcome"{release} data-profile-reader="1" data-profile-rollout="1">'
             '<b>周末，一起玩狼人杀</b><span>约局报名 · 查看战绩</span></div>')
     if club is None:
         st.info("正式报名尚未启用。可查看示例或下载空白法官助手。")
