@@ -34,7 +34,7 @@ class Seating:
     @classmethod
     def from_event(cls, event):
         if event["status"] == "进行中":
-            # Electronic seats may already have changed in the private table.
+            # Neither electronic swaps nor local paper-judge swaps update the lock roster.
             kind = "attendance" if event.get("mode", "paper") != "paper" else "paper"
             return cls(tuple(event["roster"]), kind)
         size = event.get("size", 12)
@@ -47,8 +47,6 @@ class Seating:
         return len(self.confirmed) if self.kind in ("plan", "queue") else len(self.places)
 
     def personal_status(self, name, status):
-        if self.kind == "paper" and name in self.places:
-            return f"{status} · {self.places.index(name) + 1:02} 号"
         if self.kind != "plan":
             return status
         if name in self.confirmed:
@@ -61,7 +59,7 @@ class Seating:
 
     def _tile(self, i, current, cards):
         name = self.places[i]
-        numbered = self.kind in ("plan", "paper")
+        numbered = self.kind == "plan"
         number = f'<small>{i+1:02}</small>' if numbered else ""
         if name is None:
             empty = "空位" if numbered else "待报名"
@@ -85,12 +83,12 @@ class Seating:
         title, hint = {
             "queue": ("报名名单", "按报名顺序展示，尚未排座"),
             "plan": ("本局建议座次", "以锁定时的到场名单为准"),
-            "paper": ("本局座次", "已锁定到场名单"),
+            "paper": ("到场名单", "实际座位以现场法官安排为准"),
             "attendance": ("到场名单", "实际座位以电子牌桌为准"),
         }[self.kind]
-        order = (i for row in rows(len(self.places)) for i in row)
-        if self.kind in ("queue", "attendance"):
-            order = range(len(self.places))
+        order = range(len(self.places))
+        if self.kind == "plan":
+            order = (i for row in rows(len(self.places)) for i in row)
         tiles = "".join(self._tile(i, current, cards) for i in order)
         return (
             f'<section class="meet-seating" data-layout="{self.kind}">'

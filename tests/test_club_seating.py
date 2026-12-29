@@ -1,4 +1,4 @@
-"""The meeting chart never treats a queue rank or an electronic lock as a live seat."""
+"""The meeting chart never treats a queue rank or a lock as a live seat."""
 
 from copy import deepcopy
 from unittest import TestCase
@@ -53,7 +53,7 @@ class MeetingSeatingTests(TestCase):
         self.assertEqual(changed.places[3], "F02")
         self.assertEqual(changed.personal_status("F09", "已递补 · 正选第 8 位"), "已递补 · 正选 · 建议座位 01 号")
 
-    def test_after_lock_only_paper_has_immutable_seat_numbers(self):
+    def test_locked_rosters_are_attendance_only_even_after_private_swaps(self):
         club, people, game = club_ui._demo("paper", 8)
         host, first, members = people["群主"], people["青禾"], people["全员"]
 
@@ -79,4 +79,6 @@ class MeetingSeatingTests(TestCase):
         self.assertIn("以电子牌桌为准", chart.html(first.name, None))
         self.assertEqual(chart.personal_status(first.name, "已确认到场"), "已确认到场")
         paper = Seating.from_event(dict(locked, mode="paper"))
-        self.assertEqual(paper.personal_status(first.name, "已确认到场"), "已确认到场 · 04 号")
+        self.assertEqual(paper.personal_status(first.name, "已确认到场"), "已确认到场")
+        self.assertNotIn("<small>", paper.html(first.name, None))
+        self.assertIn("以现场法官安排为准", paper.html(first.name, None))
