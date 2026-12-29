@@ -367,7 +367,8 @@ def _blank_judge():
 
 
 def _entry(club):
-    from service import club_codec, club_profiles
+    from engine import club_boards
+    from service import club as club_service, club_codec, club_profiles, club_reports
     ss = st.session_state
     release = ' data-club-release="series-v2-1"' if club is not None else ""
     if club is not None:
@@ -375,6 +376,10 @@ def _entry(club):
         stage = club.store.stage if remote else stage_for(club.features)
         source = "store" if remote else "override"
         release += f' data-profile-source="{source}" data-profile-stage="{stage}"'
+    # Report the real registry and write fence, independent of the lobby marker.
+    board_reader = (len(getattr(club_boards, "READ_PRESETS", ())) == 15
+                    and hasattr(club_service, "require_playable") and hasattr(club_reports, "WOLF_ROLES"))
+    release += f' data-board-reader="{int(board_reader)}" data-boards="{len(club_boards.PRESETS)}"'
     # Probe the loaded modules, since a rolling worker can retain an older reader.
     from ui import club_avatars, club_component, club_desk
     readers = (club_codec, club_avatars, club_component, club_desk.club_table)
