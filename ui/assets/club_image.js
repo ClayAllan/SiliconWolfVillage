@@ -55,7 +55,7 @@ window.clubImage = async function(report, avatarOf) {
       const photo=photos[i+1];
       portrait(photo,x+48,y+8);
       text(name,x+(photo?94:56),y+35,font,'#f0f6f4',photo?124:162);
-      text(role,x+224,y+35,font,['狼人','机械狼'].includes(role)?'#f9aca1':'#99dcce',80);
+      text(role,x+224,y+35,font,['狼人','机械狼','白狼王'].includes(role)?'#f9aca1':'#99dcce',80);
     });
     text('对局时间线',40,636,'bold 28px serif','#edca8f');
     part.forEach((line,i)=>text(line,40,687+40*i));

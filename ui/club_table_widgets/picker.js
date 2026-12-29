@@ -4,6 +4,7 @@ export default function ({parentElement, data, setStateValue, key}) {
   if (ArrayBuffer.isView(data) || data instanceof ArrayBuffer) data = JSON.parse(new TextDecoder().decode(data));
   const root = parentElement.querySelector(".cp-picker");
   setPortraitSheet(root, "--cp-atlas", data.atlas, data.fallback);
+  setPortraitSheet(root, "--cp-extra", data.extraAtlas, data.extraFallback);
   if (root._picker && root._picker.key === key && root._picker.saved === data.selected) {
     root._picker.set = setStateValue;
     return;
@@ -74,7 +75,9 @@ export default function ({parentElement, data, setStateValue, key}) {
       option.setAttribute("aria-description", description);
       const icon = node(option, "span", "cp-art");
       icon.setAttribute("aria-hidden", "true");
-      const pos = row.mechanical ? 1 : row.title === "预女守" ? 6 : row.trial ? 0 : 3;
+      const extra = row.title.startsWith("白狼王");
+      if (extra) icon.style.setProperty("--cp-atlas", "var(--cp-extra)");
+      const pos = extra ? (row.title.endsWith("守墓人") ? 2 : 0) : row.mechanical ? 1 : row.title === "预女守" ? 6 : 3;
       icon.style.setProperty("--pos", (pos % 4)*100/3+"% "+Math.floor(pos/4)*100+"%");
       const text = node(option, "span", "cp-text");
       node(text, "strong", "cp-name", row.title);

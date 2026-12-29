@@ -29,7 +29,7 @@ def exercise(page, url, folder):
     def select(name):
         picker.get_by_role("button", name=name, exact=True).click()
 
-    counts = {8: 2, 9: 3, 10: 3, 11: 2, 12: 2}
+    counts = {8: 2, 9: 3, 10: 3, 11: 3, 12: 4}
     for scheme in ("dark", "light"):
         page.emulate_media(color_scheme=scheme)
         for width in (320, 390, 430, 820, 1180):
@@ -44,6 +44,7 @@ def exercise(page, url, folder):
             if width == 390 and (out := os.getenv("SWV_DEMO_SHOTS")):
                 picker.screenshot(path=Path(out) / ("club-list-" + scheme + ".png"))
     page.set_viewport_size({"width": 390, "height": 844})
+    expect(picker).to_have_attribute("data-sheet-cp-extra", "ready")
     select("机械狼通灵师")
     select("8 人")
     expect(picker.locator(".cp-option[aria-pressed=true]")).to_have_count(0)
@@ -51,7 +52,8 @@ def exercise(page, url, folder):
     click("按此配置重开示例")
     check("请打开「板子」，选择适合新人数的玩法")
     check("11 / 12 人已看牌")
-    for size, title, role in [(8, "预女守", "守卫")]:
+    for size, title, role in [(8, "预女守", "守卫"), (12, "白狼王守卫", "白狼王"),
+                              (11, "白狼王守卫", "白狼王"), (12, "白狼王守墓人", "守墓人")]:
         if not picker.is_visible():
             click("板子")
         select(f"{size} 人")

@@ -9,7 +9,7 @@ import secrets
 
 import streamlit as st
 
-from engine.club_boards import MECHANICAL, board_name, roles_for
+from engine.club_boards import MECHANICAL, PRESETS, board_name, roles_for
 from ui.club_rules import board_label as _board_label, field_guide, opening_summary, practice_request, rules_button
 from ui.club_links import event_locator, latest_game, parse_entry
 from ui.club_picker import PENDING, pick_board
@@ -166,12 +166,12 @@ def _example():
                 size, election, board = _settings("sample_" + mode, ss.get("club_sample_settings", {}).get(mode))
                 role = None
                 if mode == "auto":
-                    options = ["全流程体验", *dict.fromkeys(roles_for(12) + roles_for(12, MECHANICAL))]
+                    options = ["全流程体验", *dict.fromkeys(r for preset in PRESETS for r in roles_for(*preset))]
                     current = sample[1].get("练习") if sample else None
                     choice = st.selectbox("指定身份体验", options, index=options.index(current) if current else 0,
                                           key="club_practice_role")
                     role = None if choice == options[0] else choice
-                    st.caption("指定身份固定在 01 号，其余座位由系统模拟。机械狼和通灵师请选 9–12 人机械狼通灵师。")
+                    st.caption("指定身份固定在 01 号，其余座位由系统模拟。请选择本局阵容中的身份。")
                 if st.form_submit_button("按此配置重开示例"):
                     if board == PENDING:
                         issue = "请打开「板子」，选择适合新人数的玩法。"
@@ -1248,8 +1248,8 @@ def _judge_panel(club, who, eid, e, data):
             _seat_example(club, eid)
             if "mode" in e:
                 _notice("名单已锁定。请大家在「约局」点击「进入电子牌桌」选座。")
-            if board == MECHANICAL:
-                _notice("名单已锁定。发实体牌后，请法官私下登记全部身份再开始首夜。")
+            if board == MECHANICAL or "白狼王" in roles_for(size, board):
+                _notice("名单已锁定。请法官按座号私下登记全部身份，发好实体牌再开始首夜。")
             _notice("名单已锁定。发实体牌后，按夜间口令逐个登记身份。")
         return
     report = None
