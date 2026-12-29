@@ -32,7 +32,7 @@ def play(page: Page, *actions):
         else:
             selector = f'[data-do="{step}"]'
         page.locator(selector).first.click()
-        if step in ("start", "next", "identify", "applyDay") and page.locator("#eyes").is_visible():
+        if step in ("start", "next", "identify", "applyDay", "tally", "confirmTake") and page.locator("#eyes").is_visible():
             if page.evaluate("window.manualClock"):
                 page.clock.fast_forward(3001)
             page.locator("#eyes").wait_for(state="hidden")
@@ -223,6 +223,7 @@ def exile_runoff(page: Page):
 def all_tied(page: Page):
     page.goto((ROOT / "ui/club_judge/index.html").as_uri())
     page.locator('[data-config="size"]').select_option("8")
+    page.locator('[data-config="board"]').select_option(value=board_name(8))
     play(page, "start", 1, 2, "identify", "next", 5, "identify", "next",
          6, "identify", 1, "next", 7, "identify", "next", "next", "ballots")
     for voter in range(1, 9):
@@ -401,6 +402,7 @@ def smaller_boards(page: Page):
         deck = roles_for(count)
         wolves = deck.count("狼人")
         page.locator('[data-config="size"]').select_option(str(count))
+        page.locator('[data-config="board"]').select_option(value=board_name(count))
         assert ("无警长" in page.locator("#page").inner_text()) == (count < 10)
         page.locator('[data-config="election"]').select_option("no" if count == 10 else "yes")
         assert page.locator("[data-player]").count() == count
@@ -461,6 +463,7 @@ def smaller_boards(page: Page):
 
     # An unpublished night victim can also explode before the announcement.
     page.locator('[data-config="size"]').select_option("8")
+    page.locator('[data-config="board"]').select_option(value=board_name(8))
     page.locator('[data-config="election"]').select_option("yes")
     play(page, "start", 1, 2, "identify", 1, "next", 5, "identify", "next",
          6, "identify", 1, "next", 7, "identify", "next", "raceBoom", 1, "applyDay", "next")
@@ -475,12 +478,14 @@ def smaller_mechanical_paper(page: Page):
     page.goto((ROOT / "ui/club_judge/index.html").as_uri())
     # The raw HTML catalog and generated offline files must match.
     assert json.loads(page.locator("#club-presets").text_content()) == json.loads(_judge_presets())
-    page.locator('[data-config="board"]').select_option(label=MECHANICAL)
+    page.locator('[data-config="board"]').select_option(value=MECHANICAL)
     page.locator('[data-config="size"]').select_option("8")
-    assert not page.locator('[data-config="board"]').count()
+    assert not page.locator('[data-do="start"]').count()
+    assert "请重新选择板子" in page.locator("#page").inner_text()
+    assert not page.locator('[data-config="board"] option', has_text=MECHANICAL).count()
     for count in (9, 10):
         page.locator('[data-config="size"]').select_option(str(count))
-        page.locator('[data-config="board"]').select_option(label=MECHANICAL)
+        page.locator('[data-config="board"]').select_option(value=MECHANICAL)
         assert ("无警长" in page.locator("#page").inner_text()) == (count == 9)
         if count == 9:
             page.locator('[data-config="election"]').select_option("yes")
