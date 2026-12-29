@@ -38,6 +38,14 @@ def check_seating(page, other, url):
     chart = page.locator(".meet-seating")
     expect(chart.locator("small")).to_have_count(0)
     expect(chart.locator(".self")).to_contain_text("青禾")
+    expect(chart.locator(".free")).to_have_count(0)
+    expect(chart.locator(".meet-places>div")).to_have_count(1)
+    lead = page.get_by_text("分享本局到群里", exact=True)
+    page.set_viewport_size({"width": 390, "height": 844})
+    expect(lead).to_be_in_viewport()
+    if dest := os.getenv("SWV_DEMO_SHOTS"):
+        page.screenshot(path=Path(dest) / "organizer-390.png")
+    expect(page.get_by_role("button", name="准备开局")).not_to_have_attribute("kind", "primary")
     grid = page.locator(".st-key-club_seat_grid")
 
     def field(seat):
@@ -119,7 +127,7 @@ def exercise(page, url, folder):
     for screen in (page, other):
         screen.get_by_text("我要参加", exact=True).click()
         expect(screen.get_by_text("本次未提交。", exact=False).first).to_contain_text(venue)
-        expect(screen.locator(".c-meter .filled")).to_have_count(11)
+        expect(screen.locator(".meet-places .taken, .meet-places .self")).to_have_count(11)
         for w, h in [(320, 740), (390, 840), (430, 932), (820, 1180), (1180, 820)]:
             screen.set_viewport_size({"width": w, "height": h})
             button = screen.get_by_role("button", name="按新安排报名", exact=True)
@@ -132,8 +140,8 @@ def exercise(page, url, folder):
                 scheme = "dark" if screen == page else "light"
                 screen.screenshot(path=Path(dest) / f"review-{scheme}-{w}.png")
     page.get_by_text("按新安排报名", exact=True).click()
-    expect(page.locator(".c-personal")).to_contain_text("正选第 12 位")
-    expect(host.locator(".c-meter .filled")).to_have_count(12, timeout=25000)
+    expect(page.locator(".c-personal")).to_contain_text("已报名 · 等待排座")
+    expect(host.locator(".meet-places .taken, .meet-places .self")).to_have_count(12, timeout=25000)
     expect(other.get_by_text("名单有更新。", exact=False)).to_be_visible(timeout=25000)
     other.get_by_text("按新安排报名", exact=True).click()
     expect(other.get_by_text("正选 改为 候补", exact=False)).to_be_visible()
@@ -145,7 +153,7 @@ def exercise(page, url, folder):
     page.locator('[data-testid="stSelectbox"]').filter(has_text="改为").first.get_by_role("combobox").click()
     page.get_by_role("option", name="取消报名", exact=True).click()
     page.get_by_text("确认取消报名", exact=True).click()
-    expect(other.locator(".c-personal")).to_contain_text("已递补 · 正选第 12 位", timeout=25000)
+    expect(other.locator(".c-personal")).to_contain_text("已递补 · 等待排座", timeout=25000)
     check_seating(page, other, url)
     print("PASS automatic cross-session signup, promotion, move 01 to 04 to 12 and reload")
     print("PASS schedule notice, stale signup, explicit waitlist, light/dark phone and tablet widths")
