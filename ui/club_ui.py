@@ -24,7 +24,7 @@ from ui import club_personal as personal, club_meeting, club_seating, club_serie
 from ui.club_seat_editor import seating_editor
 from ui.club_component import judge_html, judge_widget
 
-MEETING_LAYOUT = 8
+MEETING_LAYOUT = 9
 CLUB_URL = "https://siliconwolfvillage.streamlit.app/?play=club"
 CST = timezone(timedelta(hours=8))
 
@@ -1104,7 +1104,7 @@ def _manage_event(club, who, eid, e, *, ongoing=False):
             with st.form(mode_key + "_rules"):
                 size, election, board = _settings(mode_key, e, title="预计玩家人数")
                 st.caption("按原报名顺序重新划分正选和候补。")
-                if st.form_submit_button("保存人数和竞选设置", width="stretch"):
+                if st.form_submit_button("保存人数、板子和警长设置", width="stretch"):
                     if board == PENDING:
                         st.warning("请重新选择玩法后再保存。")
                         return

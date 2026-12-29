@@ -46,13 +46,15 @@ export default function ({parentElement, data, setStateValue, key}) {
   const lineup = node(detail, "div");
   let active = data.choices.find(p => p.index === data.selected);
   let count = active?.size ?? -data.selected;
+  let recommend = data.picker === "club_publish" && active?.board === null;
   const tabs = data.sizes.map(size => {
     const el = button(sizes, "cp-size", size + " 人", () => {
       if (count === size) return;
       count = size;
       // An unchanged family may follow the count. An unavailable one
       // always requires a new click, including when only one choice exists.
-      active = active && data.choices.find(p => p.size === count && p.board === active.board);
+      active = active && data.choices.find(p => p.size === count &&
+        (p.title === active.title || (recommend && p.board === null)));
       draw();
       state.set("selection", active?.index ?? -count);
     });
@@ -65,6 +67,7 @@ export default function ({parentElement, data, setStateValue, key}) {
     for (const row of data.choices.filter(p => p.size === count)) {
       const option = button(cards, "cp-option", row.title, () => {
         if (row === active) return;
+        recommend = false;
         active = row;
         draw();
         cards.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
