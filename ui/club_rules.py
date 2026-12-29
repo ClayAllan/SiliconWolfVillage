@@ -18,6 +18,8 @@ def board_label(size, board=None):
 
 
 _SKILLS = {
+    "白狼王": "夜里与普狼相认、共同落刀。竞选只能普通自爆。公布昨夜死讯后，可在允许自爆的讨论阶段选一名其他存活玩家，确认后自爆带走。",
+    "守墓人": "首夜无结果。此后每晚确认上一白天被投票放逐者的座号和阵营。无人被放逐时没有结果。",
     "平民": "无主动技能。听取发言，参与放逐投票。",
     "狼人": "普狼夜间协商，由一人确认刀口或空刀。首个有效选择生效。白天可在允许的发言阶段自爆。",
     "预言家": "每晚查验一名其他玩家的阵营。可以复验，确认查验结果后结束行动。",
@@ -51,7 +53,7 @@ _QUESTIONS = (
 )
 
 
-_ART = PORTRAITS[:8]
+_ART = tuple(r for r in PORTRAITS if r in _SKILLS)
 
 
 def role_skill(role):
@@ -64,7 +66,11 @@ def highlights(size, board, election):
     items = [badge if election else "不竞选警长"]
     if rules.dual_guard:
         items.append("守卫双边")
-    if "机械狼" in rules.roles:
+    if "白狼王" in rules.roles:
+        items.append("竞选自爆不能带人")
+        if "守墓人" in rules.roles:
+            items.append("守墓人只查放逐")
+    elif "机械狼" in rules.roles:
         items += ["机械狼不能自爆", "先学后验", "破盾刀不穿解药"]
     else:
         items += ["预言家查阵营", "仅首夜可自救"]
@@ -93,6 +99,13 @@ def _preset(size, board, election=None):
     if rules.dual_guard:
         qa.insert(0, ("只剩守卫一个好人，游戏结束吗？",
                       "继续。守卫在场，两边都还有人。机械狼学守卫后仍只算狼，不能替代真守卫。"))
+    if "白狼王" in deck:
+        qa.extend([
+            ("白狼王能在什么时候带人？", "竞选只能普通自爆。死讯公布后的讨论或放逐 PK 发言时可选择带人，需再次确认。投票、遗言、死亡技能期间不能发动。"),
+            ("白狼王出局后一定能带人吗？", "只有主动选择自爆带人才结算。最后一狼先判好人胜。其余情况依次处理被带者、合法猎人开枪和警徽移交，胜负已分就停止。"),
+        ])
+    if "守墓人" in deck:
+        qa.append(("守墓人能查哪些出局者？", "只查上一白天实际被投票放逐的人。平票无人出局、全弃票或自爆中断时无结果。带人、枪击、夜死都不计。"))
     if mech and "守卫" in deck:
         qa.append(("机械狼守的人被女巫毒了呢？",
                    "假设机械狼守 5 号，女巫毒 5 号。盾挡住这瓶毒，毒药消耗，女巫不会被反弹。"))
@@ -126,7 +139,7 @@ def widget_source(filename):
 
 def _component():
     return components.component(
-        "club_preset_guide", isolate_styles=False, html='<section class="cg" aria-label="板子图鉴"></section>',
+        "club_trial_guide", isolate_styles=False, html='<section class="cg" aria-label="板子图鉴"></section>',
         css=widget_source("guide.css"), js=image_script() + widget_source("guide.js"),
     )
 
@@ -135,8 +148,10 @@ def _render(key, size=None, board=None, election=None, *, practice=False):
     presets = ([_preset(n, b) for n, b in PRESETS] if size is None else [_preset(size, board, election)])
     available = {r for p in presets for r in p["roles"]}
     payload = dict(presets=presets, practice=practice, atlas=atlas_url(), fallback=fallback_url(),
-                   skills={r: dict(index=i, text=_SKILLS[r]) for i, r in enumerate(_ART) if r in available},
+                   skills={r: dict(index=i, text=_SKILLS[r]) for i, r in enumerate(PORTRAITS) if r in available},
                    learn={r: v for r, v in _LEARN.items() if r in available and "机械狼" in available})
+    if "白狼王" in available:
+        payload.update(extraAtlas=atlas_url(1), extraFallback=fallback_url(1))
     result = _component()(data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                           key="club_book_" + key, on_practice_change=lambda: None)
     return result.practice if practice else None

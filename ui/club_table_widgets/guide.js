@@ -7,6 +7,8 @@ export default function ({parentElement, data, setTriggerValue}) {
   const state = root.reader ??= {size:12, board:null, tab:"概览"};
   const s = state;
   setPortraitSheet(root, "--art", data.atlas, data.fallback);
+  if (data.extraAtlas) setPortraitSheet(root, "--extra-art", data.extraAtlas, data.extraFallback);
+  const lead = p => p.mech ? "机械狼" : p.roles["守墓人"] ? "守墓人" : p.roles["白狼王"] ? "白狼王" : !p.roles["猎人"] ? "守卫" : "预言家";
   function el(type, cls, text) {
     const item = document.createElement(type);
     if (cls) item.className = cls;
@@ -21,9 +23,10 @@ export default function ({parentElement, data, setTriggerValue}) {
     return b;
   }
   function art(role) {
-    const index = skills[role].index;
+    const index = skills[role].index % 8;
     const a = el("span","art");
     a.setAttribute("aria-hidden","true");
+    if (skills[role].index >= 8) a.style.backgroundImage = "var(--extra-art)";
     a.style.backgroundPosition = ((index % 4) * 100 / 3) + "% " + Math.floor(index / 4) * 100 + "%";
     return a;
   }
@@ -58,7 +61,7 @@ export default function ({parentElement, data, setTriggerValue}) {
       for (const v of items) {
         const b = button("", "", ()=>change({board:v.board, role:null, learned:null},'.boards [aria-pressed=true]'),p===v);
         b.setAttribute("aria-label",v.name);
-        b.append(art(v.mech?"机械狼":"预言家"),el("b","",v.name));
+        b.append(art(lead(v)),el("b","",v.name));
         boards.append(b);
       }
       page.append(boards);
@@ -66,7 +69,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     const intro = el("div","intro");
     intro.append(el("small","",p.size+" 人  /  "+ (browse?"默认":"本局")+(p.election?"有警长竞选":"无警长竞选")),
       el("h2","",p.name+(p.trial?" · 试玩":"")),el("div","counts",p.wolves+" 狼　"+gods+" 神　"+p.roles["平民"]+" 民"));
-    banner.append(art(p.mech?"机械狼":"预言家"),intro);
+    banner.append(art(lead(p)),intro);
     page.append(banner);
     for (const tag of p.tags.slice(0,p.dual?3:2)) badges.append(el("span",tag==="守卫双边"?"em":"",tag));
     page.append(badges);
@@ -77,10 +80,10 @@ export default function ({parentElement, data, setTriggerValue}) {
     page.append(tabs);
     const content=el("div","content");
     const roles = el("div","portraits");
-    const selected = s.role && names.includes(s.role) ? s.role : p.mech?"机械狼":"预言家";
+    const selected = s.role && names.includes(s.role) ? s.role : lead(p);
     const ordered = names.filter(r=>r!=="平民").concat("平民");
     for (const r of ordered) {
-      const tone = ["狼人","机械狼"].includes(r)?"wolf":r==="平民"?"villager":"god";
+      const tone = ["狼人","机械狼","白狼王"].includes(r)?"wolf":r==="平民"?"villager":"god";
       const b = button("",tone,()=>change({role:r,tab:"身份",learned:null},'.portraits [aria-pressed=true]'),
                        s.tab==="身份" ? r===selected : undefined);
       b.setAttribute("aria-label","查看"+r);
@@ -90,6 +93,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     }
     if (s.tab==="概览") {
       content.append(el("p","lead",p.mech?"机械狼单独行动。通灵师能验出具体身份，机械狼学习后会伪装成学到的身份。":
+        p.roles["白狼王"]?"白狼王与普狼共同落刀。竞选只能普通自爆，公布死讯后在讨论或放逐 PK 发言时可自爆带人。"+(p.roles["守墓人"]?"守墓人每夜确认昨日放逐结果。":""):
         "预言家查阵营，女巫掌握解药和毒药。"+(p.roles["猎人"]?"猎人出局时可能开枪。":"")+(p.roles["守卫"]?"守卫每晚可守护一人。":"")));
       content.append(roles);
       section(content,p.dual?"本群房规 · 守卫双边":"胜负 · 屠边局",p.win);
@@ -97,7 +101,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     } else if (s.tab==="身份") {
       content.append(roles);
       const bio=el("div","bio");
-      const side=["狼人","机械狼"].includes(selected)?"狼人阵营":selected==="平民"?"好人 · 平民":"好人 · 神职";
+      const side=["狼人","机械狼","白狼王"].includes(selected)?"狼人阵营":selected==="平民"?"好人 · 平民":"好人 · 神职";
       const desc=el("div");
       desc.append(el("small","",side),el("h3","",selected));
       bio.append(art(selected),desc);
@@ -125,6 +129,7 @@ export default function ({parentElement, data, setTriggerValue}) {
         if (browse) section(content,"可选 · 警长竞选","手动开启时先竞选，再报死讯。"+p.badge);
       }
       section(content,"03　发言与放逐","放逐平票先由平票者依次发言，其余存活玩家复投。再平或全员弃票，无人出局。");
+      if (p.roles["白狼王"]) section(content,"白狼王带人","竞选时只能普通自爆。公布死讯后，在允许的讨论窗口选目标并再次确认。若最后一狼自爆，好人已胜，不再带人。");
       section(content,"自爆时机","普狼可在允许的白天发言阶段打断他人，包括放逐 PK。投票、遗言和处理死亡技能时不能自爆。");
     } else {
       for (const [q,a] of p.qa) {

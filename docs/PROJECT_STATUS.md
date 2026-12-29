@@ -2,21 +2,13 @@
 
 > Snapshot date: 2026-12-30 (Beijing)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `0d94d5b7117fde89eee4f3db4a3121175c0d05d8`
+> Main SHA at snapshot: `2cd28192e0d95cb8fb957856b86fda24b976eac9`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
 
-- **Neutral profiles live.** Anonymous Chrome verified #149 on the profile page, the gallery, cancellation, historical portraits and restoration. Next deliver the guard-only trial with no gun prompt.
-
-- **Reader gate passed.** Anonymous Chrome confirmed both #148 readers, the old avatar writer and nine playable decks, then exercised the disposable member gallery. Enable neutral defaults before adding trial games.
-
-- **Hold new writes.** #147 passed CI and the lobby smoke, but the hosted club still reported old board and avatar readers. Verify the dependency refresh via the actual anonymous club page before opening either writer.
-
-- **Meeting UI live.** [#146](https://github.com/ClayAllan/SiliconWolfVillage/pull/146) passed [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/146#issuecomment-8198192474) and [CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52602697850). Anonymous Chrome confirmed promotion and draft return. Next verify compatible readers before changing defaults or opening new decks.
-
-- **DEC-033 approved.** [Meeting UX, avatars and trial boards](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8198121360) follow #145 ([main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52497469249), [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52497914114)). First deliver the meeting flow. Deploy compatible readers before enabling new avatar or board identifiers. Track hosted checks separately from mobile and player acceptance.
+- **Guard-only trials live.** [#150](https://github.com/ClayAllan/SiliconWolfVillage/pull/150) follows the verified meeting, reader and neutral-profile releases #146–149. Hosted Chrome saw 12 options and launched 8-seat guard practice. Next verify White Wolf King and Grave Keeper under [DEC-033](decisions/OWNER_DECISIONS.md#dec-033--focused-meetings-neutral-profiles-and-six-in-person-variants) and [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8198121360).
 
 - **DEC-032 is live.** [#144](https://github.com/ClayAllan/SiliconWolfVillage/pull/144) merged at `8804dc2c62f20bdffb1b09e1b5da4705a28e01c7` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/144#issuecomment-8181525260) of `cb9184dc3511d0808fb328e0a3eb75d823456139`. [PR checks](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52495065081), [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52495899248) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52496320623) passed. Meeting pages compare an in-process revision every four seconds. Idle checks use no private-store requests. Changed views share a short-lived read with per-viewer authorization. See [#104 acceptance](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8181759534) for test boundaries and [the guide](manuals/线下俱乐部.md) for edit pauses and manual recovery.
 

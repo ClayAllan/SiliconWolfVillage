@@ -38,4 +38,5 @@ class RoleLibraryTests(TestCase):
         self.assertEqual(cards["机械狼"]["camp"], "狼人")
         self.assertEqual(cards["通灵师"]["camp"], "好人")
         self.assertEqual(cards["丘比特"]["camp"], "特殊")
-        self.assertFalse(cards["白狼王"]["club"])
+        self.assertCountEqual(cards["白狼王"]["club"]["白狼王守卫"], [11, 12])
+        self.assertEqual(cards["守墓人"]["club"], {"白狼王守墓人": [12]})

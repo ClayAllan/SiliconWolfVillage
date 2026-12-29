@@ -32,7 +32,8 @@ def catalogue():
         else:
             camp = "狼人" if name == "机械狼" else "好人"
         cards.append(dict(name=name, index=index, camp=camp, ai=ai, club=presets,
-                          cue=role_cue(name), skill=role_skill(name) if presets else ""))
+                          cue=("线下竞选时只能普通自爆，公布死讯后按讨论阶段提示行动。"
+                               if name == "白狼王" and presets else role_cue(name)), skill=role_skill(name) if presets else ""))
     return cards
 
 

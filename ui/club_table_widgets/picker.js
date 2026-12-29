@@ -4,6 +4,7 @@ export default function ({parentElement, data, setStateValue, key}) {
   if (ArrayBuffer.isView(data) || data instanceof ArrayBuffer) data = JSON.parse(new TextDecoder().decode(data));
   const root = parentElement.querySelector(".cp-picker");
   setPortraitSheet(root, "--cp-atlas", data.atlas, data.fallback);
+  setPortraitSheet(root, "--cp-extra", data.extraAtlas, data.extraFallback);
   if (root._picker && root._picker.key === key && root._picker.saved === data.selected) {
     root._picker.set = setStateValue;
     return;
@@ -45,13 +46,15 @@ export default function ({parentElement, data, setStateValue, key}) {
   const lineup = node(detail, "div");
   let active = data.choices.find(p => p.index === data.selected);
   let count = active?.size ?? -data.selected;
+  let recommend = data.picker === "club_publish" && active?.board === null;
   const tabs = data.sizes.map(size => {
     const el = button(sizes, "cp-size", size + " 人", () => {
       if (count === size) return;
       count = size;
       // An unchanged family may follow the count. An unavailable one
       // always requires a new click, including when only one choice exists.
-      active = active && data.choices.find(p => p.size === count && p.board === active.board);
+      active = active && data.choices.find(p => p.size === count &&
+        (p.title === active.title || (recommend && p.board === null)));
       draw();
       state.set("selection", active?.index ?? -count);
     });
@@ -64,6 +67,7 @@ export default function ({parentElement, data, setStateValue, key}) {
     for (const row of data.choices.filter(p => p.size === count)) {
       const option = button(cards, "cp-option", row.title, () => {
         if (row === active) return;
+        recommend = false;
         active = row;
         draw();
         cards.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
@@ -74,7 +78,9 @@ export default function ({parentElement, data, setStateValue, key}) {
       option.setAttribute("aria-description", description);
       const icon = node(option, "span", "cp-art");
       icon.setAttribute("aria-hidden", "true");
-      const pos = row.mechanical ? 1 : row.title === "预女守" ? 6 : row.trial ? 0 : 3;
+      const extra = row.title.startsWith("白狼王");
+      if (extra) icon.style.setProperty("--cp-atlas", "var(--cp-extra)");
+      const pos = extra ? (row.title.endsWith("守墓人") ? 2 : 0) : row.mechanical ? 1 : row.title === "预女守" ? 6 : 3;
       icon.style.setProperty("--pos", (pos % 4)*100/3+"% "+Math.floor(pos/4)*100+"%");
       const text = node(option, "span", "cp-text");
       node(text, "strong", "cp-name", row.title);

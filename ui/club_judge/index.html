@@ -202,7 +202,10 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 {"size":12,"board":"机械狼通灵师","deck":{"狼人":3,"机械狼":1,"平民":4,"通灵师":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","普狼","机械狼","女巫","通灵师","猎人验枪","机械狼验枪"],"explosions":2,"dualGuard":false},
 {"size":8,"board":"预女守","deck":{"狼人":2,"平民":3,"预言家":1,"女巫":1,"守卫":1},"night":["守卫","狼人","女巫","预言家"],"explosions":1,"dualGuard":false},
 {"size":9,"board":"预女守","deck":{"狼人":3,"平民":3,"预言家":1,"女巫":1,"守卫":1},"night":["守卫","狼人","女巫","预言家"],"explosions":1,"dualGuard":false},
-{"size":10,"board":"预女守","deck":{"狼人":3,"平民":4,"预言家":1,"女巫":1,"守卫":1},"night":["守卫","狼人","女巫","预言家"],"explosions":1,"dualGuard":false}
+{"size":10,"board":"预女守","deck":{"狼人":3,"平民":4,"预言家":1,"女巫":1,"守卫":1},"night":["守卫","狼人","女巫","预言家"],"explosions":1,"dualGuard":false},
+{"size":12,"board":"白狼王守卫","deck":{"狼人":3,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false},
+{"size":11,"board":"白狼王守卫","deck":{"狼人":2,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","狼人","女巫","预言家","猎人验枪"],"explosions":1,"dualGuard":false},
+{"size":12,"board":"白狼王守墓人","deck":{"狼人":3,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守墓人":1},"night":["狼人","女巫","预言家","守墓人","猎人验枪"],"explosions":2,"dualGuard":false}
 ]</script>
 <!--CLUB_BRIDGE-->
 <!--CLUB_AUDIO-->
@@ -1305,10 +1308,13 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 
   function takePage() {
     const king = state.take.king, victim = state.selected[0];
-    return heading(label(king) + "白狼王自爆", "请选择另一名存活玩家。若自爆已判胜，不再带人。") +
+    const last = numberOf("狼人") === 1;
+    const call = label(king) + "白狼王自爆" + (last ? "，游戏结束。" : "，带走 " + label(victim) + "。");
+    const confirm = !victim ? "请选择目标" : last ? "确认自爆，不带人" : "确认带走 " + label(victim);
+    return heading(victim ? "确认后宣读" : label(king) + "白狼王自爆",
+      victim ? call : "请选择另一名存活玩家。若自爆已判胜，不再带人。") +
       choices(living().filter(i => i !== king)) +
-      row(button("undo","返回"),button("confirmTake",victim ? "确认带走 " + label(victim) : "请选择目标",
-        "warn",takeKey(),!victim));
+      row(button("undo","返回"),button("confirmTake",confirm,"warn",takeKey(),!victim));
   }
 
   function takePlayer() {

@@ -20,7 +20,8 @@ from service.club_reports import parse_report
 from ui.club_component import _judge_presets, _judge_source, judge_html
 
 
-TRIALS = ((8, GUARD_ONLY), (9, GUARD_ONLY), (10, GUARD_ONLY))
+TRIALS = ((8, GUARD_ONLY), (9, GUARD_ONLY), (10, GUARD_ONLY),
+          (11, WHITE_GUARD), (12, WHITE_GUARD), (12, WHITE_GRAVE))
 
 
 def seed_for(count, board, election, digital):
@@ -163,7 +164,10 @@ def matrix(page, directory, count, board, election, digital):
         hunter = seats_for(cards, "猎人")[0]
         play(page, "explode", king, "pickVictim")
         assert page.locator(f'[data-do="seat"][data-value="{king}"]').is_disabled()
-        play(page, hunter, "confirmTake")
+        play(page, hunter)
+        call = page.locator(".stage-core section").inner_text()
+        assert f"{king} 号白狼王自爆，带走 {hunter} 号。" in call and "猎人" not in call
+        play(page, "confirmTake")
         assert observe(page, digital)["dead"] == [king, hunter]
         assert "猎人行动" in page.locator(".stage-core").inner_text()
         assert not page.locator('[data-do="explode"]').count()
@@ -186,7 +190,10 @@ def matrix(page, directory, count, board, election, digital):
             cast(page, previous, voter)
         else:
             # The last wolf's departure settles the game before any carry.
-            play(page, "explode", king, "pickVictim", voter, "confirmTake")
+            play(page, "explode", king, "pickVictim", voter)
+            call = page.locator(".stage-core section").inner_text()
+            assert f"{king} 号白狼王自爆，游戏结束。" in call and f"{voter} 号" not in call
+            play(page, "confirmTake")
             assert voter not in observe(page, digital)["dead"]
             break
     assert "好人阵营胜利" in page.locator("#page").inner_text()
@@ -216,12 +223,12 @@ def standalone_drafts(page, folder):
     page.goto((ROOT / "ui/club_judge/index.html").as_uri())
     assert json.loads(page.locator("#club-presets").text_content()) == json.loads(_judge_presets())
     select = page.locator('[data-config="board"]')
-    select.select_option(value='机械狼通灵师')
-    page.locator('[data-config="size"]').select_option("8")
+    select.select_option(value=WHITE_GRAVE)
+    page.locator('[data-config="size"]').select_option("10")
     assert "请重新选择" in page.locator("#page").inner_text()
     assert not page.locator('[data-do="start"]').count()
     select.select_option(value=GUARD_ONLY)
-    play(page, "start", 8, "identify", 8, "next")
+    play(page, "start", 10, "identify", 10, "next")
     snapshot = draft(page)
     assert snapshot["version"] == 2 and snapshot["state"]["board"] == GUARD_ONLY
     page.reload()
@@ -246,9 +253,9 @@ def standalone_drafts(page, folder):
     play(page, "unlock")
     assert "守卫请睁眼" in page.locator("#page").inner_text()
     # Simulate an older catalogue receiving an event-specific trial seed.
-    seed = seed_for(8, GUARD_ONLY, True, False)
+    seed = seed_for(12, WHITE_GRAVE, True, False)
     path = folder / "old.html"
-    old = [p for p in json.loads(_judge_presets()) if p["board"] != GUARD_ONLY]
+    old = [p for p in json.loads(_judge_presets()) if p["board"] != WHITE_GRAVE]
     path.write_text(judge_html(seed).replace(_judge_presets(), json.dumps(old)), encoding="utf8")
     page.goto(path.as_uri())
     assert "重新下载" in page.locator("#judge-app").inner_text()
@@ -256,7 +263,7 @@ def standalone_drafts(page, folder):
 
 
 def king_recovery(page, folder):
-    seed = seed_for(12, WHITE_GUARD, False, True)
+    seed = seed_for(12, WHITE_GRAVE, False, True)
     cards = seed["roles"]
     load(page, folder, seed)
     start(page, cards, True)
@@ -450,7 +457,8 @@ def main():
                 page.close()
 
         try:
-            for check in (standalone_drafts, guard_drugs, voice_script, seed_contract):
+            for check in (standalone_drafts, king_recovery, grave_history, race_limits,
+                          no_passive_carry, guard_drugs, voice_script, seed_contract):
                 exercise(check)
                 print(f"PASS {check.__name__}")
             for count, board in TRIALS:

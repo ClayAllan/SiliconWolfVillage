@@ -15,7 +15,7 @@ def _picker():
     # A shadow DOM click inside st.popover is misclassified as an outside
     # click. Keep the widget in the same tree and scope styles with cp-*.
     return components.component(
-        "club_preset_list", isolate_styles=False,
+        "club_trial_list", isolate_styles=False,
         html='<section class="cp-picker"></section>',
         css=widget_source("picker.css"), js=image_script() + widget_source("picker.js"),
     )
@@ -26,10 +26,10 @@ PENDING = ""
 DIFFERENCE = {
     "预女猎": "预言家查阵营，猎人出局时可能开枪。",
     "预女猎守": "猎人有枪，守卫每晚可保护一人。",
-    MECHANICAL: "机械狼能学习技能，通灵师查具体身份。",
+    MECHANICAL: "机械狼学技能，通灵师验身份。",
     "预女守": "守卫替代猎人，守护与解药要错开。",
-    "白狼王守卫": "白狼王在指定讨论阶段可自爆带走一人。",
-    "白狼王守墓人": "守墓人取代守卫，查昨日被放逐者的阵营。",
+    "白狼王守卫": "白狼王可在讨论时自爆带人。",
+    "白狼王守墓人": "守墓人查昨天被放逐者的阵营。",
 }
 
 
@@ -64,6 +64,7 @@ def pick_board(key, title, current):
     data = dict(
         picker=key if key in ("sample_auto", "sample_digital", "sample_paper", "club_publish") else "event",
         title=title, sizes=SIZES, atlas=atlas_url(), fallback=fallback_url(),
+        extraAtlas=atlas_url(1), extraFallback=fallback_url(1),
         selected=previous if _valid(previous) or _pending(previous) else default,
         choices=[_choice(i, *preset) for i, preset in enumerate(PRESETS)],
     )

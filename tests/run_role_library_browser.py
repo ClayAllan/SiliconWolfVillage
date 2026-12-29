@@ -57,10 +57,10 @@ def exercise(page, url, folder):
         expect(root).to_have_attribute("data-sheet-sl-sheet-" + str(index), "ready", timeout=15000)
         decode(cards.nth(index * 8).locator(".sl-art"), [1024, 512])
     capture("library", root)
-    for label, count in [("AI 对局", 14), ("线下俱乐部", 8)]:
+    for label, count in [("AI 对局", 14), ("线下俱乐部", 10)]:
         root.get_by_role("button", name=label, exact=True).click()
         expect(cards).to_have_count(count)
-        expect(root.get_by_role("button", name="查看机械狼")).to_have_count(int(count == 8))
+        expect(root.get_by_role("button", name="查看机械狼")).to_have_count(int(count == 10))
     root.get_by_role("button", name="查看机械狼").click()
     expect(root.locator(".sl-detail")).to_contain_text("机械狼通灵师")
     capture("mechanical", root)
@@ -74,6 +74,13 @@ def exercise(page, url, folder):
     expect(guide).to_have_attribute("data-sheet-art", "ready", timeout=15000)
     guide.get_by_role("button", name="机械狼通灵师", exact=True).click()
     decode(guide.locator(".art"), [1024, 512])
+    guide.get_by_role("button", name="白狼王守墓人", exact=True).click()
+    expect(guide).to_have_attribute("data-sheet-extra-art", "ready")
+    for role, phrase in [("白狼王", "竞选只能普通自爆"), ("守墓人", "首夜无结果")]:
+        target = guide.get_by_role("button", name="查看" + role, exact=True)
+        target.click()
+        decode(target.locator(".art"), [1024, 512])
+        expect(guide).to_contain_text(phrase)
     capture("club", guide)
     frame = visit(page, url + "?play=club", "查看示例")
     frame.get_by_text("板子", exact=True).first.click()
