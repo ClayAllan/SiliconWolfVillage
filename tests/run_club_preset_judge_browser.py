@@ -21,7 +21,7 @@ from ui.club_component import _judge_presets, _judge_source, judge_html
 
 
 TRIALS = ((8, GUARD_ONLY), (9, GUARD_ONLY), (10, GUARD_ONLY),
-          (12, WHITE_GUARD))
+          (11, WHITE_GUARD), (12, WHITE_GUARD))
 
 
 def seed_for(count, board, election, digital):
@@ -326,7 +326,7 @@ def grave_history(page, folder):
 
 
 def race_limits(page, folder):
-    for count in (12,):
+    for count in (11, 12):
         seed = seed_for(count, WHITE_GUARD, True, True)
         cards = seed["roles"]
         king = seats_for(cards, "白狼王")[0]
@@ -451,7 +451,8 @@ def main():
                 page.close()
 
         try:
-            for check in (standalone_drafts, king_recovery, race_limits, guard_drugs, voice_script, seed_contract):
+            for check in (standalone_drafts, king_recovery, race_limits, no_passive_carry,
+                          guard_drugs, voice_script, seed_contract):
                 exercise(check)
                 print(f"PASS {check.__name__}")
             for count, board in TRIALS:
