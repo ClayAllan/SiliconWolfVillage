@@ -21,7 +21,7 @@ from ui.club_component import _judge_presets, _judge_source, judge_html
 
 
 TRIALS = ((8, GUARD_ONLY), (9, GUARD_ONLY), (10, GUARD_ONLY),
-          (11, WHITE_GUARD), (12, WHITE_GUARD))
+          (11, WHITE_GUARD), (12, WHITE_GUARD), (12, WHITE_GRAVE))
 
 
 def seed_for(count, board, election, digital):
@@ -217,7 +217,7 @@ def standalone_drafts(page, folder):
     page.goto((ROOT / "ui/club_judge/index.html").as_uri())
     assert json.loads(page.locator("#club-presets").text_content()) == json.loads(_judge_presets())
     select = page.locator('[data-config="board"]')
-    select.select_option(value=WHITE_GUARD)
+    select.select_option(value=WHITE_GRAVE)
     page.locator('[data-config="size"]').select_option("10")
     assert "请重新选择" in page.locator("#page").inner_text()
     assert not page.locator('[data-do="start"]').count()
@@ -247,9 +247,9 @@ def standalone_drafts(page, folder):
     play(page, "unlock")
     assert "守卫请睁眼" in page.locator("#page").inner_text()
     # Simulate an older catalogue receiving an event-specific trial seed.
-    seed = seed_for(8, GUARD_ONLY, True, False)
+    seed = seed_for(12, WHITE_GRAVE, True, False)
     path = folder / "old.html"
-    old = [p for p in json.loads(_judge_presets()) if p["board"] != GUARD_ONLY]
+    old = [p for p in json.loads(_judge_presets()) if p["board"] != WHITE_GRAVE]
     path.write_text(judge_html(seed).replace(_judge_presets(), json.dumps(old)), encoding="utf8")
     page.goto(path.as_uri())
     assert "重新下载" in page.locator("#judge-app").inner_text()
@@ -257,7 +257,7 @@ def standalone_drafts(page, folder):
 
 
 def king_recovery(page, folder):
-    seed = seed_for(12, WHITE_GUARD, False, True)
+    seed = seed_for(12, WHITE_GRAVE, False, True)
     cards = seed["roles"]
     load(page, folder, seed)
     start(page, cards, True)
@@ -271,7 +271,7 @@ def king_recovery(page, folder):
     assert saved["state"]["state"]["phase"] == "take"
     for patch in ({"raceBoom": True}, {"selected": [4]}, {"selected": [6]}, {"selected": [1, 2]},
                   {"take": {"king": 1, "day": 1}}, {"take": {"king": 4, "day": 2}},
-                  {"pending": ["shot"]}, {"board": WHITE_GRAVE}):
+                  {"pending": ["shot"]}, {"board": WHITE_GUARD}):
         broken = deepcopy(saved)
         broken["state"]["state"].update(patch)
         load(page, folder, seed, broken)
@@ -451,8 +451,8 @@ def main():
                 page.close()
 
         try:
-            for check in (standalone_drafts, king_recovery, race_limits, no_passive_carry,
-                          guard_drugs, voice_script, seed_contract):
+            for check in (standalone_drafts, king_recovery, grave_history, race_limits,
+                          no_passive_carry, guard_drugs, voice_script, seed_contract):
                 exercise(check)
                 print(f"PASS {check.__name__}")
             for count, board in TRIALS:
