@@ -159,6 +159,7 @@ def _example():
             key="club_sample_mode", required=True, width="stretch", label_visibility="collapsed",
         )
         sample = ss.club_examples.get(mode)
+        issue = None
         with st.popover("板子", key="club_board_" + (sample[2] if sample else mode)):
             st.caption("重开仅替换当前模式的示例，不影响正式对局。")
             with st.form("sample_config_" + mode):
@@ -173,11 +174,13 @@ def _example():
                     st.caption("指定身份固定在 01 号，其余座位由系统模拟。机械狼和通灵师请选 9–12 人机械狼通灵师。")
                 if st.form_submit_button("按此配置重开示例"):
                     if board == PENDING:
-                        st.warning("请先选择适合新人数的玩法。")
+                        issue = "请打开「板子」，选择适合新人数的玩法。"
                     elif role and role not in roles_for(size, board):
-                        st.warning(f"这套板子没有{role}，请换身份或板子。")
+                        issue = f"这套板子没有{role}，请打开「板子」更换身份或玩法。"
                     else:
                         _reset_example(mode, size, election, role, board)
+    if issue:
+        st.warning(issue)
     if mode not in ss.club_examples:
         ss.club_examples[mode] = _demo(mode)
     club, people, eid = ss.club_examples[mode]
