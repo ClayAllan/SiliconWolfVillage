@@ -2,11 +2,13 @@
 
 > Snapshot date: 2026-12-30 (Beijing)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `71cc220bb1e745b015ddc1b2f3b0bc39ff563cca`
+> Main SHA at snapshot: `0d94d5b7117fde89eee4f3db4a3121175c0d05d8`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
+
+- **Neutral profiles live.** Anonymous Chrome verified #149 on the profile page, the gallery, cancellation, historical portraits and restoration. Next deliver the guard-only trial with no gun prompt.
 
 - **Reader gate passed.** Anonymous Chrome confirmed both #148 readers, the old avatar writer and nine playable decks, then exercised the disposable member gallery. Enable neutral defaults before adding trial games.
 

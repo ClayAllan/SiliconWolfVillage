@@ -393,3 +393,7 @@ Never claim a manual acceptance, review, test, or deployment succeeded without a
 ### 2026-12-30 · #104 · Reader gate passed
 
 - [#148](https://github.com/ClayAllan/SiliconWolfVillage/pull/148) merged at `71cc220bb1e745b015ddc1b2f3b0bc39ff563cca`. [Review](https://github.com/ClayAllan/SiliconWolfVillage/pull/148#issuecomment-8198852212) covered `87e0234e08ec09e844f167916b4122445e211e49`. [CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52606911456) passed 664 tests on each Python. The hosted public entry showed both readers, nine playable decks and the old writer. Chrome completed the anonymous profile example. No restart.
+
+### 2026-12-30 · #104 · Neutral profile release
+
+- #148 [main](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52607774428) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52608279908) passed. [#149](https://github.com/ClayAllan/SiliconWolfVillage/pull/149) merged at `0d94d5b7117fde89eee4f3db4a3121175c0d05d8` after [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/149#issuecomment-8199046049) of `d7cd5d5bf4f3055a0bb83620c85f64a7037746ed`. [CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52608218038) passed 667 tests per Python. The hosted entry showed both readers and the new writer with nine playable decks. Anonymous Chrome checked neutral art, gallery, save, cancel, old snapshots and restoration. Local 8/12-player isolated sessions exercised swaps and reconnection.
