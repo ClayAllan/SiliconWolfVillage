@@ -336,6 +336,10 @@
 - [#137](https://github.com/ClayAllan/SiliconWolfVillage/pull/137) merged at `f23d20a6715f3ade8deea1ceda55262be334de01`. [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52418309025) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52418597839) passed. Anonymous registration was still full. The hosted app received the synthetic extra event parameter and rejected it under the old allowlist.
 - [DEC-030 acceptance](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8178513350). Before editing production code, `SignupReviewTest.test_original_five_and_single_changes` failed for all seven changed arrangements on that base. Both controls passed. The fix checks every storage attempt, including a synthetic 409, before changing queues or bench intentions. No schema change.
 
+### 2026-12-29 — [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8178513350) · DEC-030 A
+
+- [#138](https://github.com/ClayAllan/SiliconWolfVillage/pull/138) merged at `62b4c579b69c0a940784b534c171aea6c9e06504`. Codex reviewed `581143e4d96c9322cb3f176f37494ca1a34fe0ee`. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52476486458), [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52477535264) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52477934420) passed. Anonymous Chrome verified the signup-review marker, full registration controls, waitlisting and promotion in the paper example without a restart.
+
 ## Append new entries
 
 For each meaningful milestone, record:

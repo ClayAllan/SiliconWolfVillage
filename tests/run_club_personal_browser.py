@@ -113,3 +113,5 @@ if __name__ == "__main__":
         import run_club_signup_browser
         with patch.object(run_club_browser, "exercise", run_club_signup_browser.exercise):
             run_club_browser.main()
+        import run_club_links_browser
+        run_club_links_browser.main()
