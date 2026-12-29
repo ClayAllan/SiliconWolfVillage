@@ -74,7 +74,7 @@ def exercise(page, url, folder):
             const r = el.getBoundingClientRect();
             return [el.querySelector('label').innerText.trim(), r.left, r.top, r.right];
         })""")
-        assert [row[0] for row in coords] == [f"{seat:02} 号" for seat in range(1, 13)]
+        assert [row[0] for row in coords] == [f"{seat:02} 号" for seat in (1, 12, 2, 11, 3, 10, 4, 9, 5, 8, 6, 7)]
         for i in range(0, 12, 2):
             assert coords[i][3] <= coords[i + 1][1] and abs(coords[i][2] - coords[i + 1][2]) < 2
             assert not i or coords[i][2] > coords[i - 2][2]
@@ -85,7 +85,7 @@ def exercise(page, url, folder):
     click("让出法官席，加入候补")
     check("候补第 1 位")
     choose("切换模拟视角", "青禾")
-    check("已报名 · 正选第 1 位")
+    check("已报名 · 正选 · 建议座位")
     click("本局我来当法官")
     check("你是本局法官")
     finish("狼人")

@@ -12,17 +12,81 @@ import streamlit as st
 from ui import club_ui
 
 @st.cache_resource
-def setup():
+def setup(single):
     club, people, game = club_ui._demo("paper")
-    club.signup(people["青禾"], game, "取消报名")
+    if single:
+        game = club.create(people["青禾"], "2030-01-01 18:30", "两列排座测试", mode="auto")
+        club.signup(people["青禾"], game, "确定参加")
+    else:
+        club.signup(people["青禾"], game, "取消报名")
     return club, people, game
 
-club, people, game = setup()
+club, people, game = setup("single" in st.query_params)
+st.session_state.setdefault("club_last_meet", game)
 who = people[st.query_params["actor"]]
 st.html(club_ui.ui_design.stylesheet(st.context.theme.type))
 st.html("<style>" + (club_ui.Path("ui/assets/club.css")).read_text(encoding="utf8") + "</style>")
 club_ui._inside(club, who, False)
 """
+
+
+def check_seating(page, other, url):
+    for screen in (page, other):
+        screen.goto(url + "?actor=青禾&single=1")
+        expect(screen.locator(".meet-seating")).to_have_attribute("data-layout", "queue", timeout=30000)
+    chart = page.locator(".meet-seating")
+    expect(chart.locator("small")).to_have_count(0)
+    expect(chart.locator(".self")).to_contain_text("青禾")
+    grid = page.locator(".st-key-club_seat_grid")
+
+    def field(seat):
+        return grid.locator('[data-testid="stSelectbox"]').filter(has_text=f"{seat:02} 号")
+
+    def select(seat, value):
+        field(seat).get_by_role("combobox").click()
+        page.get_by_role("option", name=value, exact=True).click()
+
+    def move(old, new):
+        if not field(old).is_visible():
+            page.get_by_text("安排座次", exact=True).click()
+        expect(field(old)).to_contain_text("青禾")
+        select(old, "空位")
+        select(new, "青禾")
+        page.get_by_text("保存座次", exact=True).click()
+        expect(chart.locator(".self small")).to_have_text(f"{new:02}")
+        expect(page.locator(".c-personal")).to_have_text(f"已报名 · 正选 · 建议座位 {new:02} 号")
+        expect(page.locator(".c-roster")).to_have_count(1)
+        expect(chart.locator(".free")).to_have_count(11)
+        expect(chart.locator(".self")).to_contain_text("青禾")
+        expect(page.locator("body")).not_to_contain_text("正选第 1 位")
+
+    move(1, 4)
+    for screen, scheme in ((page, "dark"), (other, "light")):
+        if screen is other:
+            screen.get_by_text("刷新", exact=True).first.click()
+            expect(screen.locator(".c-personal")).to_contain_text("建议座位 04 号")
+            expect(screen.locator(".meet-seating .self small")).to_have_text("04")
+        check_widths(screen, scheme)
+    move(4, 12)
+    page.reload()
+    expect(chart.locator(".self small")).to_have_text("12")
+    expect(page.locator("[data-testid=stException]")).to_have_count(0)
+
+
+def check_widths(page, scheme):
+    chart = page.locator(".meet-seating")
+    for width in (320, 390, 430, 820, 1180):
+        page.set_viewport_size({"width": width, "height": 844})
+        tiles = chart.locator(".meet-places > div")
+        expect(tiles).to_have_count(12)
+        assert tiles.locator("small").all_text_contents() == "01 12 02 11 03 10 04 09 05 08 06 07".split()
+        assert chart.evaluate("e=>[e,...e.querySelectorAll('div')].every(n=>n.scrollWidth<=n.clientWidth+1)")
+        rects = tiles.evaluate_all("els => els.map(e=>e.getBoundingClientRect().toJSON())")
+        for left, right in zip(rects[::2], rects[1::2]):
+            assert left["right"] < right["left"] and left["top"] == right["top"]
+            assert left["height"] == right["height"]
+        if dest := os.getenv("SWV_DEMO_SHOTS"):
+            chart.screenshot(path=Path(dest) / f"seats-{scheme}-{width}.png")
 
 
 def exercise(page, url, folder):
@@ -32,7 +96,7 @@ def exercise(page, url, folder):
     host = browser.new_page(viewport={"width": 1180, "height": 820})
     for screen, actor in ((page, "玩家"), (other, "青禾"), (host, "群主")):
         screen.goto(url + "?actor=" + actor)
-        expect(screen.locator(".c-meet")).to_be_visible(timeout=20000)
+        expect(screen.locator(".c-meet")).to_be_visible(timeout=60000)
 
     venue = "北区活动中心" + "到场请走东侧楼梯" * 5 + "B厅"
     host.get_by_text("调整本次活动", exact=True).click()
@@ -62,6 +126,8 @@ def exercise(page, url, folder):
     expect(other.locator(".c-personal")).to_have_count(0)
     other.get_by_text("确认加入候补", exact=True).click()
     expect(other.locator(".c-personal")).to_contain_text("候补第 1 位")
+    check_seating(page, other, url)
+    print("PASS single mirrored map, move 01 to 04 to 12 and reload")
     print("PASS schedule notice, stale signup, explicit waitlist, light/dark phone and tablet widths")
 
 

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from engine.club_boards import MECHANICAL, board_name, roles_for
 from service.club_table import table_view
-from ui import club_series, club_ui
+from ui import club_seating, club_series, club_ui
 
 
 class _Session(dict):
@@ -16,12 +16,12 @@ class _Session(dict):
 class ClubSeriesUITest(TestCase):
     def test_seating_keeps_numbers_and_never_adds_unconfirmed_names(self):
         event = dict(queue=list("ABCDEFGH"), maybe=["I"])
-        self.assertEqual(club_series.seats_for(event, 9), list("ABCDEFGH") + [None])
+        self.assertEqual(club_seating.seats_for(event, 9), list("ABCDEFGH") + [None])
         event["proposed"] = [None, "B", "C", "D", "E", "F", "G", "H", "I"]
-        self.assertEqual(club_series.seats_for(event, 8), list("IBCDEFGH"))
-        self.assertEqual(club_series.seats_for(event, 9), list("ABCDEFGHI"))
+        self.assertEqual(club_seating.seats_for(event, 8), list("IBCDEFGH"))
+        self.assertEqual(club_seating.seats_for(event, 9), list("ABCDEFGHI"))
         event["queue"].remove("B")
-        self.assertEqual(club_series.seats_for(event, 9), ["A", None] + list("CDEFGHI"))
+        self.assertEqual(club_seating.seats_for(event, 9), ["A", None] + list("CDEFGHI"))
         self.assertEqual(event["proposed"][1], "B")
         self.assertEqual(club_series.breaks({"reports": {}}), set())
 
@@ -49,7 +49,7 @@ class ClubSeriesUITest(TestCase):
         data = club.view(host)
         self.assertFalse(club_series.breaks(data))
         self.assertEqual(club_series.number(data, new), 2)
-        self.assertEqual(club_series.seats_for(data["events"][new], 9)[0], people["玩家"].name)
+        self.assertEqual(club_seating.seats_for(data["events"][new], 9)[0], people["玩家"].name)
         club.end_gathering(host, new, previous=club_series.gathering(data, new), event_snapshot=data["events"][new])
         data = club.view(host)
         self.assertFalse(club_series.breaks(data))
@@ -69,7 +69,7 @@ class ClubSeriesUITest(TestCase):
 
                 club.change_mode(host, new, mode, previous=event())
                 club.configure(host, new, 9, False, board=MECHANICAL, previous=event())
-                roster = club_series.seats_for(event(), 9)[::-1]
+                roster = club_seating.seats_for(event(), 9)[::-1]
                 club.arrange(host, new, roster, previous=event())
                 rid = club.start(host if mode == "auto" else actors["法官"], new, roster, previous=event())
                 first = actors["全员"][roster[0]]
