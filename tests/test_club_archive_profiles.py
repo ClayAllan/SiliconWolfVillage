@@ -7,6 +7,7 @@ from unittest.mock import patch
 from engine.club_boards import board_name, roles_for
 from service.club import Club, Identity, empty_v2
 from service.club_codec import decode, encode, hydrate, hydrate_replay, path_for, snapshot_cards
+from service.club_avatar_ids import AVATARS, NEUTRAL_AVATAR, legacy_default_avatar
 from service.club_profiles import default_avatar
 from service.club_reports import statistics
 from service.club_table import judge_seed, table_action, table_view
@@ -120,6 +121,56 @@ class ProfileArchives(TestCase):
         self.club.finish(self.judge, self.gid, report)
         with self.assertRaises(ValueError):
             self.club.finish(self.judge, self.gid, dict(report, timeline=["另一局"]))
+
+    def test_old_and_neutral_locks_survive_rename_archive_and_replay(self):
+        self.make_club()
+        old_choice = legacy_default_avatar(self.host.member_id)
+        self.rename(self.host, "蓝桉", old_choice)
+        self.rename(self.judge, "晚钟", None)
+        # Build a pre-upgrade lock with a renamed judge, explicit old choice
+        # and unedited accounts. Reading this must never rewrite the snapshot.
+        with patch("service.club_profiles.default_avatar", legacy_default_avatar):
+            attempt = self.lock(self.gid)
+        manifest = self.store.raw_snapshot()[1]
+        cards = manifest["snapshots"][self.gid]["cards"]
+        for mid, card in cards.items():
+            self.assertEqual(card["avatar_id"], legacy_default_avatar(mid))
+        self.assertEqual(encode(decode(manifest), manifest), (manifest, {}))
+        self.club.finish(self.judge, self.gid, self.report(self.gid, attempt, ["蓝桉", *self.names[1:]], "晚钟"))
+        old = self.club.replay(self.host, self.gid)[1]
+        self.assertEqual(old["晚钟"], legacy_default_avatar(self.judge.member_id))
+        self.assertEqual(old["蓝桉"], old_choice)
+        second = self.club.next_game(self.host, self.gid,
+                                     previous=self.club.view(self.host)["gatherings"][self.gid])
+        with patch("service.club_profiles.default_avatar", return_value=NEUTRAL_AVATAR):
+            attempt = self.lock(second)
+        current = self.store.raw_snapshot()[1]
+        self.assertEqual(encode(decode(current), current), (current, {}))
+        frozen = snapshot_cards(self.store.read(), second)
+        self.assertEqual(frozen[self.host.name]["avatar_id"], old_choice)
+        self.assertEqual(frozen[self.judge.name]["avatar_id"], NEUTRAL_AVATAR)
+        self.club.finish(self.judge, second, self.report(second, attempt, ["蓝桉", *self.names[1:]], "晚钟"))
+        self.assertEqual(self.club.replay(self.host, self.gid)[1], old)
+        self.assertEqual(self.club.replay(self.host, second)[1]["晚钟"], NEUTRAL_AVATAR)
+
+    def test_only_exact_defaults_valid_for_unselected_accounts(self):
+        self.make_club()
+        mid, judge = self.host.member_id, self.judge.member_id
+        self.rename(self.host, "蓝桉", legacy_default_avatar(mid))
+        self.lock(self.gid)
+        manifest = self.store.raw_snapshot()[1]
+        unexpected = next(a for a in AVATARS if a != legacy_default_avatar(judge))
+        for member, value in [(mid, NEUTRAL_AVATAR), (judge, unexpected), (judge, None),
+                              (judge, "Neutral"), (judge, "neutral_01"), (judge, []), (judge, "../neutral")]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                bad = deepcopy(manifest)
+                bad["snapshots"][self.gid]["cards"][member]["avatar_id"] = value
+                decode(bad)
+        with self.assertRaises(ValueError):
+            manifest["members"][mid]["avatar_id"] = NEUTRAL_AVATAR
+            decode(manifest)
+        with self.assertRaises(ValueError):
+            self.club.edit_profile(self.other, revision=0, operation_id="b" * 32, avatar_id=NEUTRAL_AVATAR)
 
     def test_prior_lock_keeps_schema_three_after_rollout(self):
         self.make_club(features=())

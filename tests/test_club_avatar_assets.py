@@ -35,6 +35,18 @@ class AvatarAssets(unittest.TestCase):
                         diff = ImageChops.difference(tile, image.convert("RGB").resize(tile.size))
                         self.assertLess(max(ImageStat.Stat(diff).mean), 12)
 
+    def test_neutral_is_static_and_outside_the_palette(self):
+        from base64 import b64decode
+        from ui.club_avatars import avatar_html
+        self.assertNotIn("neutral", CATALOG)
+        image = thumbnail("neutral")
+        self.assertTrue(image.startswith("data:image/svg+xml;base64,"))
+        self.assertEqual(b64decode(image.split(",")[1]), (ROOT / "ui/assets/club_neutral.svg").read_bytes())
+        from unittest.mock import patch
+        with patch("ui.club_avatars._url", return_value="./media/neutral.svg"):
+            self.assertIn("./media/neutral.svg", avatar_html("neutral"))
+        self.assertIn('aria-label="默认头像"', avatar_html("neutral"))
+
     def test_unknown_ids_never_resolve_to_files(self):
         for value in (None, {}, "../forest_01", "forest_13", "FANTASY_01", "traveler_1"):
             self.assertEqual(thumbnail(value), "")
@@ -45,6 +57,7 @@ class AvatarAssets(unittest.TestCase):
             files = list((ROOT / "ui/assets/avatars").rglob("*.webp"))
             files.extend([ROOT / "ui/club_profile_widgets" / ("avatar." + suffix) for suffix in ("css", "js")])
             files.append(ROOT / "ui/club_table_widgets/avatars.js")
+            files.append(ROOT / "ui/assets/club_neutral.svg")
             for source in files:
                 self.assertEqual(bundle.read(source.relative_to(ROOT).as_posix()), source.read_bytes())
 

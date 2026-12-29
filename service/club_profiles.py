@@ -1,10 +1,10 @@
 """V2 member profiles. Login names remain the private keys of legacy service calls."""
 from copy import deepcopy
-from hashlib import sha256
 import re
 import time
 import unicodedata
 
+from service.club_avatar_ids import AVATARS, legacy_default_avatar, valid_avatar
 from service.club_reports import validate_name
 from storage.club_store import ClubStoreError
 
@@ -12,7 +12,6 @@ WEEK = 7 * 86400
 HOLD = 30 * 86400
 RETENTION = 90 * 86400
 FEATURES = frozenset({"profiles", "avatars", "admin", "snapshots"})
-AVATARS = tuple(f"{group}_{i:02}" for group in ("forest", "traveler", "fantasy") for i in range(1, 13))
 _FIELDS = {"nickname", "profile_version", "profile_revision", "avatar_id", "nickname_changed_at",
            "history", "last_operation"}
 _RESERVED = {"群主", "管理员", "代管员", "活动代管员", "法官", "真人法官", "自动法官",
@@ -42,14 +41,8 @@ def feature_set(features):
     return chosen
 
 
-def valid_avatar(value):
-    return type(value) is str and value in AVATARS
-
-
 def default_avatar(mid):
-    # Freeze both the algorithm and the original pool across catalogue additions.
-    index = int.from_bytes(sha256(("swv-avatar-v1:" + mid).encode()).digest()[:8], "big")
-    return AVATARS[index % 36]
+    return legacy_default_avatar(mid)
 
 
 def key(name):

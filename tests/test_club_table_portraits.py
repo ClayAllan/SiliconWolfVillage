@@ -166,7 +166,8 @@ class PortraitProjection(TestCase):
         with patch.object(updated.components, "component") as component:
             for name in ("hand", "voice"):
                 self.assertIs(updated._registered_widget(name, None), updated._registered_widget(name, None))
-                self.assertEqual(component.call_args.args[0], "club_ready_" + name)
+                expected = "club_portrait_hand" if name == "hand" else "club_ready_" + name
+                self.assertEqual(component.call_args.args[0], expected)
             self.assertEqual(component.call_count, 2)
 
     def test_no_profile_or_account_in_device_settings(self):

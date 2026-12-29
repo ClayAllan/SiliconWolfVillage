@@ -4,12 +4,16 @@ function avatarBook({sheets = {}, tiles = {}}) {
   const images = document[Symbol.for("swv.club.portraitImages")] ??= new Map();
   function cell(id) {
     const match = typeof id === "string" && /^(forest|traveler|fantasy)_(0[1-9]|1[0-2])$/.exec(id);
-    if (!match) return null;
+    const neutral = id === "neutral";
+    if (!match && !neutral) return null;
     const tile = tiles[id];
     let src;
-    if (tile && /^data:image\/(?:webp|png|jpeg);base64,/.test(tile)) src = tile;
+    if (neutral && tile) {
+      if (!/^data:image\/svg\+xml;base64,[a-z0-9+/]+=*$/i.test(tile)) return null;
+      src = tile;
+    } else if (tile && /^data:image\/(?:webp|png|jpeg);base64,/.test(tile)) src = tile;
     else {
-      const source = sheets[match[1]];
+      const source = sheets[neutral ? id : match[1]];
       if (!source) return null;
       try {
         const url = new URL(source.replace(/^\/media\//, "./media/"), document.baseURI);
@@ -24,7 +28,7 @@ function avatarBook({sheets = {}, tiles = {}}) {
         image.onload = async () => {
           try {
             if (image.decode) await image.decode();
-            const valid = tile ? image.naturalWidth > 0 && image.naturalWidth === image.naturalHeight :
+            const valid = tile || neutral ? image.naturalWidth > 0 && image.naturalWidth === image.naturalHeight :
               image.naturalWidth === 512 && image.naturalHeight === 384;
             resolve(valid ? image : null);
           } catch { resolve(null); }
@@ -35,8 +39,8 @@ function avatarBook({sheets = {}, tiles = {}}) {
       // Bound the cache when a hosted process changes its media paths.
       if (images.size > 48) images.delete(images.keys().next().value);
     }
-    const index = Number(match[2]) - 1;
-    return {loaded:images.get(src), tile:!!tile, x:index % 4, y:Math.floor(index / 4)};
+    const index = neutral ? 0 : Number(match[2]) - 1;
+    return {loaded:images.get(src), tile:neutral || !!tile, x:index % 4, y:Math.floor(index / 4)};
   }
   function paint(target, id) {
     if (!id) return;
