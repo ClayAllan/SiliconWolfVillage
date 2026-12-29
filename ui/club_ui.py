@@ -907,33 +907,35 @@ def _meet(club, who, data, demo):
             "每人一部联网手机。全员就绪发牌，请勿共享屏幕。断线可重登，云端重启需作废重开。"
             "终局身份、票型和行动随战报向成员公开。"
         )
-    if active:
-        series_ui.intentions(club, who, data, eid, playing=True)
-    st.html(layout.html(who.name, profiles))
-    if not active:
-        others = layout.overflow(data)
-        if group and group.get("bench"):
-            others += personal.member_line(data, "本局休息", group["bench"])
-        if others:
-            st.html(others)
-        if layout.kind == "plan" and len(layout.confirmed) > 1:
-            with st.expander("查看正选报名顺序"):
-                st.caption("仅用于报名和递补，座号见建议座次。")
-                st.text(" → ".join(personal.label(data, n) for n in layout.confirmed))
-        if data.get("multi") and (data["can_organize"] or mine or judge):
-            scope = personal.scope(data, q + e["maybe"])
-            key = "club_plan_" + _snapshot([eid, e, scope])
-            if message := club_seating.seating_editor(club, who, eid, e, data, layout, key):
-                _notice(message)
-        if not auto and not e["judge"] and (options := rotation(data, e)):
-            st.html(personal.member_line(data, "自愿轮值建议", options[:3]))
-        if demo and who.name == "我" and who.name in q[size:] and "青禾" in q:
-            if st.button("模拟青禾临时退出", key="club_drop"):
-                club.signup(ss.club_examples[ss.club_active_example][1]["青禾"], eid, "取消报名")
-                _notice("已模拟退出，候补按顺序递补。")
-        _share(e, demo, data, eid=group["games"][0] if group else eid, number=number,
-               updated=ss.pop("club_updated_event", None) == eid)
-    rules_button("meet_" + eid, size, e.get("board"), e.get("election", True))
+    # Keep the management controls in their own slot across lock/reopen reruns.
+    with st.container(key="club_meeting_roster"):
+        if active:
+            series_ui.intentions(club, who, data, eid, playing=True)
+        st.html(layout.html(who.name, profiles))
+        if not active:
+            others = layout.overflow(data)
+            if group and group.get("bench"):
+                others += personal.member_line(data, "本局休息", group["bench"])
+            if others:
+                st.html(others)
+            if layout.kind == "plan" and len(layout.confirmed) > 1:
+                with st.expander("查看正选报名顺序"):
+                    st.caption("仅用于报名和递补，座号见建议座次。")
+                    st.text(" → ".join(personal.label(data, n) for n in layout.confirmed))
+            if data.get("multi") and (data["can_organize"] or mine or judge):
+                scope = personal.scope(data, q + e["maybe"])
+                key = "club_plan_" + _snapshot([eid, e, scope])
+                if message := club_seating.seating_editor(club, who, eid, e, data, layout, key):
+                    _notice(message)
+            if not auto and not e["judge"] and (options := rotation(data, e)):
+                st.html(personal.member_line(data, "自愿轮值建议", options[:3]))
+            if demo and who.name == "我" and who.name in q[size:] and "青禾" in q:
+                if st.button("模拟青禾临时退出", key="club_drop"):
+                    club.signup(ss.club_examples[ss.club_active_example][1]["青禾"], eid, "取消报名")
+                    _notice("已模拟退出，候补按顺序递补。")
+            _share(e, demo, data, eid=group["games"][0] if group else eid, number=number,
+                   updated=ss.pop("club_updated_event", None) == eid)
+        rules_button("meet_" + eid, size, e.get("board"), e.get("election", True))
     if not active and (data["can_organize"] or mine):
         _manage_event(club, who, eid, e, ongoing=number > 1)
         if number > 1 and data.get("multi"):
