@@ -24,7 +24,7 @@ _SIZES_BY_BOARD = {
 READ_PRESETS = tuple((n, None) for n in SIZES) + tuple(
     (n, board) for board, sizes in _SIZES_BY_BOARD.items() for n in sizes
 )
-_ENABLED_TRIALS = (GUARD_ONLY, WHITE_GUARD)
+_ENABLED_TRIALS = TRIAL_BOARDS
 PRESETS = tuple((n, b) for n, b in READ_PRESETS if b not in TRIAL_BOARDS or b in _ENABLED_TRIALS)
 
 

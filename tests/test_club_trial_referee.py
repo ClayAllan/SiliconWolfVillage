@@ -2,7 +2,7 @@
 
 from unittest import TestCase
 
-from engine.club_boards import GUARD_ONLY, PRESETS, TRIAL_BOARDS, WHITE_GUARD, roles_for
+from engine.club_boards import GUARD_ONLY, PRESETS, TRIAL_BOARDS, WHITE_GRAVE, WHITE_GUARD, roles_for
 from engine.club_referee import Referee
 from service.club_reports import validate_report
 
@@ -370,3 +370,147 @@ class WhiteWolfTests(GameCase):
         self.r._remove([4, 5, 6, 7])
         self.assertTrue(self.r._end_if_won(self.now))
         self.assertEqual(self.r.winner, "狼人")
+
+
+class GraveTests(GameCase):
+    def setUp(self):
+        self.new_game(12, WHITE_GRAVE)
+
+    def to_grave(self, kill=0, *, wolf=1, witch=("skip", None)):
+        self.assertEqual(self.r.phase, "wolf")
+        self.act(wolf, "wolf", kill)
+        self.advance("witch")
+        self.act(10, *witch)
+        self.advance("seer")
+        self.act(9, "seer", min(self.view()["alive"]))
+        self.act(9, "ack_seer")
+        self.advance("grave")
+
+    def finish_night(self):
+        self.act(12, "ack_grave")
+        self.advance("hunter")
+        if 11 in self.view()["alive"]:
+            self.act(11, "ack_hunter")
+        self.advance()
+
+    def first_exile(self, target):
+        self.to_grave()
+        self.finish_night()
+        self.speeches("speech")
+        self.vote(target)
+        if target:
+            self.speeches("last_words")
+            if target == 11:
+                self.act(11, "shoot", 6)
+            self.advance("wolf")
+
+    def test_first_night_still_requires_ack_and_old_cue_is_not_retained(self):
+        self.to_grave()
+        self.assertIn("首夜", str(self.view(12)["notes"]))
+        self.assertEqual(self.view(12)["result"], dict(kind="grave", target=None, camp=None))
+        self.assertEqual(self.view(12)["actions"], [
+            dict(action="ack_grave", label="已知晓，结束查看", choices=[])])
+        for seat, action, value in ((11, "ack_grave", None), (12, "ack_hunter", None), (12, "ack_grave", 0)):
+            with self.assertRaises(ValueError):
+                self.act(seat, action, value)
+        self.assertFalse(self.r.tick(self.now + 180))
+        self.now += 180
+        self.assertEqual(self.view(12)["result"]["kind"], "grave")
+        self.act(12, "ack_grave")
+        self.assertFalse(self.view(12)["actions"] or self.view(12)["notes"])
+        self.assertIsNone(self.view(12)["result"])
+        self.assertIsNone(self.view(12)["role_info"])
+        with self.assertRaises(ValueError):
+            self.act(12, "ack_grave")
+        self.advance("hunter")
+        self.assertEqual(self.view()["prompt"], "守墓人请闭眼。猎人请睁眼，查看开枪状态。")
+
+    def test_exact_last_exile_only_in_keeper_view_not_in_private_history(self):
+        for target, camp in ((4, "狼人"), (11, "好人"), (5, "好人")):
+            with self.subTest(target=target):
+                self.new_game(12, WHITE_GRAVE)
+                self.first_exile(target)
+                self.to_grave()
+                for viewer in (None, *range(1, 12)):
+                    view = self.view(viewer)
+                    self.assertIsNone(view["result"])
+                    self.assertIsNone(view["role_info"])
+                    self.assertFalse(view["actions"] or view["notes"])
+                    self.assertNotIn("属于", str(view))
+                result = dict(kind="grave", target=target, camp=camp)
+                self.assertEqual(self.view(12)["result"], result)
+                self.assertEqual(self.view(12)["role_info"], result)
+                self.assertIn(f"{target}号属于{camp}阵营", str(self.view(12)["notes"]))
+                self.view(12)["result"].clear()
+                self.assertEqual(self.view(12)["result"], result)
+                self.assertNotIn("属于", str(self.view(12)["private"]))
+                self.assertNotIn("属于", str(self.r.timeline))
+                before = self.view()
+                self.act(12, "ack_grave")
+                self.assertEqual(before, self.view())
+                self.assertIsNone(self.view(12)["result"])
+                self.assertFalse(self.r.tick(self.now + 11.99))
+                self.assertTrue(self.r.tick(self.now + 12))
+
+    def test_abstention_repeated_tie_and_all_explosions_clear_previous_exile(self):
+        for mode in ("abstain", "tie", "explode", "explode_take", "pk_explode"):
+            with self.subTest(mode=mode):
+                self.new_game(12, WHITE_GRAVE)
+                self.first_exile(5)
+                self.to_grave()
+                self.assertEqual(self.view(12)["result"]["target"], 5)
+                self.finish_night()
+                if mode.startswith("explode"):
+                    self.act(4, mode, 6 if mode == "explode_take" else None)
+                    if mode == "explode_take":
+                        self.advance("wolf")
+                else:
+                    self.speeches("speech")
+                    if mode == "abstain":
+                        self.vote(0)
+                    else:
+                        for seat in self.view()["alive"]:
+                            self.act(seat, "vote", {1: 7, 2: 8}.get(seat, 0))
+                        if mode == "pk_explode":
+                            self.act(2, "explode")
+                        else:
+                            self.speeches("exile_pk")
+                            for seat in self.view()["alive"]:
+                                if seat not in (7, 8):
+                                    self.act(seat, "vote", {1: 7, 2: 8}.get(seat, 0))
+                self.to_grave()
+                self.assertEqual(self.view(12)["result"], dict(kind="grave", target=None, camp=None))
+                self.assertIn("昨天没有投票放逐结果", str(self.view(12)["notes"]))
+
+    def test_night_death_and_hunter_shot_are_not_ballot_results(self):
+        self.to_grave(11)
+        self.finish_night()
+        self.act(11, "shoot", 6)
+        self.advance("last_words")
+        self.speeches("last_words")
+        self.speeches("speech")
+        self.vote(0)
+        self.to_grave()
+        self.assertIsNone(self.view(12)["result"]["target"])
+
+    def test_dead_keeper_still_gets_same_cue_and_minimum_wait_without_disclosure(self):
+        for fast in (False, True):
+            with self.subTest(fast=fast):
+                self.new_game(12, WHITE_GRAVE)
+                self.to_grave()
+                self.r.fast_demo = fast
+                reference = self.view()
+                self.assertEqual(reference["prompt"], "预言家请闭眼。守墓人请睁眼，查看昨日报告。")
+                self.new_game(12, WHITE_GRAVE)
+                self.r._remove([12])
+                self.to_grave()
+                self.r.fast_demo = fast
+                # Only the public list of previously eliminated seats differs.
+                self.assertEqual(self.view(), dict(reference, alive=list(range(1, 12))))
+                self.assertIsNone(self.view(12)["role_info"])
+                self.assertIsNone(self.view(12)["result"])
+                self.assertFalse(self.view(12)["actions"] or self.view(12)["notes"])
+                deadline = self.now + (2 if fast else 12)
+                self.assertFalse(self.r.tick(deadline - .01))
+                self.assertTrue(self.r.tick(deadline))
+                self.assertEqual(self.r.phase, "hunter")

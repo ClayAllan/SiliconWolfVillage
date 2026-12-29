@@ -5,7 +5,7 @@ from hashlib import sha256
 from unittest import TestCase
 from unittest.mock import patch
 
-from engine.club_boards import WHITE_GUARD, roles_for
+from engine.club_boards import WHITE_GRAVE, WHITE_GUARD, roles_for
 from engine.club_referee import Referee
 from service.club import Club, Identity
 from service.club_table import demo_focus, table_action, table_view
@@ -92,3 +92,35 @@ class TrialSessionTests(TestCase):
         self.assertNotIn("猎人", str(public))
         self.assertEqual(str(public["public"]).count("带走"), 1)
         self.assertEqual(bool(self.view(11)["game"]["actions"]), taken == 11)
+
+    def test_grave_reconnect_pause_and_stale_confirmation(self):
+        game = self.open_table(WHITE_GRAVE)
+        game._exiled = 4
+        game._remove([4])
+        game._night(self.now)
+        game._night_step("grave", self.now)
+        token = self.view(12)["token"]
+        expected = {"kind": "grave", "target": 4, "camp": "狼人"}
+        for _ in range(2):
+            self.assertEqual(self.view(12)["game"]["result"], expected)
+        before = self.view(1, public=True)["game"]
+        self.assertIsNone(before["result"])
+        for seat in range(1, 12):
+            private = self.view(seat)["game"]
+            self.assertIsNone(private["result"])
+            self.assertFalse(private["role_info"] or private["notes"])
+        self.act(1, self.view(1)["token"], "pause")
+        self.assertIsNone(self.view(12)["game"]["result"])
+        self.now += 6
+        self.act(1, self.view(1)["token"], "resume")
+        self.assertIsNone(self.view(12)["game"]["result"])
+        self.now += 9
+        self.assertEqual(self.view(12)["game"]["result"], expected)
+        with self.assertRaises(ValueError):
+            self.act(12, token, "game:ack_grave")
+        token = self.view(12)["token"]
+        self.act(12, token, "game:ack_grave")
+        with self.assertRaises(ValueError):
+            self.act(12, token, "game:ack_grave")
+        self.assertIsNone(self.view(12)["game"]["result"])
+        self.assertEqual(self.view(1, public=True)["game"]["prompt"], before["prompt"])
