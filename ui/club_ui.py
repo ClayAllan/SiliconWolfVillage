@@ -15,7 +15,7 @@ from ui.club_links import event_locator, latest_game, parse_entry
 from ui.club_picker import pick_board
 from service import club_signup
 from service.club import BOARD, MODES, Identity, empty_v2, rotation, signup_status
-from service.club_meetings import MeetingClub, feed_for
+from service.club_meetings import MeetingClub, feed_for, read_feed
 from service.club_rollout import RolloutStore, STAGES, read_stage, stage_for
 from service.club_table import judge_draft, judge_seed, table_action, table_view
 from service.club_reports import battle_text, parse_report, statistics, validate_report
@@ -24,7 +24,7 @@ from ui import club_personal as personal, club_meeting, club_seating, club_serie
 from ui.club_seat_editor import seating_editor
 from ui.club_component import judge_html, judge_widget
 
-MEETING_LAYOUT = 5
+MEETING_LAYOUT = 6
 CLUB_URL = "https://siliconwolfvillage.streamlit.app/?play=club"
 CST = timezone(timedelta(hours=8))
 
@@ -1444,7 +1444,7 @@ def _inside(club, who, demo, *, locator=None):
     try:
         if (not demo and not hosting and not arrived and not clicked and
                 pending == (feed.identity, who, ss.get("club_last_meet"))):
-            revision, data = feed.read(club, who)
+            revision, data = read_feed(feed, club, who)
             current = ss.get("club_last_meet")
             if data["events"].get(current, {}).get("status") == "已取消":
                 ss.club_sync_ended = current

@@ -16,6 +16,8 @@ import streamlit as st
 
 from ui import moonlight, moon_cards, moon_recap
 
+MEETING_LAYOUT = 6
+
 # Route before loading archives, AI clients, owner state or diagnostic panels.
 if "remote" in st.query_params.get_all("play"):
     st.set_page_config(page_title="远程联机 · 硅基狼村", page_icon="🐺", layout="centered")
@@ -25,14 +27,8 @@ if "remote" in st.query_params.get_all("play"):
 
 if "club" in st.query_params.get_all("play") or "event" in st.query_params:
     st.set_page_config(page_title="线下约局 · 硅基狼村", page_icon="🌙", layout="centered")
-    from ui import club_ui
-    if getattr(club_ui, "MEETING_LAYOUT", 0) != 5:
-        # A rolling deployment can leave an older module in this worker. Avoid
-        # mutating its globals while another session is rendering a table.
-        importlib.invalidate_caches()
-        spec = spec_from_file_location("ui.club_rollout_view", Path(__file__).parent / "ui" / "club_ui.py")
-        club_ui = module_from_spec(spec)
-        spec.loader.exec_module(club_ui)
+    from ui.club_release import current_club
+    club_ui = current_club(MEETING_LAYOUT)
     club_ui.render_club()
     st.stop()
 
@@ -924,8 +920,8 @@ if is_preview:
             st.caption("12 人预女猎守 · 可切换模拟座位。退出体验后回到当前示例。")
             for mode, label in (("digital", "电子牌 · 真人法官"), ("auto", "电子牌 · 自动法官")):
                 if st.button(label, key="v_example_" + mode, width="stretch"):
-                    from ui.club_ui import open_example
-                    open_example(mode, from_preview=True)
+                    from ui.club_release import current_club
+                    current_club(MEETING_LAYOUT).open_example(mode, from_preview=True)
     source_engine = preview_engine(chapter)
 else:
     source_engine = live_engine
@@ -1411,6 +1407,8 @@ owner_replay_playing = owner_panel(st, REPLAY_DIR)
 if in_lobby:
     with st.expander("身份图鉴 · 全部板子", on_change="rerun") as guide:
         if guide.open:
+            from ui.club_release import current_club
+            current_club(MEETING_LAYOUT)
             from ui.role_library import render_library
             render_library()
 

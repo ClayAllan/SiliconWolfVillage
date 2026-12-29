@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import streamlit as st
 
-from service.club_meetings import feed_for
+from service.club_meetings import feed_for, read_feed
 from storage.club_store import ClubStoreError
 
 
@@ -59,7 +59,7 @@ def _watch(club, who, eid, cursor, confirming):
             st.caption(PENDING)
         return
     try:
-        revision, data = feed.read(club, who)
+        revision, data = read_feed(feed, club, who)
     except PermissionError:
         # Remove the stale page via the normal fresh login check.
         st.rerun()

@@ -2,11 +2,13 @@
 
 > Snapshot date: 2026-12-30 (Beijing)
 > Repository: [ClayAllan/SiliconWolfVillage](https://github.com/ClayAllan/SiliconWolfVillage)  
-> Main SHA at snapshot: `831dd89de6d26d39f21006d14fde80e2f4dd5054`
+> Main SHA at snapshot: `8f43727cba9cf2658cf8db351578b7e7b5b9d775`
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
 ## 1. Current deployment state
+
+- **Hold new writes.** #147 passed CI and the lobby smoke, but the hosted club still reported old board and avatar readers. Verify the dependency refresh via the actual anonymous club page before opening either writer.
 
 - **Meeting UI live.** [#146](https://github.com/ClayAllan/SiliconWolfVillage/pull/146) passed [review](https://github.com/ClayAllan/SiliconWolfVillage/pull/146#issuecomment-8198192474) and [CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52602697850). Anonymous Chrome confirmed promotion and draft return. Next verify compatible readers before changing defaults or opening new decks.
 
