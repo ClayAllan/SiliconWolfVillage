@@ -12,7 +12,7 @@ import streamlit as st
 from engine.club_boards import MECHANICAL, board_name, roles_for
 from ui.club_rules import board_label as _board_label, field_guide, opening_summary, practice_request, rules_button
 from ui.club_links import event_locator, latest_game, parse_entry
-from ui.club_picker import pick_board
+from ui.club_picker import PENDING, pick_board
 from service import club_signup
 from service.club import BOARD, MODES, Identity, empty_v2, rotation, signup_status
 from service.club_meetings import MeetingClub, feed_for, read_feed
@@ -24,7 +24,7 @@ from ui import club_personal as personal, club_meeting, club_seating, club_serie
 from ui.club_seat_editor import seating_editor
 from ui.club_component import judge_html, judge_widget
 
-MEETING_LAYOUT = 7
+MEETING_LAYOUT = 8
 CLUB_URL = "https://siliconwolfvillage.streamlit.app/?play=club"
 CST = timezone(timedelta(hours=8))
 
@@ -159,6 +159,7 @@ def _example():
             key="club_sample_mode", required=True, width="stretch", label_visibility="collapsed",
         )
         sample = ss.club_examples.get(mode)
+        issue = None
         with st.popover("板子", key="club_board_" + (sample[2] if sample else mode)):
             st.caption("重开仅替换当前模式的示例，不影响正式对局。")
             with st.form("sample_config_" + mode):
@@ -172,10 +173,14 @@ def _example():
                     role = None if choice == options[0] else choice
                     st.caption("指定身份固定在 01 号，其余座位由系统模拟。机械狼和通灵师请选 9–12 人机械狼通灵师。")
                 if st.form_submit_button("按此配置重开示例"):
-                    if role and role not in roles_for(size, board):
-                        st.warning(f"这套板子没有{role}，请换身份或板子。")
+                    if board == PENDING:
+                        issue = "请打开「板子」，选择适合新人数的玩法。"
+                    elif role and role not in roles_for(size, board):
+                        issue = f"这套板子没有{role}，请打开「板子」更换身份或玩法。"
                     else:
                         _reset_example(mode, size, election, role, board)
+    if issue:
+        st.warning(issue)
     if mode not in ss.club_examples:
         ss.club_examples[mode] = _demo(mode)
     club, people, eid = ss.club_examples[mode]
@@ -602,6 +607,9 @@ def _publish(club, who, *, first=False):
     if publish or back:
         ss.club_create_draft = dict(author=who.name, day=day, hour=hour, place=place, mode=mode, size=size,
                                     election=election, board=board, policy=ss.get("club_publish_election"))
+        if publish and board == PENDING:
+            st.warning("请重新选择玩法后发布。")
+            return
         if publish:
             eid = club.create(who, f"{day} {hour:%H:%M}", place.strip(), mode=mode, size=size,
                               election=election, board=board)
@@ -1097,6 +1105,9 @@ def _manage_event(club, who, eid, e, *, ongoing=False):
                 size, election, board = _settings(mode_key, e, title="预计玩家人数")
                 st.caption("按原报名顺序重新划分正选和候补。")
                 if st.form_submit_button("保存人数和竞选设置", width="stretch"):
+                    if board == PENDING:
+                        st.warning("请重新选择玩法后再保存。")
+                        return
                     club.configure(who, eid, size, election, previous=e, board=board)
                     _notice("已更新人数、板子和警长竞选设置。")
             mode = st.selectbox("切换主持模式", list(MODES), index=list(MODES).index(current),
@@ -1211,6 +1222,8 @@ def _judge_panel(club, who, eid, e, data):
         context += "_" + personal.scope(data, [*pool, e["judge"]])
         st.subheader("核对到场玩家")
         size, election, board = _settings("club_final_" + context, e, title="实际玩家人数")
+        if board == PENDING:
+            return
         opening_summary(size, board, election)
         if "mode" in e:
             st.info("电子牌需每人一部联网手机。断线可重登，云端重启需作废重开。发牌后不能直接换人。")
@@ -1225,7 +1238,7 @@ def _judge_panel(club, who, eid, e, data):
         roster = [by_label[n] for n in selected]
         if st.button(
             f"确认到场并锁定名单 · {len(roster)}/{size}",
-            key=f"club_lock_{context}_{size}_{election}",
+            key=f"club_lock_{context}_{size}_{election}_{board_name(size, board)}",
             type="primary",
             disabled=len(roster) != size,
             width="stretch",

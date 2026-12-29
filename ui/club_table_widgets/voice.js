@@ -52,7 +52,7 @@ function mount(root) {
   const accentsByClip = {
     guard:"fxGuard", wolf:"fxWolf", witch:"fxWitch", seer:"fxSeer", hunter:"fxHunter",
     mech:"fxMech", medium:"fxMedium", mechCheck:"fxMech", fire:"gun",
-    dawn:"birds", dead:"bell", shoot:"gun", boom:"blast", boomElection:"blast",
+    dawn:"birds", dead:"bell", shoot:"gun", boom:"blast", boomElection:"blast", explode:"blast",
   };
   const synth = window.speechSynthesis;
   const local = () => {
@@ -193,10 +193,21 @@ function mount(root) {
       bank = await loading;
     } finally { clearTimeout(timeout); loading = null; refresh(); }
   }
-  function sound(id, time, volume = 1, loop = false, onFinish) {
+  function sound(id, time, volume = 1, loop = false, onFinish, slice) {
     const reminder = id === "reminder";
     const extra = data.extraClips?.[id];
-    const [offset, length] = reminder ? [0, reminderBank.duration] : extra || data.clips[id];
+    const clip = slice || (reminder ? [0, reminderBank.duration] : extra || data.clips[id]);
+    if (Array.isArray(clip[0])) {
+      // Treat the whole utterance as a single cue. The three-second gap
+      // after graveOff starts at the end of its last syllable.
+      let cursor = time;
+      for (const [i, part] of clip.entries()) {
+        cursor += part[2];
+        cursor += sound(id, cursor, volume, false, i === clip.length - 1 ? onFinish : null, part);
+      }
+      return cursor - time;
+    }
+    const [offset, length] = clip;
     const source = ctx.createBufferSource(), gain = ctx.createGain();
     source.buffer = reminder ? reminderBank : extra ? extraBank : bank;
     const accent = id === "howl" || Object.values(accentsByClip).includes(id);
@@ -206,7 +217,13 @@ function mount(root) {
       speechBus.connect(ctx.destination);
     }
     source.connect(gain).connect(loop || accent ? ctx.destination : speechBus);
-    gain.gain.setValueAtTime(volume, time);
+    if (slice) {
+      // Short fades prevent clicks at cuts within a word.
+      gain.gain.setValueAtTime(0, time);
+      gain.gain.linearRampToValueAtTime(volume, time + .007);
+      gain.gain.setValueAtTime(volume, time + length - .007);
+      gain.gain.linearRampToValueAtTime(0, time + length);
+    } else gain.gain.setValueAtTime(volume, time);
     if (loop) {
       source.loop = true;
       source.loopStart = offset;

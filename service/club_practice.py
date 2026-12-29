@@ -33,7 +33,8 @@ def choose_role(club, eid, rid, role):
 
 def _bot_choice(seat, view):
     """Choose from this actor's own projection without inspecting the full deal."""
-    legal = {a["action"]: a["choices"] for a in view["actions"] if a["action"] != "explode"}
+    legal = {a["action"]: a["choices"] for a in view["actions"]
+             if a["action"] not in ("explode", "explode_take")}
     if not legal:
         return None
     if "skip" in legal:
@@ -84,7 +85,10 @@ def practice_step(club, eid, rid, *, fast=False):
         if "wolf" in available:
             return  # One pack submission would otherwise preempt the learner.
         wait = 1 if fast else 3
-        if "explode" in available:
+        if "explode_take" in available:
+            # Allow time to choose a target and check the second prompt.
+            wait = 8 if fast else 12
+        elif "explode" in available:
             wait = 4 if fast else 7
         if first["elapsed"] < wait:
             return

@@ -297,3 +297,11 @@
     @keyframes turn {from {opacity:.4;transform:perspective(600px) rotateY(-64deg)}}
     @keyframes lift {from {transform:translateY(18px);opacity:.6}}
 }
+
+/* While choosing a White Wolf King target the ordinary command is absent. */
+.village.taking .center :is(.emblem,.up-label,.ct-phase p,.vote-summary) {display:none}
+.village.taking .commands .exit-take {margin-top:6px}
+.village.taking .commands:has(.action .danger.wide) .exit-take {display:none}
+.village .blast .action:has(.begin-take) .explode::before {display:none}
+.table-widget .village .blast .action:has(.begin-take) button,
+.table-widget .village.taking .commands button {min-height:44px}

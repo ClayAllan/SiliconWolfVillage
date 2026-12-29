@@ -65,7 +65,7 @@ export default function ({parentElement, data, setTriggerValue}) {
   const peek = button("本席操作", "", () => state.manual ? hide() : open(true));
   const shield = button("收起", "conceal", hide);
   const special = new Set(["guard","wolf","seer","poison","antidote","learn","mechanic_kill","pierce",
-                            "shoot","transfer","vote","recommend"]);
+                            "shoot","transfer","vote","recommend","explode_take"]);
   let pending = false, privacyDelay, releaseDelay, coverDelay, showDelay;
   let dismissal;
   const number = n => String(n).padStart(2, "0");
@@ -94,7 +94,7 @@ export default function ({parentElement, data, setTriggerValue}) {
   }
   const result = data.result;
   const info = data.roleInfo;
-  const myTurn = data.actions.some(a => a.action !== "explode");
+  const myTurn = data.actions.some(a => !["explode","explode_take"].includes(a.action));
   const canAct = data.actions.length > 0;
   const hasPrompt = canAct || result || (data.phase === "witch" && !data.submitted && data.notes?.length);
   const autoOpen = data.playing && !manualOnly && hasPrompt;
@@ -253,19 +253,19 @@ export default function ({parentElement, data, setTriggerValue}) {
     panel.replaceChildren();
     identity.replaceChildren();
     blast.replaceChildren();
-    wrap.classList.remove("may-blast");
+    wrap.classList.remove("may-blast", "taking");
     history.replaceChildren();
     instruction.classList.remove("submitted");
     shield.hidden = true;
     peek.textContent = "本席操作";
     peek.setAttribute("aria-expanded", "false");
     instruction.textContent = !data.playing ? "" : data.night ? "听到自己的角色后点本席操作" :
-      data.actions.some(a => a.action !== "explode") ? "轮到你了 · 点本席操作" : "请听主持口令";
+      myTurn ? "轮到你了 · 点本席操作" : "请听主持口令";
     paintSeats();
   }
   function privacyTimer(reset=true) {
     clearTimeout(privacyDelay);
-    if (info?.kind === "wolf" || ["seer","hunter","learn"].includes(result?.kind)) return;
+    if (info?.kind === "wolf" || ["seer","hunter","learn","grave"].includes(result?.kind)) return;
     if (!state.open || (!state.manual && !data.night && data.phase !== "death")) return;
     if (reset || !state.until) state.until = Date.now() + 20000;
     privacyDelay = setTimeout(hide, Math.max(0, state.until - Date.now()));
@@ -336,9 +336,11 @@ export default function ({parentElement, data, setTriggerValue}) {
     const selectedValue = () => state.choices.get(spec.action) ?? null;
     const commit = button(spec.label, "primary", () => {
       const value = selectedValue();
+      if (spec.choices.length && !spec.choices.some(c => c.value === value)) return;
       const prior = spec.action === "seer" && info?.checks?.slice().reverse().find(c => c.target === value);
       const check = {
         explode: "确认自爆",
+        explode_take: "确认自爆并带走 " + value + " 号",
         learn: value ? "确认学习 " + value + " 号" : null,
         pierce: value ? "确认破盾 " + value + " 号" : null,
         shoot: value ? "确认向 " + value + " 号开枪" : "确认不开枪",
@@ -348,6 +350,7 @@ export default function ({parentElement, data, setTriggerValue}) {
       if (prior) instruction.textContent = "第 " + prior.round + " 夜已验为" + prior.camp + "，要再次查验吗？";
       // Keep cancel in place. A double tap cannot approve the second prompt.
       for (const target of wrap.querySelectorAll("button.ct-seat, .commands button, .modes button, .blast button")) target.disabled = true;
+      section.querySelector(".begin-take")?.remove();
       commit.disabled = false;
       commit.removeAttribute("aria-label");
       commit.textContent = "取消";
@@ -366,8 +369,12 @@ export default function ({parentElement, data, setTriggerValue}) {
           data.seats.find(s => s.n === selected.value).name : selected?.label;
         instruction.textContent = selected ? "已选 " + label : onBoard ?
           ({poison:"点头像选毒药目标", antidote:"点亮起的头像救人", wolf:"商定后由一人点头像落刀",
-            learn:"选择学习对象 · 仅一次", mechanic_kill:"选择普通刀目标", pierce:"选择另一人 · 破盾刀仅一次"}[spec.action] || "点头像选择对象") : "请选择";
+            explode_take:"点头像选要带走的玩家", learn:"选择学习对象 · 仅一次", mechanic_kill:"选择普通刀目标", pierce:"选择另一人 · 破盾刀仅一次"}[spec.action] || "点头像选择对象") : "请选择";
         commit.disabled = !selected;
+        if (spec.action === "explode_take") {
+          commit.className = "danger";
+          commit.textContent = selected ? "带走 " + selected.value + " 号" : "请选择目标";
+        }
         if (spec.action === "wolf") commit.textContent = selected?.value === 0 ? "确认空刀" : spec.label;
         for (const pick of [...board.querySelectorAll("button"), ...grid.children]) {
           const value = Number(pick.dataset.value ?? pick.dataset.seat);
@@ -404,7 +411,14 @@ export default function ({parentElement, data, setTriggerValue}) {
     card.setAttribute("role", "status");
     const target = outcome.target;
     const name = target ? number(target) + " 号 · " + data.seats[target - 1].name : "空刀";
-    if (outcome.kind === "learn") {
+    if (outcome.kind === "grave") {
+      if (target) {
+        card.classList.toggle("negative", outcome.camp === "狼人");
+        card.append(node("b", "", "昨日放逐 · " + name), node("strong", "", outcome.camp + "阵营"));
+      } else {
+        card.append(node("b", "", data.notes?.[0] || "没有放逐结果"));
+      }
+    } else if (outcome.kind === "learn") {
       card.classList.add("vision");
       card.append(node("b", "", "已学习 · " + name), node("strong", "", outcome.role));
     } else if (outcome.kind === "seer") {
@@ -437,7 +451,10 @@ export default function ({parentElement, data, setTriggerValue}) {
       data.actions.length || data.notes?.length ? "" : "当前无需操作";
     // Only the server can offer self-destruct. In privacy mode this panel
     // and all role markers still require an explicit tap.
-    const visible = data.actions;
+    const take = data.actions.find(a => a.action === "explode_take");
+    const taking = take && state.mode === "explode_take";
+    const visible = taking ? [take] : data.actions.filter(a => a !== take);
+    wrap.classList.toggle("taking", !!taking);
     const messages = manual ? data.private : data.notes || [];
     if (result) history.append(resultCard(result));
     else if (messages.length) history.append(node("div", "message", messages.at(-1)));
@@ -464,7 +481,25 @@ export default function ({parentElement, data, setTriggerValue}) {
     }
     for (const spec of visible) {
       if (special.has(spec.action) && spec !== current) continue;
-      (spec.action === "explode" ? blast : panel).append(actionPanel(spec));
+      const controls = actionPanel(spec);
+      if (spec.action === "explode" && take) {
+        const ordinary = controls.querySelector("button");
+        ordinary.textContent = "普通自爆";
+        ordinary.setAttribute("aria-label", "普通自爆");
+        controls.append(button("自爆带人", "danger begin-take", () => {
+          state.choices.clear();
+          state.mode = "explode_take";
+          open(state.manual);
+        }));
+      }
+      (spec.action === "explode" ? blast : panel).append(controls);
+    }
+    if (taking) {
+      panel.append(button("返回", "wide exit-take", () => {
+        state.choices.clear();
+        state.mode = null;
+        open(state.manual);
+      }));
     }
     wrap.classList.toggle("may-blast", !!blast.children.length);
     privacyTimer(!restore);

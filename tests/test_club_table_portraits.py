@@ -166,7 +166,7 @@ class PortraitProjection(TestCase):
         with patch.object(updated.components, "component") as component:
             for name in ("hand", "voice"):
                 self.assertIs(updated._registered_widget(name, None), updated._registered_widget(name, None))
-                expected = "club_portrait_hand" if name == "hand" else "club_ready_" + name
+                expected = {"hand": "club_trial_hand", "voice": "club_variant_voice"}[name]
                 self.assertEqual(component.call_args.args[0], expected)
             self.assertEqual(component.call_count, 2)
 

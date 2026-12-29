@@ -10,7 +10,7 @@ import streamlit as st
 import streamlit.components.v2 as components
 from streamlit import runtime
 
-from engine.club_boards import MECHANICAL, board_name
+from engine.club_boards import MECHANICAL, WHITE_GRAVE, WHITE_GUARD, board_name
 from service.club_preflight import TableLoginRequired, table_view
 from service.club_table import demo_focus, table_action
 from storage.club_store import ClubStoreError, MemoryStore
@@ -20,6 +20,7 @@ from ui.moon_cards import face_html, stylesheet
 
 
 NEUTRAL_AVATAR_READER = 1
+TRIAL_HAND_READER = 1
 ASSETS = Path(__file__).with_name("club_table_widgets")
 
 
@@ -40,7 +41,7 @@ def _registered_widget(name, _runtime):
         script += "\n" + (ASSETS / "avatars.js").read_text(encoding="utf-8")
     component = components.component(
         # A previous worker may still have the old widget definitions registered.
-        "club_portrait_hand" if name == "hand" else "club_ready_" + name,
+        {"hand": "club_trial_hand", "voice": "club_variant_voice"}[name],
         html='<div class="table-widget"></div>',
         css=(ASSETS / "widgets.css").read_text(encoding="utf-8")
         + (stylesheet() + _seats_css() if name == "hand" else (ASSETS / "voice.css").read_text(encoding="utf-8")),
@@ -140,6 +141,16 @@ def _stage(view, public):
     )
 
 
+def _club_face(role, seat, board):
+    """Keep the shared artwork and adapt only the local variants' hints."""
+    card = face_html(role, seat)
+    if role == "白狼王":
+        return card.replace("白天自爆时可以带走一名玩家。", "竞选只能普通自爆。公布死讯后，可在讨论时自爆带走一人。")
+    if role == "猎人" and board in (WHITE_GUARD, WHITE_GRAVE):
+        return card.replace("被刀或放逐可开枪，被毒时不能开枪。", "被刀、放逐或白狼王带走时，未终局可开枪。被毒不能开枪。")
+    return card
+
+
 def _hand(view, key, submit, public, can_sit, demo):
     """One widget for the board. No private card or action on a public display."""
     stage = _stage(view, public)
@@ -161,7 +172,7 @@ def _hand(view, key, submit, public, can_sit, demo):
         key=key + "_hand",
         data={
             **stage, "seat": seat, "scope": key, "demo": demo and not public,
-            "face": face_html(role, seat) if role else "",
+            "face": _club_face(role, seat, view.get("board")) if role else "",
             "back": face_html("未知", seat) if role else "", "confirm": confirm,
             "playing": bool(game), "controller": controller, "public": public,
             "private": game.get("private", []), "actions": actions,

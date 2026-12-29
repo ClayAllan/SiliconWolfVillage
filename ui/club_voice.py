@@ -27,6 +27,9 @@ _FIXED = {
     "预言家请闭眼。猎人请睁眼，查看开枪状态。": "hunter",
     "猎人请闭眼。天亮了，请大家睁眼。": "dawn",
     "猎人请闭眼。": "hunterOff",
+    "预言家请闭眼。": "seerOff",
+    "守墓人请睁眼，查看昨日报告。": "grave",
+    "守墓人请闭眼。": "graveOff",
     # These transitions have different predecessors on the mechanical board.
     # Match the combined classic prompts above before individual sentences.
     "狼人请闭眼。": "wolfOff",
@@ -76,12 +79,17 @@ _NUMBERED = {
     "警徽移交给#。": "move #",
     "请警长#决定发言顺序。": "# order",
     "#狼人自爆，白天结束。": "# boom",
+    "#自爆，白天结束。": "# explode",
+    "#出局。": "# out",
     "#狼人自爆。": "# boomElection",
 }
 # Separate eye-closing from the next role's instructions. A resumed night
 # calls only the current role and a small board never calls an absent guard.
 _LEAD = {"wolf": "guardOff", "witch": "wolfOff", "seer": "witchOff",
          "hunter": "seerOff", "dawn": "hunterOff"}
+# A final wolf can end the game before the selected target actually dies.
+# Only speak a second seat if the referee published the matching result.
+_KING = re.compile(r"([1-9]|1[0-2])号白狼王自爆，白天结束。(?:\1号白狼王带走([1-9]|1[0-2])号。)?")
 _SEATS = re.compile(r"[0-9]+号(?:、[0-9]+号)*")
 
 
@@ -107,6 +115,7 @@ def public_cue(view):
     stage = view["stage"]
     game = view.get("game") or {}
     prompt = _LOBBY.get(stage, "") if not game else game["prompt"]
+    prompt = _KING.sub(lambda m: f"{m[1]}号自爆，白天结束。" + (f"{m[2]}号出局。" if m[2] else ""), prompt)
     rest = view.get("break_state") or {}
     lines = []
     while prompt:
@@ -131,10 +140,24 @@ def public_cue(view):
     }
 
 
+# Reuse the original Mandarin recordings, including on devices without TTS.
+# (source, start, end, leading silence), relative to the host.json clip.
+# 守 from 守卫, 墓 from the homophone in 屏幕, 人 from 狼人.
+_GRAVE_NAME = (("guard", .060, .430, 0), ("look", 1.181, 1.398, 0), ("wolfOff", .404, .833, 0))
+_SPLICED = {
+    "grave": (*_GRAVE_NAME, ("guard", 1.267, 2.140, .15)),
+    "graveOff": (*_GRAVE_NAME, ("guardOff", 1.294, 2.200, .19)),
+    "explode": (("boom", .861, 3.280, 0),),
+}
+
+
 @lru_cache(maxsize=1)
 def _bank():
-    return ((_ASSETS / "host.mp3").read_bytes(),
-            json.loads((_ASSETS / "host.json").read_text(encoding="utf-8")))
+    clips = json.loads((_ASSETS / "host.json").read_text(encoding="utf-8"))
+    for name, slices in _SPLICED.items():
+        clips[name] = [[round(clips[source][0] + start, 6), round(end - start, 6), gap]
+                       for source, start, end, gap in slices]
+    return (_ASSETS / "host.mp3").read_bytes(), clips
 
 
 @lru_cache(maxsize=1)

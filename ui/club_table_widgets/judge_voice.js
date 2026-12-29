@@ -5,6 +5,7 @@ const script = {
   wolf:["wolf", "狼人请睁眼，共同决定袭击目标。"],
   witch:["witch", "女巫请睁眼，确认是否使用药剂。"],
   seer:["seer", "预言家请睁眼，选择查验对象。"],
+  grave:["grave", "守墓人请睁眼，确认放逐结果。"],
   hunter:["hunter", "猎人请睁眼，查看开枪状态。"],
   mech:["mech", "机械狼请睁眼，确认状态并行动。"],
   medium:["medium", "通灵师请睁眼，选择查验对象并查看结果。"],
@@ -15,8 +16,15 @@ let player, config, last, lines = [], sync = 0;
 function project() {
   if (!last || !config || !player) return;
   const {phase, paused, breakPhase} = last;
+  // A device with no local Chinese voice can still play the generic
+  // close-eyes clip. Keep its *Off suffix so the gap starts after playback.
+  const clips = config.clips;
+  const manualClose = clips?.dark && !clips.graveOff &&
+    lines.some(line => line.clips.includes("graveOff")) &&
+    !window.speechSynthesis?.getVoices().some(v => v.localService && /^zh([-_]|$)/i.test(v.lang));
   player.update({
-    ...config, turn:phase, paused, lines, sync, mechanical:!!last.mechanical,
+    ...config, clips:manualClose ? {...clips, graveOff:clips.dark} : clips,
+    turn:phase, paused, lines, sync, mechanical:!!last.mechanical,
     night:!!script[phase] && phase !== "dawn",
     breakPhase:config.breakDue && paused ? "overdue" : breakPhase,
   }, () => { sync++; project(); });
