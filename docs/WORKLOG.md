@@ -326,6 +326,11 @@
 - [#135](https://github.com/ClayAllan/SiliconWolfVillage/pull/135) merged at `e6d7410c701f577ca9cc36e11bd3743fc889e92f` after review of `516634a4e43b5eadfba8783741dd6cad6b9deff9` and [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52413316606). [Main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52413816651) and [smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52414161773) passed.
 - Under DEC-029, the encrypted backup and read-back matched the V2 manifest, archives, member associations and statistics. No games were locked at verification. Added a separate setting with commit-bound checks for registration, locks and edits. See [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) for deployment evidence. Live device acceptance remains separate.
 
+### 2026-12-29 — Club profiles enabled under DEC-029
+
+- [#136](https://github.com/ClayAllan/SiliconWolfVillage/pull/136) merged at `cca21f77c80cfcadf8203423627c7ee1e8a59776`. Review on `a6de8cc429d4e7b26d86e5334b6cddb0b39fa60f` completed without findings. [PR CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52416297181) and [main CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52416695378) passed 627 tests per Python version (3.11, 3.12, 3.14) and packaged assets. PR browser jobs, [zero-API preview](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52416297184) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52416997692) passed.
+- [#104 evidence](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) records hosted verification of `off`, `snapshots`, `avatars` and `full`. Only the separate private setting changed. The hosted demo passed portrait selection and restoration. No restart or credential change was needed. Real member writes and physical device acceptance were not exercised.
+
 ## Append new entries
 
 For each meaningful milestone, record:
