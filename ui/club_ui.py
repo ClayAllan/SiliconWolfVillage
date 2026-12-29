@@ -12,6 +12,7 @@ import streamlit as st
 from engine.club_boards import MECHANICAL, board_name, roles_for
 from ui.club_rules import board_label as _board_label, field_guide, opening_summary, practice_request, rules_button
 from ui.club_picker import pick_board
+from service import club_signup
 from service.club import BOARD, MODES, Club, Identity, empty_v2, rotation, signup_status
 from service.club_rollout import RolloutStore, STAGES, read_stage, stage_for
 from service.club_table import judge_draft, judge_seed, table_action, table_view
@@ -369,7 +370,7 @@ def _entry(club):
         stage = club.store.stage if remote else stage_for(club.features)
         source = "store" if remote else "override"
         release += f' data-profile-source="{source}" data-profile-stage="{stage}"'
-    st.html(f'<div class="c-welcome"{release} data-profile-reader="1" data-profile-rollout="1">'
+    st.html(f'<div class="c-welcome"{release} data-profile-reader="1" data-profile-rollout="1" data-signup-review="1">'
             '<b>周末，一起玩狼人杀</b><span>约局报名 · 查看战绩</span></div>')
     if club is None:
         st.info("正式报名尚未启用。可查看示例或下载空白法官助手。")
@@ -621,6 +622,48 @@ def _change_password(club, who):
                 _notice("密码已修改，其他设备需重新登录。")
 
 
+def _remember_signup(control, seen):
+    # Callbacks run before Streamlit reruns the script. Only remember what
+    # the clicked button actually showed, never a fresh view from the rerun.
+    st.session_state.club_clicked_signup = (control, seen)
+
+
+def _submit_signup(club, who, seen):
+    ss = st.session_state
+    if not seen.matches(who, ss.get("club_last_meet"), seen.intent):
+        st.warning("账号或场次已切换，本次未提交。")
+        return
+    try:
+        result = club_signup.submit(club, who, seen.game, seen.intent, seen=seen)
+    except club_signup.Changed:
+        ss.club_review_signup = seen
+    except ValueError as exc:
+        st.warning(f"本次未提交。{exc}")
+    else:
+        ss.club_notice = {
+            "未报名": "已取消报名。",
+            "本局法官": "你是本局法官。到场后，请从本局进入法官台。",
+            "暂定": "已标记待定，暂不占名额。",
+        }.get(result, "报名成功 · " + result)
+
+
+def _changes(old, new):
+    def race(value):
+        return "有警长竞选" if value else "无警长竞选"
+
+    def seat(waitlist):
+        return "候补" if waitlist else "正选"
+
+    fields = [
+        ("时间", old.when, new.when), ("地点", old.place, new.place),
+        ("人数", f"{old.size} 人", f"{new.size} 人"), ("板子", old.board, new.board),
+        ("竞选", race(old.election), race(new.election)),
+        ("主持", MODES[old.mode], MODES[new.mode]),
+        ("报名结果", seat(old.waitlist), seat(new.waitlist)),
+    ]
+    return [f"{label}从 {a} 改为 {b}" for label, a, b in fields if a != b]
+
+
 def _signup(club, who, eid, event, *, subsequent=False):
     name = who.name
     status = signup_status(event, name)
@@ -630,35 +673,45 @@ def _signup(club, who, eid, event, *, subsequent=False):
     actions = {joining: "确定参加", "先待定": "暂定"}
     if not event["judge"] and event.get("mode") != "auto":
         actions["我来当法官"] = "担任法官"
-    # Bind the submitted intent to the status the member saw (including promotion).
     key = "club_signup_" + _snapshot([eid, name, status, full, event["judge"]])
 
-    def submit(intent):
-        result = club.signup(who, eid, intent, previous=status)
-        message = {
-            "未报名": "已取消报名。",
-            "本局法官": "你是本局法官。到场后，请从本局进入法官台。",
-            "暂定": "已标记待定，暂不占名额。",
-        }.get(result, "报名成功 · " + result)
-        _notice(message)
+    def offer(label, intent, *, suffix=None, **kwargs):
+        seen = club_signup.choice(who, eid, event, intent)
+        # Retire the prior widget when terms change so a delayed duplicate
+        # cannot target the new confirmation, even if the label is identical.
+        control = key + (suffix or label) + _snapshot(vars(seen))
+        st.button(label, key=control, on_click=_remember_signup, args=(control, seen), **kwargs)
+
+    old = st.session_state.pop("club_review_signup", None)
+    if old and old.matches(who, eid, old.intent):
+        current = club_signup.choice(who, eid, event, old.intent)
+        changes = _changes(old, current)
+        # A place is free text. Escape Markdown links and media in the alert.
+        detail = "。".join(changes).replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+        st.warning("本次未提交。" + (detail + "。" if detail else "安排已再次更新。"))
+        if old.status == current.status and old.intent in actions.values():
+            label = {"确定参加": "确认加入候补" if full else "按新安排报名",
+                     "暂定": "按新安排待定", "担任法官": "确认担任法官"}[old.intent]
+            if status != "未报名":
+                st.caption(f"确认后将让出原来的名额或身份（{status}）。")
+            offer(label, old.intent, suffix="_review", width="stretch", type="primary")
+            st.button("暂不更改", key=key + "_dismiss", width="stretch")
+            return
+        st.caption("原来的选择已不可用，请核对当前状态。")
 
     if status == "未报名":
         with st.container(horizontal=True, key="club_actions"):
             for label in (joining, "先待定"):
-                if st.button(label, key=key + label, width="stretch",
-                             type="primary" if label == joining else "secondary"):
-                    submit(actions[label])
+                offer(label, actions[label], width="stretch", type="primary" if label == joining else "secondary")
         st.caption("有空位按顺序递补，待定不占名额。" if full else "待定不占名额，确定能来后再报名。")
-        if "我来当法官" in actions and st.button("我来当法官", key=key + "_judge", type="tertiary"):
-            submit("担任法官")
+        if "我来当法官" in actions:
+            offer("我来当法官", "担任法官", type="tertiary")
         return
 
     if subsequent and status == "本局法官":
-        if st.button("让出法官席，改当玩家", key=key + "_release", width="stretch"):
-            submit("确定参加")
+        offer("让出法官席，加入候补" if full else "让出法官席，改当玩家", "确定参加", width="stretch")
     elif subsequent and "我来当法官" in actions:
-        if st.button("本局我来当法官", key=key + "_take", width="stretch"):
-            submit("担任法官")
+        offer("本局我来当法官", "担任法官", width="stretch")
     if name in q:
         actions.pop(joining)
     if status == "暂定":
@@ -672,8 +725,7 @@ def _signup(club, who, eid, event, *, subsequent=False):
         choice = st.selectbox("改为", list(actions), index=None, placeholder="选择新的报名状态", key=key)
         if choice:
             confirm = {"先待定": "改为待定", "我要参加": "参加", "我来当法官": "担任法官"}.get(choice, choice)
-            if st.button("确认" + confirm, key=key + choice, width="stretch"):
-                submit(actions[choice])
+            offer("确认" + confirm, actions[choice], width="stretch")
 
 
 def _personal_status(who, eid, event):
@@ -691,7 +743,7 @@ def _personal_status(who, eid, event):
     return "已报名 · " + status if status.startswith("正选") else status.replace("暂定", "待定")
 
 
-def _share(event, demo, data, *, number=1):
+def _share(event, demo, data, *, number=1, updated=False):
     capacity = event.get("size", 12)
     size = min(len(event["queue"]), capacity)
     vacancy = f"还差 {capacity-size} 人" if size < capacity else "已满员，可候补"
@@ -701,10 +753,11 @@ def _share(event, demo, data, *, number=1):
     if mode == "auto":
         host = "无需另找法官"
     game = f"第 {number} 局 · " if number > 1 else ""
-    with st.expander("分享本局到群里"):
+    with st.expander("复制活动变更通知" if updated else "分享本局到群里", expanded=updated):
         st.caption("复制到微信群，最新人数以报名页为准。")
         st.code(
-            f"🐺 {_when(event)} · {game}{board_name(capacity, event.get('board'))} · {race} · {MODES[mode]}\n"
+            ("【活动安排已更新】请以本条时间和地点为准。\n" if updated else "")
+            + f"🐺 {_when(event)} · {game}{board_name(capacity, event.get('board'))} · {race} · {MODES[mode]}\n"
             f"{event['place']}\n已报 {size}/{capacity}，{vacancy}，{host}\n"
             "报名、候补和取消都用这个链接。首次注册请用群里分享的邀请码。\n"
             + ("【示例 · 不对外招募】" if demo else CLUB_URL),
@@ -850,7 +903,7 @@ def _meet(club, who, data, demo):
             if st.button("模拟青禾临时退出", key="club_drop"):
                 club.signup(ss.club_examples[ss.club_active_example][1]["青禾"], eid, "取消报名")
                 _notice("已模拟退出，候补按顺序递补。")
-        _share(e, demo, data, number=number)
+        _share(e, demo, data, number=number, updated=ss.pop("club_updated_event", None) == eid)
     if not active and (data["can_organize"] or mine):
         _manage_event(club, who, eid, e, ongoing=number > 1)
         if number > 1 and data.get("multi"):
@@ -938,6 +991,7 @@ def _manage_event(club, who, eid, e, *, ongoing=False):
                     place = st.text_input("新集合地点", value=e["place"], max_chars=48)
                     if st.form_submit_button("保存时间和地点", width="stretch"):
                         club.reschedule(who, eid, f"{day} {hour:%H:%M}", place.strip(), previous=previous)
+                        st.session_state.club_updated_event = eid
                         _notice("已更新，原名单和报名顺序保留。请将变更告知群友。")
             current = e.get("mode", "paper")
             mode_key = f"club_mode_{eid}_" + _snapshot(e)
@@ -1245,6 +1299,16 @@ def _leave_table():
 
 def _inside(club, who, demo):
     ss = st.session_state
+    # Consume once before any read can fail. Refresh never retries a write.
+    ss.pop("club_review_signup", None)
+    clicked = ss.pop("club_clicked_signup", None)
+    if clicked and ss.get(clicked[0]):
+        try:
+            _submit_signup(club, who, clicked[1])
+        except PermissionError:
+            if not demo:
+                st.button("退出", on_click=_reset, key="club_expired")
+            raise
     # Keep subsequent widget paths stable when a one-shot notice disappears.
     notice = st.empty()
     hosting = bool(ss.get("club_hosting"))

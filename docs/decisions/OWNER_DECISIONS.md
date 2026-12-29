@@ -256,6 +256,13 @@
 - **Decision:** The Owner authorized direct completion of the production rollout when offered a separate private setting or a hosted configuration change. Use the private non-secret setting for this release, with a protected backup and checks at each stage.
 - **Scope:** Existing V2 snapshots, avatars, member nicknames and owner management under DEC-027. Preserve existing credentials, accounts, reports, rules and permissions. No standing authorization for future changes, restarts or data restoration. See [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667).
 
+### DEC-030 — From invitation to a ready in-person table
+
+- **State:** APPROVED on 2026-12-29 Beijing time. The Owner explicitly adopted A, B and C of the dated gathering plan for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8178513350).
+- **Scope:** Compare signup choices inside every transaction attempt and offer manual change notices. Navigate by a non-authorizing gathering locator after login. Show existing readiness facts to authorized hosts on their private screen and test recovery, privacy and storage cost.
+- **Delivery:** Scoped PRs, exact-head review, green checks, merge only when safe, automatic deployment and anonymous or disposable examples. Real players, WeChat devices and iPad audio remain separate.
+- **Limits:** No rule, authority, visibility, retention, schema or history changes. No production writes, settings, credentials, manual restarts, paid calls or sending messages to groups. No campus, remote spectator, AI analysis or extra recap work.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:
