@@ -24,7 +24,7 @@ from ui import club_personal as personal, club_meeting, club_seating, club_serie
 from ui.club_seat_editor import seating_editor
 from ui.club_component import judge_html, judge_widget
 
-MEETING_LAYOUT = 9
+MEETING_LAYOUT = 10
 CLUB_URL = "https://siliconwolfvillage.streamlit.app/?play=club"
 CST = timezone(timedelta(hours=8))
 
@@ -1133,7 +1133,7 @@ def _manage_event(club, who, eid, e, *, ongoing=False):
                         _notice("法官席位已开放，请新法官报名。" if operation == "更换法官" else "活动已取消。")
 
 
-def _show_report(report, avatars=None):
+def _show_report(report, avatars=None, *, scope="report"):
     cards = {n: dict(nickname=n, avatar_id=a) for n, a in (avatars or {}).items()}
     judge_face = personal.face(cards.get(report["judge"]), 24)
     st.html(
@@ -1141,12 +1141,7 @@ def _show_report(report, avatars=None):
         f'<span>法官　{judge_face}{escape(report["judge"] or "自动法官")}</span></div>'
     )
     _report_roster(report["players"], cards)
-    if report["timeline"]:
-        st.html(
-            '<div class="c-steps">'
-            + "".join(f"<div>{escape(item)}</div>" for item in report["timeline"])
-            + "</div>"
-        )
+    series_ui.render_timeline(report["timeline"], scope=scope)
 
 
 def _judge(club, who, eid, e, data):
@@ -1285,7 +1280,7 @@ def _judge_panel(club, who, eid, e, data):
     if report is not None:
         report = validate_report(report)
         st.subheader("确认本局战报")
-        _show_report(report, {v["nickname"]: v["avatar_id"] for v in frozen.values()})
+        _show_report(report, {v["nickname"]: v["avatar_id"] for v in frozen.values()}, scope=f"confirm_{eid}")
         st.caption("归档后全体成员可见，不能覆盖。请确认本局已经结束，已获参与者同意。")
         if st.button("确认保存本局", type="primary", width="stretch", key="club_finish_" + context + _snapshot(report)):
             club.finish(who, eid, report, round_id=e.get("round_id"), attempt_id=e.get("attempt_id"))
@@ -1320,7 +1315,7 @@ def _recap(club, who, data):
         header += " · " + MODES[event.get("mode", "paper")]
     st.html(_line(game_title, header))
     rules_button("recap_" + eid, len(report["players"]), report["board"], report.get("election", True))
-    _show_report(report, avatars)
+    _show_report(report, avatars, scope=f"recap_{eid}")
     with st.expander("复制本局文字战报"):
         text = battle_text(report)
         if v2:

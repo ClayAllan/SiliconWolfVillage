@@ -3,11 +3,16 @@
 from hashlib import sha256
 from html import escape
 import json
+import re
 
 import streamlit as st
 
 from service.club_reports import statistics
 from ui import club_personal as personal
+
+_DAY_PREFIX = re.compile(r"^第\s*(\d+)\s*(夜|天)\s*[·・]\s*(.+)$")
+_VOTE_LINE = re.compile(r"投票|计票|票型|弃票|放逐|平票|复投|改票|归票|建议放逐")
+_PK_LINE = re.compile(r"\bPK\b|平票|复投", re.IGNORECASE)
 
 
 def gathering(data, gid):
@@ -136,8 +141,134 @@ def end_button(club, who, gid, series, event):
             _notice("活动已结束，可在「复盘」回看本晚全部对局。")
 
 
-def summary(data, series):
-    reports = [data["reports"][gid] for gid in series["games"] if gid in data["reports"]]
+def parse_timeline(timeline: list[str] | None) -> dict:
+    """Group recorded timeline lines by day and index recorded votes/PK without inventing data."""
+    entries = list(timeline or [])
+    by_day: dict[int, dict] = {}
+    day_order: list[int] = []
+    unscoped: list[str] = []
+    votes: list[str] = []
+    pks: list[str] = []
+    for item in entries:
+        is_vote = bool(_VOTE_LINE.search(item))
+        is_pk = bool(_PK_LINE.search(item))
+        if is_vote:
+            votes.append(item)
+        if is_pk:
+            pks.append(item)
+        match = _DAY_PREFIX.match(item)
+        if match:
+            day = int(match.group(1))
+            bucket = by_day.get(day)
+            if bucket is None:
+                bucket = {"day": day, "entries": [], "votes": [], "pks": []}
+                by_day[day] = bucket
+                day_order.append(day)
+            bucket["entries"].append(item)
+            if is_vote:
+                bucket["votes"].append(item)
+            if is_pk:
+                bucket["pks"].append(item)
+        else:
+            unscoped.append(item)
+    return {
+        "days": [by_day[day] for day in day_order],
+        "unscoped": unscoped,
+        "votes": votes,
+        "pks": pks,
+    }
+
+
+def evening_overview(data: dict, series: dict, *, mine=None) -> list[dict]:
+    """Build per-game overview rows for an evening strictly from archived reports."""
+    rows = []
+    for index, gid in enumerate(series["games"], 1):
+        if gid not in data["reports"] or (mine is not None and gid not in mine):
+            continue
+        report = data["reports"][gid]
+        timeline = report.get("timeline") or []
+        parsed = parse_timeline(timeline)
+        parts = []
+        if parsed["days"]:
+            parts.append(f"{len(parsed['days'])} 天")
+        if parsed["votes"]:
+            parts.append(f"{len(parsed['votes'])} 条投票")
+        if parsed["pks"]:
+            parts.append(f"{len(parsed['pks'])} 条 PK")
+        if parts:
+            note = " · ".join(parts)
+        elif timeline:
+            note = f"{len(timeline)} 条简记，无票型/PK"
+        else:
+            note = "仅记录终局结果"
+        rows.append({
+            "gid": gid,
+            "number": index,
+            "size": len(report["players"]),
+            "board": report["board"],
+            "winner": report["winner"],
+            "judge": report.get("judge") or "自动法官",
+            "entry_count": len(timeline),
+            "day_count": len(parsed["days"]),
+            "vote_count": len(parsed["votes"]),
+            "pk_count": len(parsed["pks"]),
+            "note": note,
+        })
+    return rows
+
+
+def _steps_html(items: list[str]) -> str:
+    return '<div class="c-steps">' + "".join(f"<div>{escape(item)}</div>" for item in items) + "</div>"
+
+
+def render_timeline(timeline: list[str] | None, *, scope: str = "report") -> None:
+    """Render recorded game timeline with collapsible days and vote/PK quick filters."""
+    entries = list(timeline or [])
+    if not entries:
+        st.caption("本局战报仅记录终局结果，未记录过程、投票或 PK。")
+        return
+    parsed = parse_timeline(entries)
+    days = parsed["days"]
+    votes = parsed["votes"]
+    pks = parsed["pks"]
+    default_mode = "按天折叠" if days else "全部记录"
+    modes = [default_mode]
+    if votes:
+        modes.append(f"仅看投票（{len(votes)}）")
+    if pks:
+        modes.append(f"仅看 PK（{len(pks)}）")
+    if len(modes) > 1:
+        mode = st.radio(
+            "复盘定位",
+            modes,
+            horizontal=True,
+            key="club_recap_jump_" + _key(scope, [len(entries), len(votes), len(pks)]),
+        )
+    else:
+        mode = default_mode
+        st.caption("本局战报未记录投票或 PK 细节，以下仅展示已保存记录。")
+    if mode.startswith("仅看投票"):
+        st.html(_steps_html(votes))
+        return
+    if mode.startswith("仅看 PK"):
+        st.html(_steps_html(pks))
+        return
+    if days:
+        for index, bucket in enumerate(days):
+            tags = [f"第 {bucket['day']} 天", f"{len(bucket['entries'])} 条"]
+            if bucket["votes"]:
+                tags.append(f"投票 {len(bucket['votes'])}")
+            if bucket["pks"]:
+                tags.append(f"PK {len(bucket['pks'])}")
+            with st.expander(" · ".join(tags), expanded=index == len(days) - 1):
+                st.html(_steps_html(bucket["entries"]))
+    if parsed["unscoped"]:
+        st.html(_steps_html(parsed["unscoped"]))
+
+
+def summary(data, series, *, mine=None):
+    reports = [data["reports"][gid] for gid in series["games"]
+               if gid in data["reports"] and (mine is None or gid in mine)]
     if not reports:
         return
     ids = data.get("ids")
@@ -146,6 +277,18 @@ def summary(data, series):
     wins, players = score["wins"], score["players"]
     st.html(f'<div class="c-meta"><b>本晚 {len(reports)} 局 · {len(players)} 人</b>'
             f'<span>好人 {wins["好人"]} 胜 · 狼人 {wins["狼人"]} 胜</span></div>')
+    overview = evening_overview(data, series, mine=mine)
+    if overview:
+        with st.expander("整晚对局概览"):
+            overview_rows = "".join(
+                f'<tr><td>第 {row["number"]} 局</td>'
+                f'<td>{row["size"]} 人 · {escape(row["board"])}</td>'
+                f'<td>{escape(row["winner"])}胜</td>'
+                f'<td>{escape(row["note"])}</td></tr>'
+                for row in overview
+            )
+            st.html('<table class="c-table"><thead><tr><th>局次</th><th>板子</th><th>胜方</th>'
+                    f'<th>记录</th></tr></thead><tbody>{overview_rows}</tbody></table>')
     with st.expander("本晚战绩"):
         rows = ""
         named = [(logins[key] if ids else key, p) for key, p in players.items()]
@@ -176,7 +319,7 @@ def select_game(data, mine=None):
                   for key in roots}
         selected = st.selectbox("选择活动", roots, index=roots.index(selected), format_func=labels.__getitem__,
                                 key=_key("club_evening", list(labels.items())))
-    summary(data, data["gatherings"][selected])
+    summary(data, data["gatherings"][selected], mine=mine)
     games = groups[selected]
     gid = last if last in games else games[-1]
     if len(games) > 1:

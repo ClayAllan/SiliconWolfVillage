@@ -93,3 +93,89 @@ class ClubSeriesUITest(TestCase):
                 self.assertEqual(view["read"], list(range(2, 10)))
                 self.assertEqual(view["board"], MECHANICAL)
                 self.assertEqual(club.report(host, gid)["board"], board_name(9))
+
+    def test_parse_timeline_groups_days_votes_and_pks_without_fabricating_data(self):
+        minimal = club_series.parse_timeline(["好人出局，狼人获胜。"])
+        self.assertEqual(minimal["days"], [])
+        self.assertEqual(minimal["unscoped"], ["好人出局，狼人获胜。"])
+        self.assertEqual(minimal["votes"], [])
+        self.assertEqual(minimal["pks"], [])
+
+        empty = club_series.parse_timeline([])
+        self.assertEqual(empty, {"days": [], "unscoped": [], "votes": [], "pks": []})
+
+        detailed = club_series.parse_timeline([
+            "第1夜 · 狼队落刀 03 号。",
+            "第1天 · 警长投票 · 01→02，04→05。",
+            "第1天 · 02号、05号平票，进入 PK。",
+            "第1天 · 警长 PK 投票 · 01→02。",
+            "第1天 · 昨夜出局的是 03 号。",
+            "第2天 · 放逐投票 · 01→06。",
+            "第2天 · 06号被放逐。",
+        ])
+        self.assertEqual([d["day"] for d in detailed["days"]], [1, 2])
+        self.assertEqual(len(detailed["days"][0]["entries"]), 5)
+        self.assertEqual(len(detailed["days"][1]["entries"]), 2)
+        self.assertEqual(detailed["unscoped"], [])
+        self.assertEqual(len(detailed["votes"]), 5)
+        self.assertEqual(len(detailed["pks"]), 2)
+
+    def test_evening_overview_respects_recorded_timeline_and_mine_filter(self):
+        club, people, gid = self.archive_paper()
+        host = people["群主"]
+        data = club.view(host)
+        series = club_series.gathering(data, gid)
+        rows = club_series.evening_overview(data, series)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["gid"], gid)
+        self.assertEqual(rows[0]["number"], 1)
+        self.assertEqual(rows[0]["vote_count"], 0)
+        self.assertEqual(rows[0]["pk_count"], 0)
+        self.assertIn("无票型/PK", rows[0]["note"])
+        self.assertEqual(club_series.evening_overview(data, series, mine=set()), [])
+
+    def test_render_timeline_switches_between_days_votes_and_pk(self):
+        from streamlit.testing.v1 import AppTest
+
+        script = """
+from ui import club_series
+club_series.render_timeline([
+    "第1天 · 警长投票 · 01→02。",
+    "第1天 · 02号、05号平票，进入 PK。",
+    "第1天 · 昨夜是平安夜。",
+    "第2天 · 放逐投票 · 01→06。",
+], scope="test_recap")
+"""
+        app = AppTest.from_string(script).run()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.expander), 2)
+        self.assertIn("第 1 天", app.expander[0].label)
+        self.assertIn("第 2 天", app.expander[1].label)
+        self.assertEqual(len(app.radio), 1)
+        options = app.radio[0].options
+        self.assertEqual(options[0], "按天折叠")
+        vote_opt = next(o for o in options if o.startswith("仅看投票"))
+        pk_opt = next(o for o in options if o.startswith("仅看 PK"))
+
+        app.radio[0].set_value(vote_opt).run()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.expander), 0)
+
+        app.radio[0].set_value(pk_opt).run()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.expander), 0)
+
+    def test_render_timeline_empty_and_minimal_never_invent_votes(self):
+        from streamlit.testing.v1 import AppTest
+
+        app_empty = AppTest.from_string("from ui import club_series\nclub_series.render_timeline([], scope='e')").run()
+        self.assertFalse(app_empty.exception)
+        self.assertFalse(app_empty.radio)
+        self.assertTrue(any("仅记录终局结果" in c.value for c in app_empty.caption))
+
+        app_min = AppTest.from_string(
+            "from ui import club_series\nclub_series.render_timeline(['好人出局，狼人获胜。'], scope='m')"
+        ).run()
+        self.assertFalse(app_min.exception)
+        self.assertFalse(app_min.radio)
+        self.assertTrue(any("未记录投票或 PK" in c.value for c in app_min.caption))
