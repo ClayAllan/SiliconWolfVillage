@@ -89,6 +89,21 @@ class GameServiceTests(unittest.TestCase):
             threading.Event().wait(0.005)
         self.fail("后台服务未在时限内到达预期状态")
 
+    def test_wait_tick_only_coalesces_the_same_active_model_wait(self):
+        _, service = self.make_service()
+        service._running = True
+        service._waiting_since = 42
+        for event in ("waiting", "compress_waiting"):
+            service._last_event_type = event
+            self.assertTrue(service.still_waiting_for_model(42))
+            self.assertFalse(service.still_waiting_for_model(41))
+        for event in ("human_waiting", "done", "turn", "end"):
+            service._last_event_type = event
+            self.assertFalse(service.still_waiting_for_model(42))
+        service._last_event_type = "waiting"
+        service.pause()
+        self.assertFalse(service.still_waiting_for_model(42))
+
     def test_background_finishes_and_archives_without_a_viewer(self):
         engine, service = self.make_service(FiniteEngine)
         service.play()

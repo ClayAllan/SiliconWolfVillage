@@ -6,6 +6,8 @@
 
 This file is the compact handoff for future ChatGPT/Codex sessions. It is not a substitute for live GitHub checks: always verify the current main SHA, open PRs/issues, and latest deployment smoke before acting. If `main` advances only because of a status/work-log synchronization PR, do not create recursive status-only PRs; record that merge in `WORKLOG.md`.
 
+[PR #96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96) integrates the [BUAA optimization handoff](reports/BUAA_OPTIMIZATION_HANDOFF.md) at `d122d24020a672c26c9329ef061abd27dae7dc38` with the snapshot above. The original campus head was `7fa002d5b967441f3117aee59e5cfb70fd84ee38`. The campus work is pending merge. See the [integration report](reports/BUAA_INTEGRATION_REPORT.md) for offline regression, campus isolation, budget protection and browser measurements. [Functional CI](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51415836859) passed 419 tests per Python version, builds and browser recovery. The follow-up at `39c1e4d` stops metered peers on refusal headers and supports both SDK transports. The next follow-up at `5cb4d0d` pauses after refused campus summaries and suppresses queued requests. Confirm final HEAD checks and review on the PR. The two historical campus 403 responses remain unexplained.
+
 ## 1. Current deployment state
 
 - **DEC-033 is live.** [#151](https://github.com/ClayAllan/SiliconWolfVillage/pull/151) completes the [#104 release](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8198121360). [Main tests](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52611048880) and [deployment smoke](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/52611583282) passed. Chrome verified both readers, the neutral writer, 15 playable presets, practice and an offline download on the public site. On rollback keep the latest compatible readers and disable new trial creation first. See [club instructions and verification](manuals/线下俱乐部.md). Keep player usability, physical devices, room audio and balance open.
@@ -59,7 +61,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
   - Smoke run [46813872605](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46813872605): same exact READY marker, HTTP 200, exact build confirmed.
 - PR #48 removed temporary public diagnostics and changed the marker to `SWV-20261202-PR48-SAVE-READY-V1`.
 - PR #48 smoke run [46814697467](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/46814697467) confirmed `SWV-20261202-PR48-SAVE-READY-V1` and HTTP 200. Subsequent changes through PR #60 left that runtime marker unchanged.
-- [Deployment smoke 51359643030](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51359643030) confirmed HTTP 200 and `SWV-20261202-PR48-SAVE-READY-V1` in the run for #99. The marker covers save API readiness. It does not distinguish UI changes.
+- [Deployment smoke 51364370160](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364370160) confirmed HTTP 200 with the visible `SWV-20261202-PR48-SAVE-READY-V1` marker and the 390 px remote lobby on #101. This covers the deployed main only. No rooms were created.
 - The app fails closed: if the complete v6 validation API cannot load, save import/restore/export remain disabled. Never bypass schema validation.
 
 ## 2. CI and release gates
@@ -94,6 +96,7 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 - [PR #93](https://github.com/ClayAllan/SiliconWolfVillage/pull/93) — Play mixed local games with offline agents and public replay (H4). [Main CI 51350797086](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51350797086) passed 378 tests and wheel builds on each Python version. [Issue #92](https://github.com/ClayAllan/SiliconWolfVillage/issues/92) closed after deployment verification.
 - [PR #97](https://github.com/ClayAllan/SiliconWolfVillage/pull/97) — Stabilize four-process browser regression. [Main CI 51355872008](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51355872008) passed 389 tests and wheel builds on each Python version. [Issue #94](https://github.com/ClayAllan/SiliconWolfVillage/issues/94) closed after deployment verification.
 - [PR #99](https://github.com/ClayAllan/SiliconWolfVillage/pull/99) — Isolate hosted games in expiring process memory. [Main CI 51359277662](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51359277662) passed 398 tests and wheel builds on each Python version. [Issue #98](https://github.com/ClayAllan/SiliconWolfVillage/issues/98) closed after deployment verification.
+- [PR #101](https://github.com/ClayAllan/SiliconWolfVillage/pull/101) added the invite-only remote lobby and desktop/mobile play under DEC-007. [Main CI 51364026389](https://github.com/ClayAllan/SiliconWolfVillage/actions/runs/51364026389) passed on Python 3.11, 3.12 and 3.14.
 - Deployment smoke must confirm HTTP 200 and the exact visible READY marker on the same navigation. See the [deployment audit](audits/2026-12-02-streamlit-deployment-recovery.md).
 - Code changes go through isolated branches and PRs; request Codex review on the exact final HEAD before merge.
 
@@ -138,12 +141,13 @@ This file is the compact handoff for future ChatGPT/Codex sessions. It is not a 
 | #93 | Play mixed local games with offline agents and public replay (H4) | Merged |
 | #97 | Stabilize four-process browser regression | Merged |
 | #99 | Isolate hosted games in expiring process memory | Merged |
+| #101 | Invite-only remote play on desktop and mobile | Merged |
 
 SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and the [MIT License](../LICENSE) from #77.
 
 ## 4. Remaining project work
 
-1. The remote website shipped in #101 under DEC-007. The Owner handles Secrets. [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) tracks optional cross-network observations. #95 and draft #96 are separate.
+1. The remote website shipped in #101 under DEC-007. The Owner handles Secrets. [#102](https://github.com/ClayAllan/SiliconWolfVillage/issues/102) tracks optional cross-network observations. [#95](https://github.com/ClayAllan/SiliconWolfVillage/issues/95) and draft [#96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96) track the separate [local BUAA profile](manuals/北航校园版.md) (see [campus results](reports/北航校园实测.md) and [reproduction steps](manuals/北航实测复现.md); two historical campus DeepSeek HTTP 403 responses remain unexplained).
 2. The Owner waived the ten live checks in [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) under [DEC-002](decisions/OWNER_DECISIONS.md). They remain unperformed. The local two-session Chrome regression uses synthetic data and a simulated provider.
 3. [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) is closed as not planned. The #61 save panel caption “保存或导入成功后会自动选中新存档” was not checked by the production smoke.
 
@@ -151,7 +155,7 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 
 ## 5. Next actions
 
-1. For [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104), check live configuration and the [rollout manual](manuals/俱乐部数据升级.md) before any further changes. Preserve V2 and multi-game writes. Check WeChat, screen wake and table audibility separately with players. Keep #103 separate.
+1. For [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104), check live configuration and the [rollout manual](manuals/俱乐部数据升级.md) before any further changes. Preserve V2 and multi-game writes. Check WeChat, screen wake and table audibility separately with players. Keep #103 separate. For [#96](https://github.com/ClayAllan/SiliconWolfVillage/pull/96), verify exact final HEAD, CI and review; investigate the two historical 403 responses only with authorized campus-side evidence and do not replay rejected content.
 2. Preserve the copyright and permission notices in distributed copies.
 3. Keep the automated lobby smoke separate from optional live game evidence.
 4. Keep this file updated when the deployment state or next actions materially change.
