@@ -179,14 +179,39 @@ def parse_timeline(timeline: list[str] | None) -> dict:
     }
 
 
-def evening_overview(data: dict, series: dict, *, mine=None) -> list[dict]:
-    """Build per-game overview rows for an evening strictly from archived reports."""
+def evening_overview(data: dict, series: dict, *, mine=None, loaded_reports=None) -> list[dict]:
+    """Build per-game overview rows for an evening strictly from archived reports.
+
+    V2 compact projections (``service/club_codec.py::_project``) intentionally omit
+    timelines (``[]``) to avoid extra storage reads. Distinguish unloaded projections
+    from genuinely empty loaded reports instead of mislabeling them as result-only.
+    """
+    loaded = loaded_reports or {}
+    v2 = "gatherings" in data
     rows = []
     for index, gid in enumerate(series["games"], 1):
         if gid not in data["reports"] or (mine is not None and gid not in mine):
             continue
-        report = data["reports"][gid]
+        has_full = gid in loaded
+        report = loaded[gid] if has_full else data["reports"][gid]
         timeline = report.get("timeline") or []
+        timeline_loaded = has_full or (not v2) or bool(timeline)
+        if not timeline_loaded:
+            rows.append({
+                "gid": gid,
+                "number": index,
+                "size": len(report["players"]),
+                "board": report["board"],
+                "winner": report["winner"],
+                "judge": report.get("judge") or "自动法官",
+                "timeline_loaded": False,
+                "entry_count": None,
+                "day_count": None,
+                "vote_count": None,
+                "pk_count": None,
+                "note": "选中本局后读取详情",
+            })
+            continue
         parsed = parse_timeline(timeline)
         parts = []
         if parsed["days"]:
@@ -208,6 +233,7 @@ def evening_overview(data: dict, series: dict, *, mine=None) -> list[dict]:
             "board": report["board"],
             "winner": report["winner"],
             "judge": report.get("judge") or "自动法官",
+            "timeline_loaded": True,
             "entry_count": len(timeline),
             "day_count": len(parsed["days"]),
             "vote_count": len(parsed["votes"]),

@@ -70,7 +70,7 @@ def browser_metrics(page) -> dict:
     )
 
 
-def run_case(browser, repeat: int) -> dict:
+def run_case(browser, repeat: int, *, campus=False) -> dict:
     websocket = {
         "connections": 0,
         "received_frames": 0,
@@ -109,6 +109,10 @@ def run_case(browser, repeat: int) -> dict:
         )
         initial_ready_ms = (time.perf_counter() - started) * 1000.0
         time.sleep(0.2)
+        if campus:
+            key = page.get_by_label("北航 API Key", exact=True)
+            if key.input_value() or page.get_by_label("Base URL", exact=True).count():
+                raise AssertionError("Expected an empty campus credential and a fixed endpoint")
         initial_metrics = browser_metrics(page)
         initial_ws = dict(websocket)
 
@@ -206,6 +210,7 @@ def render_markdown(payload: dict) -> str:
         f"- Python: {payload['metadata']['python']}",
         f"- Host: {payload['metadata']['platform']}; CPUs reported: {payload['metadata']['cpu_count']}",
         f"- Browser: {payload['metadata']['browser']}",
+        f"- Launcher: {payload['metadata']['launcher']}",
         f"- Repeats: {payload['metadata']['repeats']}",
         "- Starts the actual app.py and uses its built-in zero-API preview button.",
         "- No API key, AgentManager, GameService, paid model call or production data is used by this benchmark path.",
@@ -237,6 +242,7 @@ def render_markdown(payload: dict) -> str:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--buaa", action="store_true", help="Exercise the local BUAA launcher without a key")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--output-dir", type=Path, default=Path("benchmark-results"))
     args = parser.parse_args()
@@ -248,7 +254,7 @@ def main():
     env["STREAMLIT_BROWSER_GATHER_USAGE_STATS"] = "false"
     server_log = tempfile.TemporaryFile(mode="w+t")
     process = subprocess.Popen(
-        [
+        [sys.executable, str(ROOT / "buaa_play.py"), "--port", "8503"] if args.buaa else [
             sys.executable,
             "-m",
             "streamlit",
@@ -275,7 +281,7 @@ def main():
             try:
                 samples = []
                 for repeat in range(1, args.repeats + 1):
-                    sample = run_case(browser, repeat)
+                    sample = run_case(browser, repeat, campus=args.buaa)
                     samples.append(sample)
                     print(
                         f"CASE repeat={repeat}: initial={sample['initial_ready_ms']:.1f}ms, "
@@ -295,6 +301,7 @@ def main():
                 "platform": platform.platform(),
                 "cpu_count": os.cpu_count(),
                 "browser": "Playwright Chromium",
+                "launcher": "buaa_play.py" if args.buaa else "streamlit run app.py",
                 "repeats": args.repeats,
             },
             "samples": samples,

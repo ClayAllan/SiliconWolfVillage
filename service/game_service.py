@@ -69,6 +69,7 @@ class GameService:
         self._delay = max(0.0, float(delay))
         self._turbo = bool(turbo)
         self._next_due = 0.0
+        self._watched_request = None
         self._status = (f"游戏结束：{engine.winner}" if engine.winner else
                         f"已读档，将从第{engine.day + 1}夜继续" if getattr(engine, "_resume", False)
                         else "等待推进")
@@ -408,6 +409,40 @@ class GameService:
             )
             self._worker.start()
 
+    def still_waiting_for_model(self, since):
+        """Cheap fragment check. Do not copy or expose game state."""
+        with self._condition:
+            return bool(since and self._waiting_since == since
+                        and self._running and self._automatic and not self._closed
+                        and not self._done and not self._error
+                        and self._last_event_type in {"waiting", "compress_waiting"})
+
+    def _watch_campus_request(self):
+        """Wake on completion during a model wait, retaining timed polling as a backstop."""
+        field = {"waiting": "_active_request_id", "compress_waiting": "_active_compression_id"}.get(
+            self._last_event_type
+        )
+        if not field:
+            self._watched_request = None
+            return
+        manager = self._engine.manager
+        watch = getattr(manager, "when_ready", None)
+        request_id = getattr(self._engine, field, None)
+        if (getattr(manager, "provider", None) != "buaa" or not callable(watch)
+                or not request_id or self._watched_request == request_id):
+            return
+        self._watched_request = request_id
+
+        def wake(_future):
+            with self._condition:
+                if (not self._closed and not self._done and self._running and self._automatic
+                        and self._watched_request == request_id
+                        and getattr(self._engine, field, None) == request_id):
+                    self._next_due = 0.0
+                    self._condition.notify_all()
+
+        watch(request_id, wake)
+
     def _run(self):
         current_thread = threading.current_thread()
         try:
@@ -426,6 +461,7 @@ class GameService:
                     self._next_due = time.monotonic() + rerun_delay(
                         self._last_event_type, self._delay, self._turbo,
                     )
+                    self._watch_campus_request()
         except Exception as error:
             # A scheduler/condition failure is outside _advance_locked's engine-error guard.
             # Fail closed instead of leaving running=True with no worker to make progress.

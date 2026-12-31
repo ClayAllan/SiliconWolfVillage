@@ -348,6 +348,12 @@ class PlayerRoom:
                 raise PermissionError("观战邀请无效")
             return self._observers.join(self._public[0], secret, browser)
 
+    def unwatch(self, token, browser):
+        """Release only this browser's spectator session, keeping the invitation valid."""
+        with self._lock:
+            if self._public:
+                self._observers.leave(self._public[0], token, browser)
+
     def replay(self, token, browser, cursor=None, *, observer=False):
         with self._lock:
             with self._service._condition:

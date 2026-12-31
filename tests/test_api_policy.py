@@ -264,6 +264,18 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(manager.get_usage_snapshot()["total_tokens"], 180)
         self.assertEqual(manager.get_health_snapshot()["consecutive_failures"], 1)
 
+    def test_non_campus_summary_refusal_keeps_existing_fallback(self):
+        manager = self.manager()
+        manager.agent_memory[1]["recent"] = [{"role": "user", "content": "offline"}] * 4
+        failure = RuntimeError("offline")
+        failure.status_code = 403
+        manager.client.chat.completions.create = Mock(side_effect=failure)
+        with patch.object(config, "MEMORY_COMPRESS_MIN_CHARS", 1):
+            stats = manager.compress_memories([1])
+        self.assertEqual(stats["fallback"], 1)
+        self.assertNotIn("fatal_error", stats)
+        self.assertEqual(len(manager.agent_memory[1]["recent"]), 2)
+
     def test_summary_uses_explicit_non_thinking_budget_and_records_failed_usage(self):
         manager = self.manager()
         manager.agent_memory[1]["recent"] = [{"role": "user", "content": "我的判断"}]

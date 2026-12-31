@@ -134,6 +134,38 @@ class ClubSeriesUITest(TestCase):
         self.assertIn("无票型/PK", rows[0]["note"])
         self.assertEqual(club_series.evening_overview(data, series, mine=set()), [])
 
+        # V2 compact projections set timeline=[] to avoid extra storage reads:
+        # never misreport unloaded timelines as result-only until full report is loaded.
+        compact_data = {
+            **data,
+            "reports": {gid: {**data["reports"][gid], "timeline": []}},
+        }
+        unloaded = club_series.evening_overview(compact_data, series)
+        self.assertFalse(unloaded[0]["timeline_loaded"])
+        self.assertIsNone(unloaded[0]["day_count"])
+        self.assertIsNone(unloaded[0]["vote_count"])
+        self.assertIsNone(unloaded[0]["pk_count"])
+        self.assertEqual(unloaded[0]["note"], "选中本局后读取详情")
+
+        loaded_full = {
+            gid: {
+                **data["reports"][gid],
+                "timeline": ["第1天 · 放逐投票 · 01→02。", "第1天 · 02号、03号平票，进入 PK。"],
+            }
+        }
+        loaded_rows = club_series.evening_overview(compact_data, series, loaded_reports=loaded_full)
+        self.assertTrue(loaded_rows[0]["timeline_loaded"])
+        self.assertEqual(loaded_rows[0]["day_count"], 1)
+        self.assertEqual(loaded_rows[0]["vote_count"], 2)
+        self.assertEqual(loaded_rows[0]["pk_count"], 1)
+        self.assertIn("1 天", loaded_rows[0]["note"])
+
+        loaded_empty = {gid: {**data["reports"][gid], "timeline": []}}
+        empty_rows = club_series.evening_overview(compact_data, series, loaded_reports=loaded_empty)
+        self.assertTrue(empty_rows[0]["timeline_loaded"])
+        self.assertEqual(empty_rows[0]["entry_count"], 0)
+        self.assertEqual(empty_rows[0]["note"], "仅记录终局结果")
+
     def test_render_timeline_switches_between_days_votes_and_pk(self):
         from streamlit.testing.v1 import AppTest
 

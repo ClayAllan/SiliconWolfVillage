@@ -5,6 +5,7 @@ import os
 import re
 from urllib.parse import urlparse, urlsplit
 
+from agent import buaa
 from engine import config
 
 
@@ -63,6 +64,10 @@ def validate_base_url(value: str) -> str:
     Public deployments allow only HTTPS endpoints explicitly trusted by the
     operator. Private/local endpoints require a deliberate self-hosted opt-in.
     """
+    if buaa.enabled:
+        if value != buaa.BASE_URL:
+            raise ValueError("北航校园版仅允许固定的校园网关")
+        return buaa.BASE_URL
     if not isinstance(value, str) or not value.strip():
         raise ValueError("Base URL 不能为空")
     value = value.strip()
@@ -82,6 +87,16 @@ def validate_base_url(value: str) -> str:
         raise ValueError("Base URL 不允许嵌入用户名或密码")
     if parsed.query or parsed.fragment:
         raise ValueError("Base URL 不允许包含查询参数或片段")
+    # The generic private-host opt-in is not the campus launcher's opt-in.
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+            address = address.ipv4_mapped
+        if str(address) == urlsplit(buaa.BASE_URL).hostname:
+            raise ValueError("北航校园网关只能通过本机校园版使用")
     allow_private = os.getenv("SWV_ALLOW_PRIVATE_MODEL_URLS", "").strip().lower() in {"1", "true", "yes"}
     configured = {
         item.strip().lower().rstrip(".")
@@ -119,9 +134,14 @@ def output_budget(kind, *, repair=False):
     return config.ACTION_REPAIR_TOKENS if repair else config.ACTION_OUTPUT_TOKENS
 
 
-def request_options(provider, kind, *, budget, temperature, thinking=True, effort="low"):
+def request_options(provider, kind, *, budget, temperature, thinking=True, effort="low", model=None):
     options = {"max_tokens": int(budget)}
-    if kind != "memory_summary":
+    if (provider == "buaa" and model == "deepseek-v4-flash-0731"
+            and (kind == "diagnostic" or buaa.disable_ds_thinking)):
+        options["extra_body"] = {"thinking": {"type": "disabled"}}
+    # Campus models share a chat protocol but may lack native JSON mode.
+    # parse_action still enforces the same JSON contract on the response.
+    if kind != "memory_summary" and provider != "buaa":
         options["response_format"] = {"type": "json_object"}
     enabled = bool(thinking) and kind not in {"memory_summary", "diagnostic", "ack", "order"}
     if provider == "deepseek":
