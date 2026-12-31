@@ -82,6 +82,27 @@ class RemoteWebTests(unittest.TestCase):
         self.assertFalse(owner in str(stranger.session_state.filtered_state))
         self.assertNotIn("swv_remote_connection", stranger.session_state.filtered_state)
 
+    def test_exit_page_releases_the_observer_session(self):
+        from engine import config
+
+        locator, owner = self.tables.create(self.key, config.DEFAULT_BOARD, [1, 2])
+        room = self.tables.room(locator)
+        invitation = room.public_invite(owner, 0)
+        self.addCleanup(self.tables.close, locator, owner, 1)
+        page = visit(table=locator)
+        page.radio[0].set_value("公开观战")
+        page.text_input[0].set_value(invitation)
+        click(page, "进入房间")
+        self.assertFalse(page.exception)
+        browser = page.session_state["swv_remote_browser"]
+        _, _, token = page.session_state["swv_remote_connection"]
+        room.replay(token, browser, observer=True)
+        click(page, "退出页面")
+        self.assertFalse(page.exception)
+        self.assertNotIn("swv_remote_connection", page.session_state.filtered_state)
+        with self.assertRaises(PermissionError):
+            room.replay(token, browser, observer=True)
+
     def test_secrets_unavailable_does_not_expose_parser_details(self):
         with patch.object(remote_table.st, "secrets") as settings:
             settings.get.side_effect = FileNotFoundError("missing")

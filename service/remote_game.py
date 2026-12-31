@@ -84,7 +84,7 @@ class RemoteHandle:
     """Resolve every operation afresh so even a retained handle cannot extend a room."""
     _methods = frozenset({
         "status", "control", "invite", "revoke", "public_invite", "public_revoke",
-        "join", "leave", "read", "watch", "explode",
+        "join", "leave", "read", "watch", "unwatch", "explode",
     })
 
     def __init__(self, tables, locator):
@@ -190,11 +190,11 @@ class RemoteTables:
                 entry.room._check_revision(revision)
                 self._remove(locator)
                 return
-            if method == "watch" and any(type(x) is not str or not x or not x.isascii() for x in args):
+            if method in ("watch", "unwatch") and any(type(x) is not str or not x or not x.isascii() for x in args):
                 raise PermissionError("观战邀请无效。")
             result = getattr(entry.room, method)(*args, **kwargs)
             # Only successfully authorized host or player operations count as activity.
-            if method != "watch" and not (method == "replay" and kwargs.get("observer")):
+            if method not in ("watch", "unwatch") and not (method == "replay" and kwargs.get("observer")):
                 entry.active = now
             return result
 

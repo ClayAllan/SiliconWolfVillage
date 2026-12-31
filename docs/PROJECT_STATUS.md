@@ -147,6 +147,8 @@ SWV-AUD-010 is complete. SWV-AUD-013 is complete with the policies from #51 and 
 2. The Owner waived the ten live checks in [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) under [DEC-002](decisions/OWNER_DECISIONS.md). They remain unperformed. The local two-session Chrome regression uses synthetic data and a simulated provider.
 3. [Issue #53](https://github.com/ClayAllan/SiliconWolfVillage/issues/53) is closed as not planned. The #61 save panel caption “保存或导入成功后会自动选中新存档” was not checked by the production smoke.
 
+[Draft #103](https://github.com/ClayAllan/SiliconWolfVillage/pull/103) releases the corresponding remote session on explicit observer exit. Loopback verification only. The deployed site and optional cross-network checklist are unchanged.
+
 ## 5. Next actions
 
 1. For [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104), check live configuration and the [rollout manual](manuals/俱乐部数据升级.md) before any further changes. Preserve V2 and multi-game writes. Check WeChat, screen wake and table audibility separately with players. Keep #103 separate.
