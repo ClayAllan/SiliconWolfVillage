@@ -158,6 +158,47 @@ def _read_record(manifest_path: Path):
     }, None
 
 
+def _cohort_sort_key(key):
+    board, base_url, good_model, wolf_model, temperature, agent_timeout, react_budget, source_fingerprint = key
+    return (
+        board,
+        base_url,
+        good_model,
+        wolf_model,
+        (temperature is None, 0.0 if temperature is None else temperature),
+        (agent_timeout is None, 0 if agent_timeout is None else agent_timeout),
+        (react_budget is None, 0 if react_budget is None else react_budget),
+        source_fingerprint,
+    )
+
+
+def _exclusion_reasons(record: dict) -> list[str]:
+    reasons = []
+    if record["status"] != "completed":
+        reasons.append("non_completed_status")
+    if not record["winner"]:
+        reasons.append("missing_winner")
+    if record["quality"] != "valid":
+        reasons.append("non_valid_quality")
+    if record["board_name"] == "unknown":
+        reasons.append("unknown_board_name")
+    if record["base_url"] == "unknown":
+        reasons.append("unknown_base_url")
+    if record["good_model"] == "unknown":
+        reasons.append("unknown_good_model")
+    if record["wolf_model"] == "unknown":
+        reasons.append("unknown_wolf_model")
+    if record["temperature"] is None:
+        reasons.append("missing_temperature")
+    if record["agent_timeout"] is None:
+        reasons.append("missing_agent_timeout")
+    if record["react_budget"] is None:
+        reasons.append("missing_react_budget")
+    if record["source_fingerprint"] == "unknown":
+        reasons.append("unknown_source_fingerprint")
+    return reasons
+
+
 def _new_cohort(board, base_url, good_model, wolf_model, temperature, agent_timeout, react_budget, source_fingerprint):
     return {
         "board_name": board,
@@ -171,6 +212,7 @@ def _new_cohort(board, base_url, good_model, wolf_model, temperature, agent_time
         "archive_count": 0,
         "status_counts": Counter(),
         "quality_counts": Counter(),
+        "exclusion_reasons": Counter(),
         "eligible_games": 0,
         "wins": Counter(),
         "metrics": {
@@ -215,6 +257,7 @@ def build_arena_report(archive_root) -> dict:
     cohorts = {}
     quality_counts = Counter()
     status_counts = Counter()
+    exclusion_reason_counts = Counter()
     for record in records:
         key = (
             record["board_name"], record["base_url"], record["good_model"], record["wolf_model"],
@@ -230,20 +273,11 @@ def build_arena_report(archive_root) -> dict:
         # Primary outcomes require completed games, a known winner, valid API quality,
         # and an identified model pair/board. Degraded/invalid/unknown samples stay visible
         # in quality counts but never enter primary outcome or strategy denominators.
-        eligible = (
-            record["status"] == "completed"
-            and bool(record["winner"])
-            and record["quality"] == "valid"
-            and record["board_name"] != "unknown"
-            and record["base_url"] != "unknown"
-            and record["good_model"] != "unknown"
-            and record["wolf_model"] != "unknown"
-            and record["temperature"] is not None
-            and record["agent_timeout"] is not None
-            and record["react_budget"] is not None
-            and record["source_fingerprint"] != "unknown"
-        )
-        if not eligible:
+        reasons = _exclusion_reasons(record)
+        if reasons:
+            for reason in reasons:
+                cohort["exclusion_reasons"][reason] += 1
+                exclusion_reason_counts[reason] += 1
             continue
         cohort["eligible_games"] += 1
         if record["winner"] == "好人":
@@ -260,7 +294,7 @@ def build_arena_report(archive_root) -> dict:
             target["games"] += 1
 
     cohort_rows = []
-    for key in sorted(cohorts):
+    for key in sorted(cohorts, key=_cohort_sort_key):
         cohort = cohorts[key]
         eligible_games = cohort["eligible_games"]
         wins = cohort["wins"]
@@ -278,6 +312,7 @@ def build_arena_report(archive_root) -> dict:
             "interrupted_archives": cohort["status_counts"]["interrupted"],
             "eligible_games": eligible_games,
             "excluded_archives": cohort["archive_count"] - eligible_games,
+            "exclusion_reasons": dict(sorted(cohort["exclusion_reasons"].items())),
             "valid_archives": cohort["quality_counts"]["valid"],
             "degraded_archives": cohort["quality_counts"]["degraded"],
             "invalid_archives": cohort["quality_counts"]["invalid"],
@@ -315,6 +350,9 @@ def build_arena_report(archive_root) -> dict:
         "skipped_count": len(skipped),
         "quality_counts": {key: quality_counts[key] for key in sorted(QUALITY_VALUES)},
         "status_counts": {key: status_counts[key] for key in sorted(STATUS_VALUES)},
+        "eligible_games": sum(row["eligible_games"] for row in cohort_rows),
+        "excluded_archives": sum(row["excluded_archives"] for row in cohort_rows),
+        "exclusion_reasons": dict(sorted(exclusion_reason_counts.items())),
         "cohorts": cohort_rows,
         "skipped_archives": skipped[:200],
         "limitations": [
