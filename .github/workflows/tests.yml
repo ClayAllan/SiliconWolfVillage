@@ -33,6 +33,28 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Verify wheel build
         run: python -m build --wheel
+      - name: Verify packaged club avatar assets
+        run: python tests/test_club_avatar_assets.py --wheel
+
+  club-profiles:
+    if: github.event_name == 'pull_request'
+    name: Club mobile profiles and table portraits
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies and Chromium
+        run: |
+          python -m pip install -r requirements.txt playwright
+          python -m playwright install --with-deps chromium
+      - name: Check anonymous examples and isolated offline tables
+        run: |
+          python tests/run_club_personal_browser.py
+          python tests/run_club_table_portraits_browser.py
 
   browser-download:
     if: github.event_name == 'pull_request'

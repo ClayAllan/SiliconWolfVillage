@@ -1,0 +1,31 @@
+.cp-picker {container-type:inline-size;font:inherit;color:inherit}
+.cp-picker * {box-sizing:border-box}
+.cp-title,.cp-detail,.cp-reselect {font-size:14px;line-height:1.55}
+.cp-group {display:flex;gap:4px;flex-wrap:wrap}
+.cp-picker button {
+  min-width:0;margin:0;padding:0;appearance:none;font:inherit;cursor:pointer;touch-action:manipulation;
+  border:none;color:inherit;background:none;text-align:left
+}
+.cp-picker :is(button,summary):focus-visible {outline:2px solid #ba8a41;outline-offset:1px}
+.cp-picker .cp-size {min-height:44px;min-width:44px;flex:1 1 0;text-align:center;border-bottom:2px solid transparent}
+.cp-picker .cp-size[aria-pressed=true] {border-bottom-color:currentColor;font-weight:700}
+.cp-options {display:block;margin:5px 0}
+.cp-picker .cp-option {
+  display:flex;gap:11px;align-items:center;width:100%;min-height:58px;padding:10px 0;
+  border-bottom:1px solid #8a93964d;line-height:1.5
+}
+.cp-art {position:relative;flex:none;width:38px;height:38px;border-radius:50%;overflow:hidden}
+.cp-art::before {content:"";position:absolute;inset:0;background:var(--cp-atlas) var(--pos) / 400% 200% no-repeat}
+.cp-text {flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.cp-trial {margin-left:8px;font-size:12px}
+.cp-check {flex:none;width:16px;font-weight:700}
+.cp-difference {display:block;font-size:14px;opacity:.86}
+.cp-option[aria-pressed=false] strong {font-weight:500}
+.cp-detail summary {cursor:pointer;min-height:44px;padding:11px 0}
+.cp-detail div {padding-bottom:9px}
+.cp-reselect {font-weight:600}
+@container (max-width:300px) {
+  .cp-picker .cp-option{gap:6px}
+  .cp-art{width:31px;height:31px}
+  .cp-difference{font-size:13px}
+}

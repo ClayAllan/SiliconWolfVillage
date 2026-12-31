@@ -6,6 +6,7 @@ import streamlit as st
 from engine import config
 from service.remote_game import RemoteTables, valid_locator
 from ui.table_views import manage, play, replay
+from ui import moonlight, ui_design
 
 
 REMOTE_URL = "https://siliconwolfvillage.streamlit.app/?play=remote"
@@ -86,6 +87,7 @@ def _join(locator):
 
 
 def _lobby(locator):
+    moonlight.room_banner(st, "好友联机")
     st.title("远程联机")
     st.write("2–12 人 · 手机和电脑均可加入 · 空席由离线模拟玩家补足")
     if notice := st.session_state.pop("swv_remote_notice", ""):
@@ -133,6 +135,7 @@ def _connected():
 
 
 def render_remote():
+    st.html(ui_design.stylesheet(st.context.theme.type))
     params = st.query_params
     locators = params.get_all("table")
     if (params.get_all("play") != ["remote"] or set(params) - {"play", "table"}

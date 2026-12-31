@@ -1,0 +1,53 @@
+.cg{--gold:#f3ce8d;--line:#375160;--pale:#ebf3f4;display:block;max-width:680px;margin:auto;color:var(--pale);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;container-type:inline-size}
+.cg *{box-sizing:border-box}
+.cg .book{background:linear-gradient(155deg,#183346,#0d2332 50%,#122e3b);border-radius:18px;overflow:hidden;padding:12px;border:1px solid #49606b}
+.cg button,.cg summary{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cg button{background:none;border:none;margin:0;padding:0;min-height:41px;line-height:1.3;touch-action:manipulation}
+.cg button:focus-visible,.cg summary:focus-visible{outline:2px solid #ffda8e;outline-offset:2px}
+.cg :is(.sizes,.boards,.tabs){display:flex;align-items:stretch;gap:5px}
+.cg :is(.sizes,.boards,.tabs)>button{flex:1;min-width:0}
+.cg .sizes{margin-bottom:9px;padding:3px;background:#081e2c;border-radius:12px}
+.cg .sizes button{border-radius:9px;font-size:14px;color:#bdd1d7}
+.cg .sizes button[aria-pressed=true],.cg .launch{background:linear-gradient(120deg,#f7dbab,#e9b972);color:#241e18;font-weight:700}
+.cg .boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:10px}
+.cg .boards button{border:0;border-bottom:2px solid var(--line);border-radius:0;min-height:44px;font-size:14px;display:flex;gap:7px;align-items:center;background:#0b2233;overflow:hidden}
+.cg .boards button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#2b3940}
+.cg .boards .art{height:44px;aspect-ratio:1}
+.cg .art{display:block;flex:none;background-image:var(--art);background-size:400% 200%;background-repeat:no-repeat}
+.cg .banner{position:relative;isolation:isolate;border-radius:12px;overflow:hidden;background:linear-gradient(105deg,#071724,#102d3b);min-height:134px}
+.cg .banner .art{position:absolute;inset:0 0 0 auto;height:100%;aspect-ratio:1;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 39%)}
+.cg .intro{padding:18px 4%;text-shadow:0 1px 5px #061728}
+.cg small{font-size:13px;color:var(--gold)}
+.cg h2,.cg h3{margin:4px 0;color:#f8e8c4;letter-spacing:.04em;font:700 clamp(21px,6cqw,30px)/1.4 "Songti SC",SimSun,serif}
+.cg .counts{font-size:14px;letter-spacing:.04em}
+.cg .badges{display:flex;gap:5px;flex-wrap:wrap;margin:11px 0 5px}
+.cg .badges span{font-size:12px;padding:3px 7px;border:1px solid #42616b;border-radius:7px;background:#1c3a47}
+.cg .badges .em{color:#ffda9e;border-color:#a68452}
+.cg .tabs{border-bottom:1px solid var(--line)}
+.cg .tabs button{border-bottom:3px solid transparent;color:#b5c9d1}
+.cg .tabs button[aria-pressed=true]{border-color:#edbf77;color:var(--gold);font-weight:700}
+.cg .content{padding:4px 1px 0}
+.cg p{margin:8px 0 12px;line-height:1.65;font-size:15px;overflow-wrap:anywhere}
+.cg .muted,.cg .lead{color:#c8d9df;font-size:14px}
+.cg .portraits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px 8px;margin:10px 0 14px}
+.cg .portraits button{position:relative;display:flex;flex-direction:column;align-items:center;border-radius:10px;overflow:hidden;background:#203e4c;border:1px solid #49636f;line-height:28px;font-size:14px}
+.cg .portraits button.wolf{background:#4b2e32;color:#ffcfbe}
+.cg .portraits button.villager{background:#20443f;color:#b9efce}
+.cg .portraits button[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.cg .portraits .art{width:100%;aspect-ratio:1}
+.cg .portraits small{position:absolute;right:0;top:0;line-height:20px;background:#061826e6;color:white;font-weight:700;padding:0 5px;border-radius:0 0 0 7px}
+.cg .note{padding:11px 13px 1px;margin:10px 0 0;background:#081c29a8;border-left:2px solid #ab8b58;border-radius:3px 10px 10px 3px}
+.cg .note b,.cg .label{color:var(--gold);font-size:14px}
+.cg .note p{margin:4px 0 10px}
+.cg .bio{display:flex;align-items:center;gap:16px;border-top:1px solid var(--line);padding-top:14px}
+.cg .bio .art{width:32%;max-width:135px;aspect-ratio:1;border-radius:13px}
+.cg .learn{display:grid;gap:7px;grid-template-columns:repeat(3,1fr);margin:6px 0}
+.cg .learn button{border-radius:8px;border:1px solid var(--line);font-size:14px}
+.cg .learn button[aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:#443d33}
+.cg .launch{width:100%;margin-top:15px;border-radius:11px;min-height:46px}
+.cg details{border-bottom:1px solid var(--line);margin:0;padding:0}
+.cg summary{padding:12px 1px;font-weight:600;line-height:1.6}
+.cg details[open] summary{color:var(--gold)}
+.cg details p{margin:0 0 14px;color:#c9dbe0}
+@container (min-width:520px){.cg .portraits{grid-template-columns:repeat(7,minmax(0,1fr))}.cg .banner{min-height:164px}.cg .intro{padding:28px}.cg .boards .art{height:54px}.cg .book{padding:18px}}
+@container (max-width:335px){.cg .book{padding:8px}.cg .boards button{gap:4px;font-size:13px}.cg .boards .art{height:36px}.cg .badges span{font-size:12px;padding:2px 5px}.cg .sizes button{font-size:13px}.cg .portraits{gap:6px}.cg .intro{padding:15px 8px}.cg .banner{min-height:120px}.cg .banner .art{mask-image:linear-gradient(90deg,transparent,#000 63%)}.cg .portraits button{font-size:13px}}

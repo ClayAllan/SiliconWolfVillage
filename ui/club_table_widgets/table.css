@@ -1,0 +1,10 @@
+.stApp [data-testid="stMainBlockContainer"]:has(.st-key-club_play) {
+    padding:3.9rem max(6px,1.4%) 0.5rem;max-width:820px
+}
+[data-testid="stMainBlockContainer"]:has(.st-key-club_play) [data-testid="stVerticalBlock"] {gap:5px}
+[data-testid="stMainBlockContainer"]:has(.st-key-club_play) [data-testid="stElementContainer"]:has(.c-head) {display:none}
+[data-testid="stMainBlockContainer"]:has(.st-key-club_play) .st-key-club_session {justify-content:space-between}
+[data-testid="stMainBlockContainer"]:has(.st-key-club_play) .st-key-club_session button {
+    border:0;background:none;min-height:32px;padding:3px 7px;
+}
+.st-key-club_play {gap:4px!important}

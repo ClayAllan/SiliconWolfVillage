@@ -80,6 +80,207 @@
 - **Constraints:** Keep the existing local launcher loopback-only. No remote persistence, external model calls, gateway, new paid services, rule or save changes. No production configuration by the agent. The Owner configures Secrets. Live play is optional and is not a merge or release requirement.
 - **Evidence:** Explicit selections in the project session, tracked in [#98](https://github.com/ClayAllan/SiliconWolfVillage/issues/98).
 
+### DEC-008 — Moonlit Table interface
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-26
+- **Owner wording:** “就按这个方案直接帮我改吧，你提到的那几个提升游戏质感的细节也一起做了，注意保留原有的所有功能”
+- **Scope:** Implement the selected moonlit village lobby, desktop and mobile table, day/night scenes, illustrated identities and card reveal, voting visualization and end-of-game timeline.
+- **Constraints:** Retain existing play and spectator modes, replay, save and export features. No new game rules, permissions, account settings, production credentials or model calls.
+
+### DEC-009 — Physical club and offline paper judge
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Add the separate physical club to the existing site, using a private GitHub data repository and an offline-capable judge. The Owner authorized publication through the project release process.
+- **Scope:** Group-only registration, queue and volunteer judge, 12-seat paper games, terminal report and season statistics. The designated judge adjudicates physical games. Group members can read completed club records. The private repository retains revision history.
+- **Constraints:** Keep the existing online engine, temporary remote games, online saves and permissions isolated. Do not publish private data or credentials. The Owner configures hosted Secrets. No paid infrastructure or model access.
+- **Evidence:** [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104), explicit Owner selections in the implementation session.
+
+### DEC-010 — Paper ballot disputes and revocable event organizers
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Keep the original ballot on a repeated show of hands in one round. Alert the judge and allow an explicit change or a void ballot. Let the Owner designate registered members to publish, adjust and cancel club events, with revocation at any time.
+- **Constraints:** Event management only. No delegated credential administration, onward delegation, unlocking a started event or report privileges. Keep judge and Owner roles separate.
+- **Evidence:** Explicit Owner selections in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up session.
+
+### DEC-011 — Hosted signup and shorter club credentials
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Enable real club registration with assistance, involve the Owner where login or manual action is necessary, and shorten club credentials.
+- **Scope:** Applies only to the physical club. Keep the remote host capability separate, preserve valid existing credentials, and keep the data repository private.
+- **Evidence:** Direct Owner request in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) activation session.
+
+### DEC-012 — Mobile entry length
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Refine DEC-011 to target approximately ten characters for club credentials.
+- **Implementation scope:** 11 characters from eight random bytes for new credentials. Older values remain valid until individually changed. GitHub tokens and remote host keys are outside this change.
+- **Evidence:** Explicit Owner follow-up in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) activation session.
+
+### DEC-013 — Organizers may reopen locked club events
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Allow a designated event organizer to reopen a locked event for an on-site substitution without the Owner present. This supersedes only DEC-010's restriction on reopening.
+- **Scope:** A locked, unarchived club event returns to registration with signups and judge retained. The designated judge confirms attendance again. No additional credential, delegation, archive or online-game permissions.
+- **Evidence:** Direct Owner request in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) on-site substitution follow-up.
+
+### DEC-014 — Member passwords and registration-only invitations
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Members choose an 8–16 character password. Returning members sign in with nickname and password alone. Keep the group invitation for registration.
+- **Scope:** Supersedes DEC-012 for newly issued member credentials only. No change to Owner or group keys, organizer authority, remote rooms or game saves.
+- **Evidence:** Direct Owner request in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) member login follow-up.
+
+### DEC-015 — Member-created club events
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Any signed-in member may publish a club event. While registration is open, its creator may change its time and place, release the judge seat for a replacement or cancel that event.
+- **Scope:** The Owner and designated organizers retain management of all events and exclusive reopening authority under DEC-013. No additional judge, archive, delegation or account privileges. Supersedes the restriction of publishing and open-event adjustments to organizers under DEC-010 only for members' own events.
+- **Evidence:** Direct Owner request and explicit selection of the pre-lock scope in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) follow-up.
+
+### DEC-016 — In-person electronic play for the standard twelve-seat board
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27
+- **Owner decision:** Keep paper with a human judge. Add electronic dealing with a human judge and a twelve-player automatic mode. The assigned human judge may see the full deal. During automatic play nobody has a full-deal view. The event creator, club Owner and designated organizers may organize the automatic game. Allow replacements before the deal. Afterwards allow pause/resume or explicit void and redeal only.
+- **Retention:** Keep active electronic deals and actions in cloud process memory only. An authenticated reconnect to the same process can resume. A lost process requires voiding and restarting. Only completed reports are added to the private repository, alongside existing signup and event metadata.
+- **Exile tie:** In automatic in-person games only, tied leaders speak in turn. Other surviving players vote once more, with the sheriff still weighted at 1.5. A second tie exiles nobody.
+- **Scope:** Extends DEC-009, DEC-013 and DEC-015 for the new in-person modes. Paper judging, online game rules, room access and saves remain unchanged.
+- **Evidence:** Direct Owner request and three explicit decisions in the [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) electronic dealing follow-up.
+
+### DEC-017 — In-person table layout and automatic action prompts
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27 UTC
+- **Owner decision:** Adopt two columns of six players (1–6 down the left and 7–12 up the right), with instructions and controls in the middle, across in-person modes and examples. During automatic play, show the acting player's own options by default. Offer a privacy mode that requires an explicit tap. Nearby players could otherwise notice a screen change.
+- **Timing:** Give an anonymous voice reminder when waiting for an overdue action. Continue waiting for the player's explicit choice. No automatic votes, passes, actions or changes to minimum waits.
+- **Scope:** Presentation within DEC-016. No new access to other players' data, public-screen disclosures, retention or rules. Earlier private messages remain opt-in. The 60-second reminder for untimed choices is an implementation setting.
+- **Evidence:** Direct Owner approval of all three proposed directions and the three-mode/example update for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
+
+### DEC-018 — In-person night confirmations and one shared wolf decision
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27 UTC
+- **Owner decision:** For in-person automatic play and its example, require the seer to acknowledge the inspected seat and camp after choosing a target, and the hunter to acknowledge the nightly ability to shoot. Preserve minimum waits and empty windows for eliminated roles. Keep the later death action separate.
+- **Wolf team:** Adopt option B. Any wolf entitled to act that night may commit the agreed target or abstain for the whole pack. The first valid submission is final. Remove intent polling and individual knife votes. Show the decision and distinct teammate marks privately to eligible wolves. Preserve the final night of participation after self-destruction.
+- **Visibility:** Show self-destruction immediately to eligible wolves during the existing legal phases, with a second confirmation. Respect manual privacy mode, screen concealment and opt-in history. No new disclosures on public screens or over audio. No change to human judging, online rules or retention.
+- **Evidence:** Owner explicitly selected option B and approved the accompanying changes for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
+
+### DEC-019 — In-person board sizes and interrupted elections
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27 UTC
+- **Owner decision:** Support 8–12 players across the in-person tables with 2/3/3/3/4 wolves respectively. Always include the seer, witch and hunter. Include the guard at 11–12. Fill remaining seats with villagers. Election is selectable, defaulting on at 10+. With no sheriff skip the recommendation. All or none running loses the badge, one candidate wins directly.
+- **Interrupted election:** Let the exploding wolf finish last words. Immediately announce the previous night, allow the hunter's normal legal action, and give first-night victims last words before nightfall. Preserve terminal victory checks. Two or three starting wolves burn the badge with one explosion. Four require a second explosion in the next day's renewed election.
+- **Compatibility:** The Owner approved extending the event and report fields. Legacy records mean 12 seats with election enabled. No bulk migration. An older release may reject new records after write.
+- **Limits:** Follow pending seats and shorten waits only in the synthetic example. No change to real player visibility, retention, online play or saves.
+- **Evidence:** Owner confirmed both the death sequence and board/compatibility choices for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104). Extends DEC-018 without removing personal confirmations.
+
+### DEC-020 — In-person pauses, role practice and self-destruct windows
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-27 UTC
+- **Owner decision:** A living wolf may interrupt another seat’s speech, including exile PK. Voting, last words and pending death skills stay protected. The automatic table keeps the actor’s own wolf mark and the pack through the end of wolf action. The seer sees previous camps only. Never send private results to the public display or audio.
+- **Breaks:** Organizers may pause directly. Players can request a pause. Only a host resumes play. Keep private actions covered and preserve the current turn. On a paper table the human judge controls the local break.
+- **Practice:** Allow a selected role in the isolated automatic example. Simulate the other seats and retain the existing whole-table walkthrough. Never assign a requested role or automate a participant on a real table.
+- **Scope:** Apply cues, turn indicators and applicable controls to the in-person modes and their examples. No changes to the online engine, production credentials, club data format or retention. Owner confirmed these choices for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
+
+### DEC-021 — In-person night handovers
+
+- **State:** APPROVED
+- **Recorded:** 2026-12-28 UTC
+- **Owner decision:** Leave three seconds after the closing instruction finishes before the next role sound or open-eyes instruction, including nightfall and dawn. Keep the next action covered during the transition and preserve the action window. Apply to all three in-person modes and examples, including the offline judge.
+- **Scope:** The Owner authorized the first batch of mobile results, Mandarin seat calls and night handovers for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104), followed by hosted verification. No changes to role powers, victory, saved records, access or online play in this batch.
+
+### DEC-022 — In-person mechanical wolf development
+
+- **State:** APPROVED for development with provisional defaults
+- **Recorded:** 2026-12-28 UTC
+- **Owner decision:** Prioritize the mechanical wolf and medium after the first [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) fixes. Add a rules guide and FAQs for in-person presets. The medium sees an unlearned mechanical wolf by its precise role. Learning an ordinary wolf grants one extra shield-piercing kill, usable on a chosen night after inheriting the regular knife. Learning a guard grants a recurring shield that also blocks poison without killing the witch.
+- **Scope:** The Owner allowed provisional defaults for outstanding variants. See the [playtest rules](../manuals/线下俱乐部.md#机械狼通灵师) for the current implementation. These assumptions, including the extra target and antidote interaction, are subject to group feedback. This does not authorize a production data migration, account changes, or a change to classic or online rules.
+
+### DEC-023 — Release the in-person mechanical wolf preset
+
+- **State:** APPROVED conditional on backup and compatibility verification
+- **Recorded:** 2026-12-28 UTC
+- **Owner decision:** Back up club data and check compatibility before merging [#123](https://github.com/ClayAllan/SiliconWolfVillage/pull/123), then verify the hosted club. This permits the optional board field for new or reconfigured mechanical events. It leaves DEC-022 playtest defaults open to feedback.
+- **Scope:** No bulk rewrite, change to member records, permission change or automatic restore. Keep the compatible reader after the first mechanical event, even if cancelled. See the [rollback procedure](../manuals/线下俱乐部.md#发布与回退).
+
+### DEC-024 — Club variants and field guide
+
+- **State:** APPROVED for phases 1 and 2, including release after tests and hosted verification.
+- **Recorded:** 2026-12-28 UTC
+- **Owner decision:** Offer the mechanical wolf with a medium, witch and hunter at 9–10 players, two ordinary wolves, a mechanical wolf and respectively three or four villagers. One election explosion retires the badge. At 11 add the guard, use three ordinary wolves, a mechanical wolf and three villagers. Two election explosions retire the badge. Only the original guard counts on both good sides for victory at 11, even as the last good player. Learning the guard does not change allegiance. Preserve the 12-player rules. Default elections start at 10 with a manual override.
+- **Scope:** Original illustrated guide, role details, QA, in-game quick reference and opening summary. Preserve DEC-022 provisional rulings. No changes to AI play, classic rules, account data or access. Leave multiple games per event for a later discussion. Keeping seats and reusing the roster are preferences for that discussion only.
+
+### DEC-025 — Public role art and multi-game club upgrade
+
+- **State:** APPROVED. Ship the illustrated guides first, then V2 and multiple games. No further Streamlit reboot.
+- **Recorded:** 2026-12-28 UTC
+- **Owner decision:** Show all 16 current identities with original artwork and mode labels. Keep AI and in-person execution separate. Carry forward players and seat numbers by default, allow changes, swaps and random seating before a new deal, require fresh readiness, allow the creator to organize subsequent games until the gathering ends, and require confirmed archival or explicit void before a fresh game. Preserve the existing boundaries for judging and private actions.
+- **Data:** Stable member IDs, unchanged login names and credentials, historical name snapshots, private GitHub storage with separate terminal reports. No nickname editing or avatar uploads in this release. Authorized migration without a further review by the Owner only after compatible hosted code, verified recoverable backup, rehearsal, complete reconciliation, no live games and safe rollback have been established. No public member records or active electronic secrets.
+- **Evidence:** Explicit Owner confirmation of choices 1A, 2A, 3A, 4A, 5B, 6B and subsequent release and migration instruction for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104). Extends DEC-015, DEC-016 and DEC-024 within this scope.
+
+### DEC-026 — One-time restart for the club V2 deployment
+
+- **State:** APPROVED AND USED on 2026-12-28 UTC. No standing authorization to restart.
+- **Owner decision:** After the initial wait for automatic deployment, recheck production and permit a single restart if the old build persists. After the update, complete DEC-025 migration and hosted verification without another manual approval.
+- **Scope:** Applies only to this release. No change to future restart policy, retention, permissions or game rules.
+- **Evidence:** Explicit Owner instruction and [deployment result](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8165525072). The old build was confirmed and the protected preflight found no locked club game before the restart.
+
+### DEC-027 — Club profiles, public avatars and per-game snapshots
+
+- **State:** APPROVED for development on 2026-12-29 (Beijing time). Owner accepted the seven recommended options for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104) and requested implementation without intermediate confirmations.
+- **Accounts:** Keep permanent original logins, IDs and existing credentials. New accounts may choose an independent initial nickname. Require current authentication for renames. Apply a rolling 168-hour cooldown, normalized uniqueness, permanent login protection and 30-day former-name holds. Show a recent-change hint for seven days without a public alias list.
+- **Administration:** Only the Owner management identity can moderate names or reset cooldowns with confirmation, a reason and an audit record. Retain visible change records for 90 days for the member and authorized Owner. Git revision history remains. Delegated organizers gain no account powers.
+- **Tables:** Freeze the actual players and human judge through a locked attempt until archival or legitimate release. Between games allow changes. Use 36 original, repeatable presets, stable defaults and no uploads. Keep two-sided seating, phone-first personal statistics and device-local preferences.
+- **Compatibility:** Extend V2 incrementally, preserve schema 3 records and legacy spellings, use schema 4 for new profile-aware archives, and aggregate by ID. Deploy compatible readers before enabling new writes. The initial V1 migration must never be repeated.
+- **Limits:** No change to rules, live secret retention, AI play, private role visibility or paid services. No production data modification, secret change or application restart is authorized by this development decision.
+
+### DEC-028 — One reboot for the club profile reader
+
+- **State:** APPROVED AND USED on 2026-12-29 Beijing time.
+- **Decision:** The Owner explicitly permitted a Streamlit restart for the delayed profile release. The preflight found no locked club game. After one restart the [hosted anonymous checks](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667) passed.
+- **Limits:** No standing restart permission, production data modification, profile enablement or secret change.
+
+### DEC-029 — Enable club member profiles in stages
+
+- **State:** APPROVED on 2026-12-29 Beijing time.
+- **Decision:** The Owner authorized direct completion of the production rollout when offered a separate private setting or a hosted configuration change. Use the private non-secret setting for this release, with a protected backup and checks at each stage.
+- **Scope:** Existing V2 snapshots, avatars, member nicknames and owner management under DEC-027. Preserve existing credentials, accounts, reports, rules and permissions. No standing authorization for future changes, restarts or data restoration. See [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8167465667).
+
+### DEC-030 — From invitation to a ready in-person table
+
+- **State:** APPROVED on 2026-12-29 Beijing time. The Owner explicitly adopted A, B and C of the dated gathering plan for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8178513350).
+- **Scope:** Compare signup choices inside every transaction attempt and offer manual change notices. Navigate by a non-authorizing gathering locator after login. Show existing readiness facts to authorized hosts on their private screen and test recovery, privacy and storage cost.
+- **Delivery:** Scoped PRs, exact-head review, green checks, merge only when safe, automatic deployment and anonymous or disposable examples. Real players, WeChat devices and iPad audio remain separate.
+- **Limits:** No rule, authority, visibility, retention, schema or history changes. No production writes, settings, credentials, manual restarts, paid calls or sending messages to groups. No campus, remote spectator, AI analysis or extra recap work.
+
+### DEC-031 — Meeting signup and seat display
+
+- **State:** APPROVED on 2026-12-29 Beijing time. The Owner reported inconsistent numbers on the signup and suggested seating views and requested a synchronized two-column layout for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
+- **Scope:** Meeting UI and its view logic. Preserve the existing table orientation, signup precedence, lock and swap rules, access boundaries and historical records.
+
+### DEC-032 — Automatic signup and seating updates
+
+- **State:** APPROVED on 2026-12-29 Beijing time. The Owner requested automatic cross-device updates to signups and seats while retaining the low-cost architecture for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104).
+- **Scope:** The meeting view. Preserve existing authorization, table and judge boundaries, transaction checks, history and the manual refresh fallback. No new paid service, persistent heartbeat, schema change or claim of real-device acceptance.
+
+### DEC-033 — Focused meetings, neutral profiles and six in-person variants
+
+- **Approved 2026-12-30 Beijing time.** The Owner confirmed the revised plan, house rules and delivery limits for [#104](https://github.com/ClayAllan/SiliconWolfVillage/issues/104#issuecomment-8198121360). Simplify meeting actions by role and stage, preserve signup consent, two-column seating and low-cost synchronization. Distinguish vacant seats from an original neutral default portrait. Preserve all 36 choices, explicit selections, frozen games and old reports. Readers must accept the new identifiers before writers use them.
+- **Optional trial presets.** 8/9/10 预女守 use 2/3/3 ordinary wolves, seer, witch, guard and 3/3/4 villagers. Guard → pack → witch → seer, no hunter. Keep self/empty guard, no consecutive same target, ordinary guard cannot block poison and guard plus save kills. 11/12 白狼王守卫 replace one ordinary wolf of the classic deck with a white wolf king. 12 白狼王守墓人 additionally replaces the guard with the grave keeper. Preserve existing defaults, side elimination, remedies, badge and speech rules. The new guards are gods only. Default elections from ten players. One election explosion removes the badge for two or three wolves, two over successive elections for four wolves.
+- **White wolf king.** Shares the ordinary pack, first valid knife and wolf seer result. Ordinary explosion only in elections. After last night's announcement, in existing discussion explosion windows, allow a separate private, reconfirmed explosion taking one other living seat. Recheck stage and target, never downgrade stale input. Resolve self, target, eligible hunter, badge in order and stop at each victory, including the last wolf. No shield/save, no public target role disclosure, no take on other deaths. Retain existing nonterminal final-night participation.
+- **Grave keeper.** Pack → witch → seer → grave keeper → hunter check. Privately acknowledge the immediately preceding day's voted exile seat and side only. First night, interrupted vote or no exile yields no result. Keep fixed public pacing and voice independent of survival. Apply to all three hosting modes, disposable examples, offline judge, archives and statistics.
+- **Boundaries.** Preserve online play, legacy rules and access. No production data or configuration edits, migration, credentials, restart, paid services or new servers. Scoped PRs, independent final-commit reviews, CI, automatic deployment and anonymous checks authorized. Keep real players, WeChat, audio hardware and balance separate.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

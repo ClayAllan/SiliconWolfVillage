@@ -127,14 +127,18 @@ class CampusTests(unittest.TestCase):
 
     def test_campus_process_never_opens_hosted_rooms(self):
         with patch("ui.remote_table.render_remote") as remote, \
+                patch("ui.club_release.current_club") as club, \
                 patch("storage.session_storage.storage_paths") as storage:
-            app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"))
-            app.query_params.update(play="remote")
-            app.run()
-            self.assertFalse(app.exception)
-            self.assertTrue(any("校园版仅支持本机" in w.value for w in app.warning))
-            self.assertFalse(app.text_input)
+            for mode in ("remote", "club"):
+                with self.subTest(play=mode):
+                    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"))
+                    app.query_params.update(play=mode)
+                    app.run()
+                    self.assertFalse(app.exception)
+                    self.assertTrue(any("校园版仅支持本机" in w.value for w in app.warning))
+                    self.assertFalse(app.text_input)
             remote.assert_not_called()
+            club.assert_not_called()
             storage.assert_not_called()
             self.create.assert_not_called()
 

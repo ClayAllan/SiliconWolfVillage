@@ -5,6 +5,7 @@ import streamlit as st
 
 from engine import config
 from ui.table_views import manage, play, replay
+from ui import moonlight, ui_design
 from service.local_game import local_tables
 
 
@@ -19,7 +20,9 @@ ss = st.session_state
 if "browser" not in ss:
     ss.browser = secrets.token_urlsafe(24)
 
-st.caption("硅基狼村　 /　 仅本机　 ·　 离线模拟")
+st.html(ui_design.stylesheet(st.context.theme.type))
+if "connection" not in ss:
+    moonlight.room_banner(st, "仅本机 · 离线模拟")
 st.title("本机多人桌")
 
 
