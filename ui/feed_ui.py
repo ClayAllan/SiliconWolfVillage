@@ -43,7 +43,7 @@ def render_feed(st, engine, render_entry, empty_html, *, show_god, full_history,
         state["_feed_scroll_action"] = None
         state["_feed_seen_seq"] = 0
         state["_feed_mark_seen"] = True
-    controls = st.columns([1.45, 1, 1])
+    controls = st.container(key="v_feed_tools").columns([1.45, 1, 1])
     controls[0].toggle("跟随最新", key="feed_follow_latest")
     controls[1].button("⬇️ 沉底一次", key="feed_bottom", use_container_width=True,
                        on_click=request_scroll, args=(state, "bottom"))

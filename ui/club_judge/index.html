@@ -1,0 +1,2078 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>法官手记 · 硅基狼村</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#07131e;
+  --panel:#112637;
+  --paper:#f7edd9;
+  --gold:#f0c987;
+  --soft:#afc5cf;
+  --jade:#94dacb;
+  --red:#ffa398;
+  --line:#2d4351;
+  --serif:"Songti SC","STSong","SimSun",serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--paper);font:15px/1.62 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:720px;margin:auto;padding:0 16px max(20px,env(safe-area-inset-bottom))}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:var(--serif);letter-spacing:.045em}
+h1{font-size:28px;line-height:1.35}
+h2{font-size:21px}
+h3{font-size:17px}
+small,.muted{font-size:13px;color:var(--soft)}
+.gold{color:var(--gold)}
+.green{color:var(--jade)}
+.red{color:var(--red)}
+header,.row,.actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,.between{justify-content:space-between}
+header{padding:9px 0 12px;gap:4px;border-bottom:1px solid var(--line)}
+header strong{font:600 18px var(--serif);letter-spacing:.07em;color:var(--gold)}
+section,.band{margin:14px 0}
+button,input,select,textarea{
+  font:inherit;color:inherit;min-width:0;max-width:100%;min-height:45px;
+  border:1px solid #395265;border-radius:11px;background:#112637;padding:9px 12px
+}
+button{cursor:pointer;touch-action:manipulation;font-weight:550}
+button:hover:enabled{border-color:var(--gold)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:disabled{cursor:default;opacity:.47}
+button[aria-pressed="true"],.chosen{border-color:var(--gold);color:var(--gold);background:#3c3529}
+button.primary{background:linear-gradient(110deg,#f7dcad,#e5b675);color:#121e27;border-color:#ecd2a8;font-weight:700}
+button.text{border-color:transparent;background:none;color:var(--soft);padding:7px 5px}
+button.warn{color:var(--red);border-color:#865b5d}
+button.full{display:block;width:100%}
+.actions{margin:12px 0}
+.actions>*{flex:1 1 auto}
+.actions .primary{flex-grow:2}
+input,textarea,select{font-size:16px;width:100%;background:#0b1c2a}
+input:read-only{color:var(--soft)}
+label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+label input{color:var(--paper)}
+details{margin-top:12px;border-top:1px solid var(--line)}
+summary{padding:11px 0;cursor:pointer;color:var(--gold);min-height:45px}
+.panel{border:1px solid var(--line);background:linear-gradient(128deg,#152e40,#0d1d2c);border-radius:15px;padding:15px;margin:12px 0}
+.banner{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(125deg,#102a3a,#204456);border-radius:15px;padding:18px;margin:12px 0}
+.banner:before{content:"";position:absolute;right:9%;top:12px;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff5d6,#d9b888);box-shadow:0 0 44px #f1da9b44;z-index:-2}
+.banner:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(96deg,#0c1f2e 8%,#0f2433a0 49%,transparent 78%),linear-gradient(170deg,transparent 57%,#173846 57.3% 76%,#0d2330 76.3%);clip-path:polygon(0 0,53% 0,58% 54%,69% 48%,80% 68%,92% 39%,94% 42%,100% 30%,100% 100%,0 100%)}
+.banner p{color:#e1edf0;max-width:74%;margin-top:5px;font-size:14px}
+.eyebrow{color:var(--gold);letter-spacing:.12em;font-size:12px;margin-bottom:5px}
+.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.slot{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0d1f2e}
+.slot button,.slot b{flex:0 0 44px;font:600 17px Georgia,serif;color:var(--gold);background:none;border:0;padding:0;text-align:center}
+.slot input{border:0;border-radius:0;background:transparent;padding:7px}
+.slot.chosen{border-color:var(--gold)}
+.seats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
+.seat{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 3px;overflow:hidden}
+/*CLUB_PORTRAITS*/
+.seat .ct-avatar{width:41px;height:41px;border-radius:50%;background-size:cover;position:relative}
+.seat>b{font:700 16px/22px Georgia,serif;color:#ffe2a9}
+.seat .ct-avatar b{font:700 16px/22px Georgia,serif;color:#ffe2a9;background:#0c1a29;border:1px solid #977a55;
+  border-radius:12px;position:absolute;bottom:-1px;left:-7px;min-width:25px}
+.seat.dead .ct-avatar{filter:grayscale(1)}
+.seat[aria-pressed=true] .ct-avatar b{color:#fff4db}
+.seat span,.seat small{font-size:12px;white-space:nowrap;overflow:hidden;max-width:98%;text-overflow:ellipsis}
+.seat.dead b{text-decoration:line-through;color:var(--soft)}
+.seat[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#132233}
+.seat[aria-pressed="true"] b,.seat[aria-pressed="true"] small{color:inherit}
+.seat em{font:12px/1.2 system-ui;color:var(--jade);position:absolute;top:4px;right:5px}
+.seat[aria-pressed="true"] em{color:inherit}
+.role{font-size:13px;color:var(--jade)}
+.wolf{color:var(--red)}
+.ledger{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.ledger:last-child{border-bottom:0}
+.ledger small{margin-right:10px;color:var(--gold)}
+#notice{background:#3b2c29;color:#ffdac5;border-radius:9px;padding:10px 12px;margin:10px 0;overflow-wrap:anywhere}
+#notice:empty,[hidden]{display:none!important}
+#clock{color:var(--gold);font:500 38px/1.4 Georgia,serif;font-variant-numeric:tabular-nums}
+#curtain{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;text-align:center;padding:20px;z-index:50}
+#curtain.embedded{position:relative;min-height:340px}
+#curtain button{margin-top:18px}
+#erase{position:fixed;inset:0;background:#07131ef7;display:grid;place-content:center;padding:12px;z-index:55}
+#erase .panel{max-width:380px}
+#erase p{margin:10px 0}
+button.warn{background:#48282b;color:#ffd4cc}
+#curtain p{max-width:300px;margin:12px auto 0}
+#curtain h2{font-size:30px}
+footer{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-items:center;padding:9px 0 0;border-top:1px solid var(--line)}
+#summary{width:100%;min-height:170px;font-size:14px}
+@media(min-width:560px){.slots{grid-template-columns:repeat(3,minmax(0,1fr))}.seats{grid-template-columns:repeat(6,minmax(0,1fr))}.seat{padding:12px 4px}.seat span{font-size:14px}}
+@media(max-width:365px){main{padding-inline:10px}.seats{gap:5px}.slot button{flex-basis:37px}.seat em{right:2px;font-size:10px}.banner{padding:14px}.actions{gap:6px}button{padding-inline:9px}}
+.stage{
+  --orb:#ffda9b;--sky:#744b42;--horizon:#3c525e;
+  position:relative;isolation:isolate;display:grid;grid-template-columns:clamp(62px,18%,108px) minmax(0,1fr) clamp(62px,18%,108px);
+  grid-template-rows:repeat(var(--tracks),minmax(37px,auto));gap:2px 5px;padding:8px 3px;border-radius:20px;
+  background:radial-gradient(circle at 50% 8%,var(--orb) 0 18px,transparent 19px),
+    radial-gradient(ellipse at 50% 0%,var(--sky),transparent 66%),linear-gradient(var(--horizon),#122836 52%,#091825);
+}
+.stage.night{--sky:#294870;--horizon:#081125;--orb:#fff1ce}
+.stage:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
+  background:linear-gradient(#102636,#07131e);clip-path:polygon(0 35%,22% 53%,43% 40%,63% 54%,83% 34%,100% 45%,100% 100%,0 100%)}
+.stage-core{grid-area:1/2/-1/3;align-self:center;text-align:center;min-width:0;overflow-wrap:anywhere;
+  padding:10px 5px;border-block:1px solid #eac98b55;background:#081623cf;border-radius:14px}
+.stage-core :is(.row,.actions){justify-content:center;gap:5px}
+.stage-core :is(section,.panel,.band,.actions){margin:7px 0}
+.stage-core .panel{padding:7px}
+.stage-core button{padding:6px;font-size:14px}
+.stage-core .muted,.stage-core small{font-size:12px}
+.stage-core h2{font-size:19px;color:#ffdda6}
+.stage-core .targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:4px}
+.targets button{padding:3px}
+.stage .seat{border:1px solid transparent;background:transparent;padding:3px 1px;gap:1px;line-height:1.3}
+.stage .ct-avatar{width:clamp(40px,11vw,58px);height:auto;aspect-ratio:1;box-shadow:0 0 0 2px #a38d68,0 4px 12px #0008}
+.stage .seat[aria-pressed=true]{background:#66472299;color:#ffe5ab;border-color:var(--gold)}
+.stage .seat[aria-pressed=true] .ct-avatar{box-shadow:0 0 0 3px #ffda84,0 0 19px #ffc464ab}
+.stage .seat.dead{opacity:.74}
+.stage .seat:disabled:not(.dead){opacity:.78}
+.stage-core {max-height:clamp(460px,72vh,680px);overflow:auto}
+.stage-core .targets button{min-height:40px}
+@media(prefers-reduced-motion:no-preference){
+  .stage::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:radial-gradient(ellipse 62% 15% at 50% 70%,#a8d3da1c,transparent),
+      radial-gradient(circle,#ffe0ae77 .6px,transparent 1px) 3px 20px/60px 74px;
+    animation:glow 9s ease-in-out alternate infinite}
+  @keyframes glow{to{opacity:.34;background-position:12px 4px,10px 9px}}
+}
+.stage .dead .ct-avatar:after{content:"";position:absolute;top:49%;left:0;width:100%;height:3px;background:#ffe1ce;transform:rotate(-45deg)}
+.stage .seat em{background:#f8cc76;color:#342210;border-radius:50%;width:19px;line-height:19px;top:1px;right:1px}
+.stage .seat small{color:#99e1d4}
+@media(prefers-reduced-motion:no-preference){
+  .stage .ct-avatar{transition:transform .18s,box-shadow .18s}
+  .stage .seat:hover:enabled .ct-avatar{transform:translateY(-2px)}
+}
+@media(max-width:440px){main{padding-inline:4px}.stage .seat b{font-size:14px;line-height:18px;min-width:21px}}
+header .row{gap:3px}
+header button{min-height:40px;padding:5px 8px}
+header .tools{flex-wrap:nowrap}
+@media(max-width:405px){header strong{font-size:15px}header .tools button{font-size:13px;padding-inline:5px}}
+#break{max-width:390px;margin:auto;padding:clamp(16px,6vw,32px) 14px;text-align:center}
+#break h2{color:var(--gold);font-size:25px}
+#break output{display:block;font:600 clamp(30px,7vw,44px)/1.4 Georgia,serif;color:var(--jade);margin:9px 0}
+#break .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#break p{margin:8px 0;color:var(--soft);overflow-wrap:anywhere}
+#break .elapsed{color:var(--gold)}
+#break .actions button{padding-inline:5px}
+#break.embedded{min-height:320px}
+.stage .seat.actor .ct-avatar{box-shadow:0 0 0 2px #95e4ce,0 0 0 4px #163f47,0 0 18px #78e2a469}
+.stage .seat.actor small{color:#abf6dc}
+.stage .seat.pack .ct-avatar{box-shadow:0 0 0 2px #ef867e,0 0 0 4px #731e34,0 0 16px #f54b5b70}
+.stage .seat.pack small{color:#ffb0a2}
+.stage .seat.pack .ct-avatar::before{content:"狼";position:absolute;top:-4px;left:-5px;
+  background:#81253b;color:#fff1ce;font:700 12px/18px system-ui;border:1px solid #ffc8a4;width:18px;border-radius:50%}
+.stage .seat[aria-pressed=true]:enabled .ct-avatar{outline:2px solid #ffd383;outline-offset:3px}
+.stage .seat[aria-pressed=true]:enabled .ct-avatar:after{
+  content:"✓";position:absolute;right:-5px;bottom:-4px;border-radius:50%;color:#102834;background:#ffe1a2;
+  font:700 14px/19px system-ui;width:19px}
+.stage .seat.actor:disabled{opacity:1}
+.judge-lamp{background:#0a2430;border:1px solid #51727d;border-radius:10px;padding:6px;margin:7px 0;line-height:1.5}
+.judge-lamp b{font-weight:600;color:#98e6d2}
+.judge-lamp strong{display:block;color:var(--gold)}
+.judge-lamp .wolf{color:#ffb7ac}
+.stage-core .judge-lamp{font-size:13px}
+.stage-core .judge-lamp b,.stage-core .judge-lamp strong{overflow-wrap:anywhere}
+.stage-core .chosen{box-shadow:0 0 0 1px var(--gold) inset}
+.stage-core .pk-seat{font:700 26px/1.4 var(--serif);color:var(--gold)}
+.stage-core .actions:has([data-do="seconds"]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.stage-core [data-do="seconds"]{padding-inline:1px;font-size:13px}
+body.dim{background:#03090f;--paper:#cfdbde;--gold:#d7b988;--soft:#97adb6}
+body.dim #judge-app{filter:brightness(.74) saturate(.82)}
+body.dim .stage:after{animation:none;opacity:.1}
+body.dim button.primary{background:#dfc294}
+body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
+#eyes{background:#030910;display:grid;text-align:center;align-content:center;min-height:clamp(355px,67vh,700px)}
+#eyes h2{font-size:22px;color:#ddb97c}
+#eyes small{margin-top:5px}
+</style>
+<script id="club-seed" type="application/json">{}</script>
+<script id="club-presets" type="application/json">[
+{"size":8,"board":"预女猎","deck":{"狼人":2,"平民":3,"预言家":1,"女巫":1,"猎人":1},"night":["狼人","女巫","预言家","猎人验枪"],"explosions":1,"dualGuard":false},
+{"size":9,"board":"预女猎","deck":{"狼人":3,"平民":3,"预言家":1,"女巫":1,"猎人":1},"night":["狼人","女巫","预言家","猎人验枪"],"explosions":1,"dualGuard":false},
+{"size":10,"board":"预女猎","deck":{"狼人":3,"平民":4,"预言家":1,"女巫":1,"猎人":1},"night":["狼人","女巫","预言家","猎人验枪"],"explosions":1,"dualGuard":false},
+{"size":11,"board":"预女猎守","deck":{"狼人":3,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","狼人","女巫","预言家","猎人验枪"],"explosions":1,"dualGuard":false},
+{"size":12,"board":"预女猎守","deck":{"狼人":4,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false},
+{"size":9,"board":"机械狼通灵师","deck":{"狼人":2,"机械狼":1,"平民":3,"通灵师":1,"女巫":1,"猎人":1},"night":["普狼","机械狼","女巫","通灵师","猎人验枪","机械狼验枪"],"explosions":1,"dualGuard":false},
+{"size":10,"board":"机械狼通灵师","deck":{"狼人":2,"机械狼":1,"平民":4,"通灵师":1,"女巫":1,"猎人":1},"night":["普狼","机械狼","女巫","通灵师","猎人验枪","机械狼验枪"],"explosions":1,"dualGuard":false},
+{"size":11,"board":"机械狼通灵师","deck":{"狼人":3,"机械狼":1,"平民":3,"通灵师":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","普狼","机械狼","女巫","通灵师","猎人验枪","机械狼验枪"],"explosions":2,"dualGuard":true},
+{"size":12,"board":"机械狼通灵师","deck":{"狼人":3,"机械狼":1,"平民":4,"通灵师":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","普狼","机械狼","女巫","通灵师","猎人验枪","机械狼验枪"],"explosions":2,"dualGuard":false},
+{"size":8,"board":"预女守","deck":{"狼人":2,"平民":3,"预言家":1,"女巫":1,"守卫":1},"night":["守卫","狼人","女巫","预言家"],"explosions":1,"dualGuard":false},
+{"size":9,"board":"预女守","deck":{"狼人":3,"平民":3,"预言家":1,"女巫":1,"守卫":1},"night":["守卫","狼人","女巫","预言家"],"explosions":1,"dualGuard":false},
+{"size":10,"board":"预女守","deck":{"狼人":3,"平民":4,"预言家":1,"女巫":1,"守卫":1},"night":["守卫","狼人","女巫","预言家"],"explosions":1,"dualGuard":false},
+{"size":12,"board":"白狼王守卫","deck":{"狼人":3,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false},
+{"size":11,"board":"白狼王守卫","deck":{"狼人":2,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","狼人","女巫","预言家","猎人验枪"],"explosions":1,"dualGuard":false},
+{"size":12,"board":"白狼王守墓人","deck":{"狼人":3,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守墓人":1},"night":["狼人","女巫","预言家","守墓人","猎人验枪"],"explosions":2,"dualGuard":false}
+]</script>
+<!--CLUB_BRIDGE-->
+<!--CLUB_AUDIO-->
+</head>
+<body>
+<main id="judge-app">
+  <header>
+    <strong>☾　法官手记</strong>
+    <div class="row tools">
+      <button data-do="dim" class="text" id="dim" hidden>暗光</button>
+      <button data-do="break" id="pause" hidden>暂停</button>
+      <button data-do="undo" class="text" id="undo">撤销</button>
+      <button data-do="lock" id="lock">遮屏</button>
+    </div>
+  </header>
+  <div id="judge-audio"></div>
+  <small id="pause-tip" hidden>现场有人申请暂停时，请在法官台上方操作。</small>
+  <div id="notice" role="alert"></div>
+  <div id="eyes" hidden><h2>请闭眼，保持安静</h2><small>等候下一轮口令</small></div>
+  <div id="page"></div>
+  <footer><small id="saving" role="status"></small><button data-do="clear" class="text">清除本局</button></footer>
+</main>
+<section id="break" hidden aria-label="对局已暂停">
+  <h2>本局已暂停</h2>
+  <output id="break-clock" role="timer"></output>
+  <p id="break-tip" role="status"></p>
+  <div id="break-options">
+    <div class="actions" id="break-sizes"></div>
+    <button class="full" data-do="manualBreak">手动暂停 · 不计时</button>
+    <button class="full primary" data-do="resumeBreak" id="resume-break">恢复本局</button>
+  </div>
+  <button class="text full" data-do="foldBreak" id="fold-break" hidden>收起提示</button>
+</section>
+<div id="curtain" hidden>
+  <div>
+    <p class="eyebrow">硅基狼村 · 实体桌</p>
+    <h2>天黑，请闭眼。</h2>
+    <p class="muted" id="lock-note"></p>
+    <button data-do="unlock" class="primary" id="unlock">返回法官视角</button>
+    <button data-do="clear" class="text full">清除本局</button>
+  </div>
+</div>
+<div id="erase" hidden role="alertdialog" aria-modal="true" aria-labelledby="erase-title">
+  <div class="panel">
+    <h2 id="erase-title">清除本局草稿？</h2>
+    <p>本机的身份、行动与撤销记录都将被清除。请确认已保存需要的战报。</p>
+    <div class="actions">
+      <button data-do="cancelClear" id="cancel-erase">保留草稿</button>
+      <button data-do="confirmClear" class="warn">确认清除</button>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+(() => {
+  const $ = id => document.getElementById(id);
+  const presets = JSON.parse($("club-presets").textContent);
+  const sizes = [...new Set(presets.map(p => p.size))];
+  const mechBoard = "机械狼通灵师";
+  const boardsFor = size => presets.filter(p => p.size === size);
+  const isPackRole = role => role === "狼人" || role === "白狼王";
+  let seats, roles, preset, mechanical, dealRoles;
+  // Raw files and generated downloads share a catalogue. Never infer a new
+  // board from the number of seats or turn an unknown seed into a classic game.
+  const trial = () => Boolean(preset.deck.白狼王 || !preset.deck.猎人);
+  const predeal = () => Boolean(mechanical || preset.deck.白狼王);
+  function provision(size, board) {
+    const options = boardsFor(size);
+    preset = options.find(p => p.board === board) || options[0];
+    mechanical = preset.board === mechBoard;
+    seats = Array.from({length: size}, (_, i) => i + 1);
+    roles = preset.night.map(step => step === "普狼" ? "狼人" : step.replace(/验枪$/, ""));
+    // The white king is registered separately, but wakes with the pack.
+    dealRoles = [...new Set(roles)].flatMap(role =>
+      role === "狼人" && preset.deck.白狼王 ? [role, "白狼王"] : [role]);
+  }
+  const deck = () => preset.deck;
+  const label = i => i ? i + " 号" : "无人";
+  const pad = n => String(n).padStart(2, "0");
+  const seatList = list => list.map(n => n + "号").join("、") || "无人";
+  const escape = text => String(text).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[c]);
+  const validName = name => typeof name === "string" && /^[一-鿿㐀-䶿A-Za-z0-9_-]{1,16}$/u.test(name);
+  const validEvent = id => typeof id === "string" && /^[a-f0-9]{16}$/.test(id);
+  const seed = JSON.parse($("club-seed").textContent);
+  const avatarOf = name => Object.prototype.hasOwnProperty.call(seed.avatars || {}, name)
+    ? seed.avatars[name] : null;
+  const eventId = validEvent(seed.event_id) ? seed.event_id : "";
+  const fixedJudge = validName(seed.judge) ? seed.judge : "";
+  const lockedRoster = eventId && Array.isArray(seed.players) && sizes.includes(seed.players.length) &&
+    seed.players.every(validName) && new Set(seed.players).size === seed.players.length;
+  const size = lockedRoster ? seed.players.length : 12;
+  provision(size, seed.board);
+  // Old classic seeds without an explicit choice always had elections enabled.
+  const electionEnabled = seed.election === undefined ? !(mechanical || trial()) || size >= 10 : seed.election;
+  const digital = "roles" in seed || "round_id" in seed;
+  if (typeof electionEnabled !== "boolean" || (seed.board !== undefined && seed.board !== preset.board) ||
+      (!digital && "players" in seed && !lockedRoster)) {
+    $("judge-app").textContent = digital ? "电子牌信息不完整，请核对本场配置。" : "请核对活动名单与板型，重新下载本场助手。";
+    return;
+  }
+  if (digital) {
+    // A partial or malformed deal must not silently become an editable paper game.
+    const counts = deck();
+    if (!lockedRoster || !fixedJudge || seed.players.includes(fixedJudge) || !validEvent(seed.round_id) ||
+        !Array.isArray(seed.roles) || seed.roles.length !== seats.length ||
+        Object.entries(counts).some(([name, count]) => seed.roles.filter(r => r === name).length !== count)) {
+      $("judge-app").textContent = "电子牌信息不完整，请法官从本场活动重新打开助手。";
+      return;
+    }
+    document.title = "电子牌法官手记 · 硅基狼村";
+    $("erase").querySelector("p").textContent =
+      "清除本场暂存的行动和撤销记录，不会重新发牌。";
+  }
+  const attempt = validEvent(seed.attempt_id) ? seed.attempt_id : "";
+  const storageKey = digital ? null : (attempt ? "swv-judge-v2:" + attempt + ":" : "swv-judge-v1:") + (eventId || "local") + ":" + fixedJudge +
+    (lockedRoster ? ":" + [...seed.players].sort().join("|") + (electionEnabled ? "" : ":no-election") +
+      (mechanical ? ":mechanical" : trial() ? ":" + preset.board : "") : "");
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const button = (action, text, style = "", value = "", disabled = false) =>
+    '<button type="button" data-do="' + action + '" data-value="' + escape(value) +
+    '" class="' + style + '"' + (disabled ? " disabled" : "") + ">" + escape(text) + "</button>";
+  const row = (...items) => '<div class="actions">' + items.join("") + "</div>";
+  const heading = (title, note = "") => '<section><h2>' + escape(title) + "</h2>" +
+    (note ? '<p class="muted">' + escape(note) + "</p>" : "") + "</section>";
+  const panel = contents => '<div class="panel">' + contents + "</div>";
+  const caption = text => '<p class="muted">' + escape(text) + "</p>";
+  const next = (name = "确认，下一步") => button("next", name, "primary full");
+  const notice = text => { $("notice").textContent = text; };
+  const num = value => Number(value);
+  const VOID = -1;
+  let state;
+  let history = [];
+  // A remounted frame starts a new draft branch at the last saved revision.
+  const writer = digital ? Array.from(crypto.getRandomValues(new Uint8Array(12)),
+    n => n.toString(16).padStart(2, "0")).join("") : null;
+  let seq = 0, base = 0;
+  let persist = true;
+  let swap = 0;
+  let remaining = 90;
+  let until = 0;
+  let pause = null;
+  let dimNight = true;
+  let shadeTimer = 0;
+  let audioClosing = false;
+  let lastCue = "";
+  let dawn = false;
+  let breakIntro = 0;
+  const atNight = () => ["register","action"].includes(state.phase);
+  const cueMap = {守卫:"guard", 狼人:"wolf", 女巫:"witch", 预言家:"seer", 猎人:"hunter",
+                  机械狼:"mech", 通灵师:"medium", 守墓人:"grave"};
+  const newMachine = () => ({target:0, day:0, lastGuard:0, poisonSpent:false, pierced:false, checks:[]});
+  const gunCheck = () => mechanical && state.step === roles.length-1;
+
+  function fresh() {
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    const id = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+    return {
+      event_id: eventId || id, judge: fixedJudge || "法官", election: electionEnabled, board: preset.board,
+      names: seats.map(i => validName(seed.players?.[i-1]) ? seed.players[i-1] : pad(i) + "号"),
+      ...(digital ? {round_id: seed.round_id} : {}),
+      ...(mechanical ? {machine:newMachine()} : {}),
+      role: digital ? Object.fromEntries(seats.map(i => [i, seed.roles[i-1]])) : {},
+      phase: "setup", day: 1, dead: [], timeline: [], sheriff: 0, pending: [],
+      inspections: [],
+      save: true, poison: true, lastGuard: 0, night: {}, selected: [], votes: {}, target: 0,
+      skill: "", candidates: [], withdrawn: [], ballots: [], pk: false, reviewVoter: 0, winner: ""
+    };
+  }
+
+  function sameDeal(s) {
+    return digital ? s.round_id === seed.round_id && s.phase !== "register" &&
+      s.role && !Array.isArray(s.role) && Object.keys(s.role).length === seats.length &&
+      seats.every(i => s.names[i-1] === seed.players[i-1] && s.role[i] === seed.roles[i-1]) :
+      s.round_id === undefined;
+  }
+
+  // Digital drafts never touch device storage. A clear is a versioned tombstone
+  // so a delayed message cannot resurrect an old hand.
+  function syncDraft(value) {
+    try {
+      window.clubDraft({round_id: seed.round_id, seq: ++seq, writer, base, state: value});
+      $("saving").textContent = value ? "同步至本场 · 服务重启后失效" : "已提交清除请求，电子牌不变";
+      $("saving").className = "";
+      return true;
+    } catch {
+      $("saving").textContent = "同步失败，请保持页面打开并检查网络";
+      $("saving").className = "red";
+      return false;
+    }
+  }
+
+  function save() {
+    // Old generic assistants must reject a trial draft rather than resume
+    // its action index against the classic script for the same seat count.
+    const version = trial() ? 2 : 1;
+    if (digital) return syncDraft({version, state, history});
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({version, state, history, ...(pause ? {pause} : {})}));
+      persist = true;
+    } catch {
+      persist = false;
+    }
+    $("saving").textContent = persist ? "本机自动保存 · 隐私手记" : "本机存储不可用，请保持页面打开";
+    $("saving").className = persist ? "" : "red";
+  }
+
+  function validMachine(s, seatOrEmpty) {
+    const m = s.machine, n = s.night;
+    if (!mechanical) return m === undefined && !["pierce","shield","toxin","usedSkill","inherited"].some(k => k in n);
+    if (!deck().守卫 && (s.lastGuard || n.guard !== undefined || n.shield !== undefined)) return false;
+    if (s.reelect && (preset.explosions !== 2 || s.election === false)) return false;
+    if (!m || s.phase === "register" || !seatOrEmpty(m.target) || !seatOrEmpty(m.lastGuard) ||
+        (s.phase === "action" && !Number.isInteger(s.step)) ||
+        !Number.isInteger(m.day) || m.day < 0 || m.day > s.day || !!m.day !== !!m.target ||
+        ![m.poisonSpent, m.pierced].every(v => typeof v === "boolean") ||
+        ![n.pierce,n.shield,n.toxin].every(i => i === undefined || seatOrEmpty(i)) ||
+        ![n.usedSkill,n.inherited].every(v => v === undefined || typeof v === "boolean") ||
+        !Array.isArray(s.inspections) || Object.keys(s.role).some(k => String(Number(k)) !== k)) return false;
+    const cards = Object.values(s.role), partial = !digital && ["setup","deal"].includes(s.phase);
+    if (partial && (m.target || s.day !== 1) || s.phase === "deal" &&
+        (digital || !Number.isInteger(s.step) || s.step < 0 || s.step >= roles.length-1)) return false;
+    if (Object.entries(deck()).some(([role,count]) => {
+      const assigned = cards.filter(r => r === role).length;
+      const dealt = s.phase === "deal" && roles.slice(0,s.step).includes(role);
+      return assigned !== (partial && !dealt ? 0 : count);
+    })) return false;
+    const learned = s.role[m.target];
+    if ((m.target && (!learned || learned === "机械狼")) ||
+        (n.inherited && (n.kill === undefined || seats.some(i => s.role[i] === "狼人" && !s.dead.includes(i)))) ||
+        (m.day === s.day && (m.pierced || m.poisonSpent || m.lastGuard || n.shield !== undefined)) ||
+        (n.toxin && !m.poisonSpent) ||
+        ((m.poisonSpent || n.toxin) && learned !== "女巫") ||
+        ((m.pierced || n.pierce) && learned !== "狼人") ||
+        (n.pierce && (!m.pierced || !n.inherited || !n.kill || n.pierce === n.kill)) ||
+        ((m.lastGuard || n.shield) && learned !== "守卫") ||
+        (s.phase === "mechShot" && learned !== "猎人") ||
+        (n.save && ![n.kill,n.pierce].includes(n.save))) return false;
+    return Array.isArray(m.checks) && (!m.checks.length || learned === "通灵师") &&
+      m.checks.every(check => check.day > m.day) &&
+      [...m.checks,...(s.inspections || [])].every(check => Number.isInteger(check.day) &&
+        check.day > 0 && check.day <= s.day && seats.includes(check.seat) &&
+        Object.hasOwn(deck(),check.role));
+  }
+
+  function validBoard(s) {
+    if ((s.board === undefined ? trial() : s.board !== preset.board) ||
+        (s.chooseBoard !== undefined && (lockedRoster || s.phase !== "setup" ||
+          !presets.some(p => p.board === s.chooseBoard))) ||
+        (!deck().猎人 && (s.phase === "shot" || s.pending.includes("shot"))) ||
+        (s.phase === "take" ? !canTake(s) : s.take !== undefined)) return false;
+    if (!trial()) return true;
+    if (s.machine || (["register","action"].includes(s.phase) && !Number.isInteger(s.step)) ||
+        (s.reelect && (preset.explosions !== 2 || s.election === false)) ||
+        (!deck().守卫 && (s.lastGuard || s.night.guard !== undefined)) ||
+        (s.exile !== undefined && (!deck().守墓人 || !s.exile || !s.dead.includes(s.exile.seat) ||
+          !Number.isInteger(s.exile.day) || s.exile.day < 1 ||
+          ![s.day-1, s.day].includes(s.exile.day)))) return false;
+    if (s.phase === "explode" && (s.selected.length > 1 ||
+        s.selected.some(i => !isPackRole(s.role[i]) ||
+          (s.raceBoom ? !electorate(s).includes(i) : s.dead.includes(i))))) return false;
+    const initial = !digital && s.day === 1;
+    if (s.phase === "deal" && (!initial || !predeal() || !Number.isInteger(s.step) ||
+          s.step < 0 || s.step >= dealRoles.length) ||
+        s.phase === "register" && (!initial || predeal()) ||
+        s.phase === "setup" && s.day !== 1) return false;
+    const staged = initial && !predeal() && ["register","action"].includes(s.phase);
+    const partial = staged || !digital && ["setup","deal"].includes(s.phase);
+    const assigned = s.phase === "deal" ? dealRoles.slice(0,s.step) :
+      staged ? roles.slice(0,s.step + Number(s.phase === "action")) : [];
+    return Object.keys(s.role).every(k => String(Number(k)) === k) &&
+      Object.entries(deck()).every(([role,count]) =>
+        Object.values(s.role).filter(r => r === role).length ===
+          (partial && !assigned.includes(role) ? 0 : count));
+  }
+
+  function restore(snapshot) {
+    try {
+      let draft;
+      if (digital) {
+        if (!snapshot) return;
+        if (snapshot.round_id !== seed.round_id || !Number.isSafeInteger(snapshot.seq) || snapshot.seq < 1)
+          throw Error("wrong round");
+        base = seq = snapshot.seq;
+        if (snapshot.state === null) return;
+        draft = snapshot.state;
+      } else {
+        const raw = localStorage.getItem(storageKey);
+        if (!raw) return;
+        draft = JSON.parse(raw);
+      }
+      if (!lockedRoster && sizes.includes(draft?.state?.names?.length))
+        provision(draft.state.names.length, draft.state.board ?? (draft.state.machine ? mechBoard : undefined));
+      const seatArray = a => Array.isArray(a) && a.length <= seats.length && a.every(i => seats.includes(i));
+      const seatOrEmpty = i => i === 0 || seats.includes(i);
+      const valid = s => s && (!eventId || s.event_id === eventId) && (!fixedJudge || s.judge === fixedJudge) &&
+        Array.isArray(s.names) && s.names.length === seats.length && s.names.every(n => typeof n === "string") &&
+        (s.election === undefined || typeof s.election === "boolean") &&
+        (s.election ?? true) === (lockedRoster ? electionEnabled : draft.state.election ?? true) &&
+        (s.election !== false || (!s.sheriff && s.phase !== "election" &&
+         s.phase !== "badge" && !(s.phase === "ballot" && s.poll === "election"))) &&
+        (!lockedRoster || seed.players.every(n => s.names.includes(n))) && sameDeal(s) &&
+        [s.sheriff,s.target].every(seatOrEmpty) &&
+        Number.isSafeInteger(s.day) && s.day >= 1 && typeof s.event_id === "string" &&
+        typeof s.judge === "string" && (s.phase === "setup" || (validName(s.judge) &&
+          validEvent(s.event_id) && s.names.every(validName) && new Set([...s.names,s.judge]).size === seats.length+1)) &&
+        (!["action","register"].includes(s.phase) || roles.includes(roles[s.step])) &&
+        [s.dead,s.selected,s.candidates,s.withdrawn,s.ballots].every(seatArray) &&
+        s.night && (s.night.victims === undefined || seatArray(s.night.victims)) &&
+        (!["morning","election"].includes(s.phase) || Array.isArray(s.night.victims)) &&
+        (s.phase !== "explode" || !s.raceBoom || Array.isArray(s.night.victims)) &&
+        [s.night.kill,s.night.guard,s.night.save,s.night.poison].every(i => i === undefined || seatOrEmpty(i)) &&
+        s.role && Object.entries(s.role).every(([seat,role]) => seats.includes(Number(seat)) &&
+          Object.hasOwn(deck(),role)) &&
+        s.votes && typeof s.votes === "object" && !Array.isArray(s.votes) &&
+        Object.values(s.votes).every(i => i === VOID || seatOrEmpty(i)) &&
+        (s.phase === "ballot" ? validBallot(s) : s.reviewVoter === undefined || s.reviewVoter === 0) &&
+        (s.phase !== "runoffWords" || (s.pk && s.poll === "vote" && validBallot(s) &&
+          !Object.keys(s.votes).length && !s.target && Number.isInteger(s.speechIndex) &&
+          s.speechIndex >= 0 && s.speechIndex < s.targets.length)) &&
+        Array.isArray(s.timeline) && s.timeline.every(item => typeof item === "string") &&
+        (s.inspections === undefined || Array.isArray(s.inspections) && s.inspections.every(check =>
+          Number.isSafeInteger(check.day) && check.day > 0 && check.day <= s.day && seats.includes(check.seat))) &&
+        validMachine(s, seatOrEmpty) &&
+        Array.isArray(s.pending) && s.pending.every(action => ["badge","shot","firstWords"].includes(action) ||
+          (mechanical && action === "mechShot" && s.role[s.machine.target] === "猎人")) &&
+        (!["shot","mechShot","badge","firstWords"].includes(s.phase) || ["night","discussion"].includes(s.after)) &&
+        validBoard(s) &&
+        [s.exploded, s.lastWolf].every(i => i === undefined || (seats.includes(i) && isPackRole(s.role[i]))) &&
+        (s.phase !== "wolfWords" || (s.exploded && Array.isArray(s.night.victims))) &&
+        (s.phase !== "firstWords" || (s.day === 1 && Array.isArray(s.night.victims))) &&
+        (s.phase !== "report" || ["好人","狼人"].includes(s.winner)) &&
+        (["setup", "register", "action", "election", "morning", "shot", "badge", "discussion",
+         "record", "ballot", "runoffWords", "verdict", "explode", "wolfWords", "firstWords", "end", "report"].includes(s.phase) ||
+          (predeal() && s.phase === "deal") || (mechanical && s.phase === "mechShot") ||
+          (deck().白狼王 && s.phase === "take"));
+      if (draft.version !== (trial() ? 2 : 1) || !valid(draft.state) || !Array.isArray(draft.history) ||
+          !draft.history.every(valid)) throw Error("invalid draft");
+      state = draft.state;
+      history = draft.history;
+      mask(digital ? "已恢复本场手记，请核对进度。" : "已找到本机草稿，恢复后请核对进度。", "继续本局");
+      if (!digital && draft.pause && Number.isSafeInteger(draft.pause.due) && draft.pause.due >= 0 &&
+          typeof draft.pause.running === "boolean" && Number.isSafeInteger(draft.pause.left) &&
+          draft.pause.left >= 0 && draft.pause.left <= 120000) {
+        pause = {left:draft.pause.left,running:draft.pause.running,due:draft.pause.due,locked:true};
+        showBreak();
+      }
+    } catch {
+      provision(size, seed.board);
+      notice(digital ? "无法读取草稿，请核对本场发牌信息。" : "无法读取草稿，开始前请核对浏览器存储设置。");
+    }
+  }
+
+  function publishCue() {
+    // Always follow the public script, even for a dead or incapacitated actor.
+    // Never forward a seat, a target, a skill, a timer or a private night result.
+    const phase = dawn ? "dawn" : atNight() ? gunCheck() ? "mechCheck" : cueMap[stageRole()] : "idle";
+    const paused = Boolean(pause || !$("curtain").hidden || document.hidden);
+    const breakPhase = pause ? pause.closing ? "resuming" :
+      pause.due && pause.due <= Date.now() ? "overdue" :
+      Date.now() < breakIntro ? "closing" : "rest" : "live";
+    const signature = phase + ":" + paused + ":" + breakPhase;
+    if (signature === lastCue) return;
+    if (!paused && phase !== "idle" && phase !== lastCue.split(":")[0]) closeEyes();
+    lastCue = signature;
+    window.dispatchEvent(new CustomEvent("club-cue", {detail:{phase, paused, breakPhase, mechanical}}));
+  }
+
+  function shade() {
+    const covered = audioClosing || Boolean(shadeTimer);
+    $("eyes").hidden = !covered;
+    $("page").hidden = covered;
+    $("undo").disabled = covered || !history.length || state.phase === "report" || Boolean(state.reviewVoter);
+  }
+
+  $("judge-audio").onEyeLock = locked => {
+    audioClosing = locked;
+    shade();
+  };
+
+  function closeEyes() {
+    clearTimeout(shadeTimer);
+    // A manual table still gets three seconds even without any audio.
+    shadeTimer = setTimeout(() => {
+      shadeTimer = 0;
+      shade();
+    }, 3000);
+    shade();
+  }
+
+  function mask(text = "身份与行动记录已隐藏", title = "返回法官视角") {
+    if (pause) {
+      pause.locked = true;
+      return;
+    }
+    $("erase").hidden = true;
+    $("curtain").classList.toggle("embedded", window.self !== window.top);
+    $("lock-note").textContent = text;
+    $("unlock").textContent = title;
+    $("curtain").hidden = false;
+    $("judge-app").hidden = true;
+    publishCue();
+    $("unlock").focus({preventScroll:true});
+  }
+
+  function act(operation) {
+    const before = clone(state);
+    dawn = false;
+    operation();
+    dawn = before.phase === "action" && !atNight();
+    history.push(before);
+    if (history.length > 36) history.shift();
+    save();
+    draw();
+    window.scrollTo(0, 0);
+  }
+
+  function go(phase) {
+    if (phase !== "take") delete state.take;
+    state.phase = phase;
+    if (phase !== "runoffWords") delete state.speechIndex;
+    state.reviewVoter = 0;
+    state.selected = [];
+    state.target = 0;
+    state.skill = "";
+    until = 0;
+    remaining = 90;
+  }
+
+  function log(text) {
+    const prefix = "第" + state.day + (["action","register"].includes(state.phase) ? "夜 · " : "天 · ");
+    // A 12-way split vote can exceed the archive limit. Split on code points.
+    const chars = Array.from(text);
+    while (chars.length) {
+      state.timeline.push(prefix + chars.splice(0,120-prefix.length).join(""));
+    }
+  }
+
+  function choices(allowed, picked = state.selected, detail = () => "", action = "seat", beforeAnnouncement = false) {
+    const left = Math.ceil(seats.length/2);
+    const role = state.phase === "action" ? stageRole() : "";
+    const actors = role === "狼人" ? pack() : role ? [byRole(role)] : [];
+    return '<div class="stage' + (["register","action"].includes(state.phase) ? " night" : "") +
+      '" style="--tracks:' + 2*left + '">' + seats.map(i => {
+      // Number seats up the right side, using half a row of inset on odd boards.
+      const row = i <= left ? i*2-1 : (seats.length-i)*2+1 + seats.length%2;
+      const position = "grid-column:" + (i <= left ? 1 : 3) + ";grid-row:" + row + " / span 2";
+      const dead = state.dead.includes(i) && !(beforeAnnouncement && state.night.victims.includes(i));
+      const actor = actors.includes(i) && (!dead || i === state.lastWolf);
+      const badge = role === "狼人" && actor ? " pack" : actor ? " actor" : "";
+      const status = actor ? (role === "狼人" ? i === state.lastWolf ? "末刀" : "狼队" : "行动中") :
+        dead ? "出局" : detail(i);
+      return '<button type="button" style="' + position + '" class="seat' + (dead ? " dead" : "") + badge + '" data-do="' + action +
+        '" data-value="' + i + '" aria-pressed="' + picked.includes(i) + '"' +
+        (allowed.includes(i) ? "" : " disabled") + '><div class="ct-avatar" data-n="' + i + '"><b>' + pad(i) + "</b></div>" +
+        (i === state.sheriff ? "<em>警</em>" : "") + "<span>" + escape(state.names[i-1]) +
+        "</span>" + (status ? "<small>" + escape(status) + "</small>" : "") + "</button>";
+    }).join("") + "</div>";
+  }
+
+  function setup() {
+    const count = seats.length;
+    const options = boardsFor(count);
+    const pending = state.chooseBoard;
+    const differences = {
+      预女猎:"猎人可开枪", 预女猎守:"猎人开枪，守卫守人", 机械狼通灵师:"机械狼学习技能",
+      预女守:"守卫替代猎人", 白狼王守卫:"白狼王可自爆带人", 白狼王守墓人:"守墓人确认放逐阵营"
+    };
+    const hasBadge = state.election !== false;
+    const board = count + " 人 · " + (pending ? "待选板子" : preset.board + (trial() ? " · 试玩" : "")) + " · " + (hasBadge ? "竞选警长" : "无警长");
+    const controls = lockedRoster ? "" :
+      '<div class="row between band"><label>玩家人数<select data-config="size">' +
+      sizes.map(n => '<option value="' + n + '"' + (n === count ? " selected" : "") + '>' + n + ' 人</option>').join("") +
+      '</select></label><label>警长竞选<select data-config="election"><option value="auto"' +
+      (!state.fixedElection ? " selected" : "") + '>随人数</option><option value="yes"' +
+      (state.fixedElection && hasBadge ? " selected" : "") + '>开启</option><option value="no"' +
+      (state.fixedElection && !hasBadge ? " selected" : "") + '>关闭</option></select></label></div>' +
+      (options.length > 1 || pending ? '<label>板子<select data-config="board">' +
+        (pending ? '<option value="" disabled selected>请重新选择</option>' : "") +
+        options.map(p => '<option value="' + escape(p.board) + '"' + (!pending && p === preset ? ' selected' : '') +
+          '>' + escape(p.board) + ' · ' + escape(differences[p.board]) + '</option>').join("") +
+        '</select></label>' : "") +
+      (pending ? caption(pending + "与当前人数不符，请重新选择板子。") : "");
+    if (pending) return heading("选择 " + count + " 人玩法") + controls;
+    const guard = deck().守卫;
+    const special = preset.dualGuard ? "守卫双边 · 神、民各计守卫，守卫存活时狼方不能屠边。" : "";
+    const rules = '<details><summary>活动编号与规则</summary><label>活动编号<input data-field="event_id" maxlength="16" value="' +
+      escape(state.event_id) + '"' + (eventId ? " readonly" : "") + "></label>" +
+      (mechanical ? caption(deck().狼人 + " 普狼、1 机械狼、" + deck().平民 + " 民，通灵师、女巫、猎人" +
+        (guard ? "、守卫" : "") + "各一位。狼人屠边，机械狼单独行动，不能自爆。") +
+        caption("每夜依次叫" + preset.night.join("、") + "。即使无技能或已出局，也按相同顺序主持。") +
+        caption("通灵师如何验机械狼？未学报机械狼，已学报学习身份，当晚先学再验。学猎人当夜有枪，中毒禁枪，其余技能次夜开始。") +
+        caption("什么时候接刀？普狼全部出局后接刀。最后一只普狼自爆，仍有当夜末刀。学普狼可再选另一人用一次破盾刀，解药可救。") +
+        caption((guard ? "学守卫每晚可守，可挡毒不反弹，不能连守。普通刀同守同救仍出局。" : "") +
+          "学女巫有一瓶毒，学通灵师每晚查验，学平民无技能。") :
+      caption(Object.entries(deck()).map(([role,n]) => n + " " + role).join("、") + "。狼人屠边，解药仅首夜可自救。" +
+        (guard ? "守卫可自守、空守，不能连守，不挡毒，同守同救出局。" : "") +
+        (deck().猎人 ? "猎人中毒禁枪。" : "")) +
+      caption("每夜依次叫" + preset.night.join("、") + "，出局后仍保持口令与停顿。") +
+      (deck().白狼王 ? caption("白狼王与狼人相认。竞选只能普通自爆，公布死讯后可在讨论或放逐 PK 发言时自爆带人。") : "") +
+      (deck().守墓人 ? caption("守墓人只得知昨日被投票放逐者的阵营，首夜或无人放逐时无结果。") : "")) +
+      (hasBadge ? caption("全员上警或无人上警流警，一人上警直接当选。" +
+        (preset.explosions === 2 ? "双爆" : "单爆") + "吞警徽。") : "") +
+      "</details>";
+    const startNight = (special ? caption(special) : "") + row(button("start", predeal() && !digital ? "按座号私下登记底牌" : "天黑请闭眼 · 开始首夜", "primary"));
+    if (lockedRoster && fixedJudge) {
+      const order = digital ? choices([], []) : choices(seats, [swap], () => "", "swap");
+      return heading(digital ? "电子牌已发出" : "核对座次", board + "　法官 · " + state.judge) +
+        order + caption(digital ? "座次和身份已锁定，按口令主持。" :
+          swap ? "已选 " + swap + " 号，再点一个头像交换。" : predeal() ?
+            "点两个头像换座。请法官按座号私下登记底牌，发好牌后再开始首夜。" : "点两个头像换座，核对后发实体牌。") +
+        startNight + caption(digital ? "只开一个法官页面，重启后草稿失效。" : "本机草稿含身份，导出后请清除。") +
+        '<details><summary>核对完整名单</summary><label>本局法官<input readonly data-field="judge" value="' +
+        escape(state.judge) + '"></label>' + seats.map(i => '<label>' + i +
+          ' 号<input readonly data-player="' + i + '" value="' + escape(state.names[i-1]) + '"></label>').join("") +
+        "</details>" + rules;
+    }
+    const intro = "<h1>今晚，谁在场？</h1><p>" + (predeal() ?
+      "先按座次私下登记全部底牌，再发纸牌。" : "核对座次，发好纸牌。首夜睁眼时再登记身份。") + "</p>";
+    const guidance =
+      lockedRoster ? "名单已锁定，可交换座位。换人请先在「约局」重新开放报名，再由法官锁定新名单。" :
+      "可直接改名补位。使用 1–16 个汉字、字母、数字、下划线或短横线，法官与玩家昵称均需唯一。";
+    return '<div class="banner"><div class="eyebrow">' + board + '</div>' + intro + "</div>" + controls +
+      '<label>本局法官<input value="' + escape(state.judge) + '" data-field="judge" maxlength="16"' +
+      (fixedJudge ? " readonly" : "") + "></label>" +
+      '<div class="row between band"><h2>按座次入座</h2><span class="gold" id="swap-label">' +
+      (swap ? "再点一个座号交换" : "点两个座号交换") + "</span></div>" +
+      '<div class="slots">' + seats.map(i =>
+        '<div class="slot' + (swap === i ? " chosen" : "") + '">' +
+        button("swap", pad(i), "", i) +
+        '<input ' + (lockedRoster ? "readonly " : "") + 'aria-label="' + i + '号昵称" data-player="' + i +
+        '" value="' + escape(state.names[i-1]) + '" maxlength="16" autocomplete="off"></div>'
+      ).join("") + "</div>" +
+      caption(guidance) + rules + startNight +
+      caption("离线版支持 " + presets.length + " 种人数与阵容组合。缺少所需玩法时，请重新下载。") +
+      caption("本机草稿含身份。共用手机时请在结算、导出后清除本局。");
+  }
+
+  const living = () => seats.filter(i => !state.dead.includes(i));
+  const byRole = role => seats.find(i => state.role[i] === role);
+  const numberOf = role => living().filter(i => role === "狼人" ? camp(i) === "狼人" : state.role[i] === role).length;
+  const camp = i => isPackRole(state.role[i]) || state.role[i] === "机械狼" ? "狼人" : "好人";
+  const stageRole = () => (state.phase === "deal" ? dealRoles : roles)[state.step];
+  function edges() {
+    const wolves = numberOf("狼人"), civilians = numberOf("平民");
+    // Only the actual guard can count on both sides. A learner stays a wolf.
+    const dual = preset.dualGuard && numberOf("守卫");
+    return {wolves, gods:living().length - wolves - civilians, villagers:civilians + Number(dual)};
+  }
+  const hint = () => {
+    const {wolves, gods, villagers} = edges();
+    if (!wolves) return "好人";
+    return !villagers || !gods ? "狼人" : "";
+  };
+
+  function frame() {
+    const isNight = ["register","action"].includes(state.phase);
+    const beforeAnnouncement = state.phase === "election" || state.phase === "wolfWords" ||
+      (state.phase === "ballot" && state.poll === "election") || (state.phase === "explode" && state.raceBoom);
+    const count = beforeAnnouncement ? electorate(state).length : living().length;
+    return '<div class="row between band"><strong class="gold">第 ' + state.day +
+      (isNight ? " 夜" : " 天") + '</strong><small>' + count + " 人在场　" +
+      (state.sheriff ? state.sheriff + " 号警长" : "无警长") + "</small></div>";
+  }
+
+  function nightStep(index) {
+    state.step = index;
+    if (index >= roles.length) {
+      if (state.day === 1) {
+        for (const i of seats) state.role[i] ||= "平民";
+      }
+      const {guard,kill,save,poison,shield,pierce,toxin} = state.night;
+      state.lastGuard = guard;
+      const victims = [];
+      if (kill && (guard === kill || shield === kill) === (save === kill)) victims.push(kill);
+      if (pierce && save !== pierce) victims.push(pierce);
+      for (const i of [poison,toxin]) if (i && poisoned(i) && !victims.includes(i)) victims.push(i);
+      if (mechanical) victims.sort((a,b) => a-b);
+      state.night.victims = victims;
+      state.dead.push(...victims);
+      for (const i of victims) if (!poisoned(i)) queueGun(i);
+      if (victims.includes(state.sheriff)) state.pending.push("badge");
+      if (state.election !== false && (state.day === 1 || state.reelect) && !hint()) {
+        state.candidates = [];
+        state.withdrawn = [];
+        go("election");
+      } else announce();
+      return;
+    }
+    go(!digital && !predeal() && state.day === 1 ? "register" : "action");
+  }
+
+  function register() {
+    const role = stageRole();
+    const need = deck()[role];
+    return (predeal() ? heading("私下登记 · " + role, "仅法官可见。按发牌顺序核对，剩余 " + deck().平民 + " 席自动记为平民。") :
+        heading(role + "请睁眼", "请举手示意身份，法官登记座位。")) +
+      '<div class="row between"><strong>登记' + role + "</strong><span class='gold'>" + state.selected.length +
+      " / " + need + "</span></div>" +
+      (state.selected.length ? caption("已选 " + seatList(state.selected)) : "") +
+      choices(seats.filter(i => !state.role[i]), state.selected, i => state.role[i] ? "已登记" : "") +
+      button("identify", predeal() && state.step === dealRoles.length-1 ? "确认发牌，开始首夜" : "确认身份",
+        "primary full", "", state.selected.length !== need);
+  }
+
+  function poisoned(i) {
+    const n = state.night;
+    return i && i !== n.shield && [n.poison,n.toxin].includes(i);
+  }
+
+  function learned() {
+    return state.machine && state.role[state.machine.target];
+  }
+
+  function inspected(i) {
+    return state.role[i] === "机械狼" && learned() ? learned() : state.role[i];
+  }
+
+  function queueGun(i) {
+    const gun = i === byRole("猎人") ? "shot" :
+      i === byRole("机械狼") && learned() === "猎人" ? "mechShot" : "";
+    if (!gun) return;
+    const after = state.pending.findIndex(a => a !== "shot" && a !== "mechShot");
+    if ((mechanical || deck().白狼王) && after >= 0) state.pending.splice(after,0,gun);
+    else state.pending.push(gun);
+  }
+
+  function machineStep() {
+    const m = state.machine, n = state.night;
+    // Even an empty pack attack is recorded as zero. Only an absent pack
+    // (including its final explosion turn) leaves this choice unsubmitted.
+    if (n.kill === undefined) return "knife";
+    if (!n.usedSkill) {
+      if (!m.target) return "learn";
+      if (m.day < state.day) {
+        if (learned() === "守卫") return "shield";
+        if (learned() === "女巫" && !m.poisonSpent) return "toxin";
+        if (learned() === "通灵师") return "check";
+      }
+    }
+    if (n.inherited && n.kill && learned() === "狼人" && m.day < state.day && !m.pierced) return "pierce";
+    return "wait";
+  }
+
+  function machinePanel(title, actor) {
+    const m = state.machine, n = state.night, selected = state.selected[0], step = machineStep();
+    const status = (learned() ? "已学习" + learned() : "尚未学习") +
+      (n.kill === undefined || n.inherited ? " · 已接刀" : " · 未接刀");
+    if (gunCheck()) {
+      const gun = learned() !== "猎人" ? "无枪，照常保留口令。" : poisoned(actor) ? "中毒，禁止开枪" : "枪可用";
+      return title + panel(gun) + next("天亮，请睁眼");
+    }
+    const tip = {
+      learn:"整局限学一次。确认后告知具体身份，猎人当夜生效，其他技能次夜起可用。",
+      shield:"可自守，不能连守。可挡狼刀和女巫毒药，不反弹。昨守 " + label(m.lastGuard),
+      toxin:"一瓶毒药，不告知狼刀。若保留可在以后使用。",
+      check:"查验一名其他玩家的具体身份。",
+      knife:"选择普通刀口。若有破盾刀，确认后可另选一人。",
+      pierce:"普通刀口 " + label(n.kill) + "。可额外刀另一人，穿盾但可用解药。整局一次。",
+      wait:"本夜没有其他操作，照常保留口令。"
+    };
+    const verb = {learn:"学习",shield:"守护",toxin:"毒杀",check:"查验",knife:"落刀",pierce:"破盾刀"};
+    const skip = {learn:"暂不学习",shield:"空守",toxin:"保留毒药",knife:"空刀",pierce:"保留破盾刀",wait:"继续"};
+    const pool = living().filter(i => step === "shield" ? i !== m.lastGuard :
+      step === "pierce" ? i !== n.kill : step === "knife" || i !== actor);
+    const result = selected && ["learn","check"].includes(step) ?
+      panel(label(selected) + " · " + escape(state.role[selected]) + "（确认后示意）") : "";
+    return title + caption(status) + panel(escape(tip[step])) +
+      (step === "check" && m.checks.length ? caption("机械狼已验 · " + m.checks.map(check =>
+        "第" + check.day + "夜 " + label(check.seat) + " " + check.role).join("、")) : "") +
+      (step !== "wait" ? choices(pool) : "") + result +
+      button("next",selected ? verb[step] + " " + label(selected) : skip[step] || "请选择查验目标",
+        "primary full","",step === "check" && !selected);
+  }
+
+  function commitMachine(target) {
+    const m = state.machine, n = state.night, step = machineStep();
+    if (step === "learn" && target) {
+      m.target = target;
+      m.day = state.day;
+      log("机械狼学习 " + label(target) + " · " + learned());
+    } else if (step === "shield") {
+      n.shield = m.lastGuard = target;
+      log(target ? "机械狼守护 " + label(target) : "机械狼空守");
+    } else if (step === "toxin" && target) {
+      n.toxin = target;
+      m.poisonSpent = true;
+      log("机械狼毒杀 " + label(target));
+    } else if (step === "check") {
+      m.checks.push({day:state.day,seat:target,role:state.role[target]});
+      log("机械狼查验 " + label(target) + " · " + state.role[target]);
+    } else if (step === "knife") {
+      n.kill = target;
+      n.inherited = true;
+      log(target ? "机械狼落刀 " + label(target) : "机械狼空刀");
+    } else if (step === "pierce" && target) {
+      n.pierce = target;
+      m.pierced = true;
+      log("机械狼破盾刀 " + label(target));
+    }
+    n.usedSkill = step !== "knife";
+    if (step !== "pierce" && machineStep() !== "wait") {
+      go("action");
+      return;
+    }
+    nightStep(state.step+1);
+  }
+
+  function rescueTargets() {
+    if (!state.save) return [];
+    return [state.night.kill,state.night.pierce].filter(i =>
+      i && (i !== byRole("女巫") || state.day === 1)).sort((a,b) => a-b);
+  }
+
+  function action() {
+    const role = stageRole();
+    const {kill} = state.night;
+    const savable = role === "女巫" ? rescueTargets() : [];
+    const actor = byRole(role);
+    const selected = state.selected[0];
+    const eligible = role === "狼人" ? pack().length > 0 : living().includes(actor);
+    const actors = eligible ? (role === "狼人" ? pack() : [actor]) : [];
+    const title = heading(role + "请睁眼") +
+      (actors.length ? '<div class="judge-lamp"><b>' +
+        (role === "狼人" ? "狼队 " + pack().length + " 人 · " : "行动席 · ") + seatList(actors) +
+        "</b></div>" : "");
+    if (!eligible) return title + panel("保持原有口令与停顿，避免暴露身份。") + next("继续");
+    if (role === "机械狼") return machinePanel(title, actor);
+    let pool = living();
+    let tip = "", controls = "", labelText = "确认行动";
+    if (role === "守卫") {
+      tip = (state.lastGuard ? "上夜守了 " + label(state.lastGuard) + "，本夜不能连守。" : "上一夜空守，可守自己。");
+      pool = pool.filter(i => i !== state.lastGuard);
+      labelText = selected ? "守护 " + label(selected) : "空守";
+    }
+    if (role === "狼人") {
+      tip = (state.lastWolf ? label(state.lastWolf) + "自爆后可参与本夜最后一次落刀。" : "") +
+        "请统一今晚的刀口。可选择自刀或空刀。";
+      labelText = selected ? "落刀 " + label(selected) : "空刀";
+    }
+    if (role === "女巫") {
+      const knife = !state.save ? "解药已用，隐藏刀口" : savable.length ? "刀口 " + seatList(savable) :
+        "今晚没有可救的目标，仅首夜可自救";
+      tip = knife + "。解药" + (state.save ? "可用" : "已用") + "，毒药" + (state.poison ? "可用" : "已用") + "。每晚最多用一种。";
+      controls = row(button("drug","不用药",state.skill ? "" : "chosen",""),
+        button("drug","用解药",state.skill === "save" ? "chosen" : "","save",!state.save || !savable.length),
+        button("drug","用毒药",state.skill === "poison" ? "chosen" : "","poison",!state.poison));
+      const saveSeat = savable.length === 1 ? savable[0] : selected;
+      if (state.skill === "save" && saveSeat && saveSeat === kill && [state.night.guard,state.night.shield].includes(kill))
+        controls += caption("同守同救，刀口仍会出局。");
+      pool = state.skill === "poison" ? pool.filter(i => i !== actor) :
+        state.skill === "save" && savable.length > 1 ? savable : [];
+      labelText = state.skill === "save" ? saveSeat ? "解救 " + label(saveSeat) : "请选择解救目标" :
+        state.skill === "poison" ? "确认毒药目标" : "确认不用药";
+    }
+    if (role === "通灵师") {
+      pool = pool.filter(i => i !== actor);
+      tip = "先学后验。告知通灵师当前查验身份。";
+      if (selected) controls = panel(label(selected) + " · " + escape(inspected(selected)));
+      if (state.inspections.length) controls += caption("已验 · " + state.inspections.map(check =>
+        "第" + check.day + "夜 " + label(check.seat) + " " + check.role).join("、"));
+      labelText = "已告知查验结果";
+    }
+    if (role === "预言家") {
+      pool = pool.filter(i => i !== actor);
+      tip = "点头像查验，向预言家示意阵营。";
+      if (selected) controls = '<div class="judge-lamp"><b>' + label(selected) + " · " +
+        escape(state.names[selected-1]) + '</b><strong class="' + (camp(selected) === "狼人" ? "wolf" : "role") +
+        '">' + camp(selected) + "阵营</strong></div>";
+      if (state.inspections?.length) controls += caption("已验 · " + state.inspections.map(check =>
+        pad(check.seat) + " " + camp(check.seat)).join("、"));
+      labelText = "已告知查验结果";
+    }
+    if (role === "守墓人") {
+      return title + panel(graveResult()) + caption("仅向守墓人示意。保持相同停顿，请本人确认后继续。") +
+        next("守墓人已确认");
+    }
+    if (role === "猎人") {
+      const gun = poisoned(actor) ? "中毒，禁止开枪" : "枪可用";
+      return title + panel(label(actor) + " · " + gun) + caption("向猎人示意技能状态，天亮后按出局情况处理。") +
+        row(next(mechanical ? "已示意，继续" : "天亮，请睁眼"));
+    }
+    const needsTarget = ["预言家","通灵师"].includes(role) || state.skill === "poison" ||
+      state.skill === "save" && savable.length > 1;
+    const target = selected && role !== "预言家" ?
+      caption("已选 " + label(selected) + " · " + state.names[selected-1]) : "";
+    return title + panel(escape(tip)) + controls + (pool.length ? choices(pool, state.selected, i => {
+      if (role === "守卫" && i === state.lastGuard) return "上夜已守";
+      if (role === "预言家" && state.inspections?.some(check => check.seat === i)) return camp(i);
+      if (savable.includes(i)) return "刀口";
+      return "";
+    }) : "") + target +
+      button("next",labelText,"primary full","",needsTarget && !selected);
+  }
+
+  function graveResult() {
+    const exile = state.exile;
+    if (state.day === 1) return "首夜，没有放逐结果";
+    if (exile?.day !== state.day - 1) return "昨日无人被放逐";
+    return "昨日放逐 " + label(exile.seat) + " · " + camp(exile.seat) + "阵营";
+  }
+
+  function commitNight() {
+    const role = stageRole();
+    const target = state.selected[0] || 0;
+    const active = role === "狼人" ? pack().length > 0 : living().includes(byRole(role));
+    const n = state.night;
+    if (active) {
+      if (role === "机械狼" && !gunCheck()) return commitMachine(target);
+      if (role === "守墓人") log("守墓人确认，" + graveResult());
+      if (role === "通灵师") {
+        state.inspections.push({day:state.day,seat:target,role:inspected(target)});
+        log("通灵师查验 " + label(target) + "，结果为" + inspected(target));
+      }
+      if (role === "守卫") {
+        n.guard = target;
+        log(target ? "守卫守护 " + label(target) : "守卫空守");
+      }
+      if (role === "狼人") {
+        n.kill = target;
+        delete state.lastWolf;
+        log(target ? "狼人落刀 " + label(target) : "狼人空刀");
+      }
+      if (role === "女巫") {
+        if (state.skill === "save") {
+          const targets = rescueTargets();
+          n.save = targets.length === 1 ? targets[0] : target;
+          state.save = false;
+          log("女巫解救 " + label(n.save));
+        } else if (state.skill === "poison") {
+          state.poison = false;
+          n.poison = target;
+          log("女巫毒杀 " + label(target));
+        } else log("女巫未用药");
+      }
+      if (role === "预言家") {
+        (state.inspections ??= []).push({day:state.day,seat:target});
+        log("预言家查验 " + label(target) + "，结果为" + camp(target));
+      }
+    }
+    if (role === "守墓人") delete state.exile;
+    nightStep(state.step + 1);
+  }
+
+  function pack() {
+    return seats.filter(i => isPackRole(state.role[i]) && (!state.dead.includes(i) || state.lastWolf === i));
+  }
+
+  // Do not leak the night result through seat styles or voting eligibility.
+  function electorate(s) {
+    return seats.filter(i => i !== s.exploded && (!s.dead.includes(i) || s.night.victims.includes(i)));
+  }
+
+  function firstSpeakers() {
+    // A wolf may have died last night and also exploded before the
+    // announcement. Report both events, but give that seat only one speech.
+    return state.night.victims.filter(i => i !== state.exploded);
+  }
+
+  function announce() {
+    const victims = state.night.victims;
+    log(victims.length ? "天亮，" + seatList(victims) + "出局" : "天亮，平安夜");
+    go("morning");
+  }
+
+  function setSheriff(target) {
+    state.sheriff = target;
+    state.reelect = false;
+    log(target ? label(target) + "当选警长" : "流警，无警长");
+    if (state.dead.includes(target)) state.pending.push("badge");
+    announce();
+  }
+
+  function election() {
+    const eligible = electorate(state);
+    const voters = eligible.filter(i => !state.candidates.includes(i));
+    const left = state.candidates.filter(i => !state.withdrawn.includes(i));
+    const withdrawing = state.skill === "withdraw";
+    if (state.skill === "appoint") {
+      return heading("登记当选警长", "先竞选，再公布昨夜死讯。") +
+        choices(eligible,[state.selected[0]],() => "", "seat",true) +
+        row(button("appoint", state.selected[0] ? label(state.selected[0]) + "当选" : "流警","primary"),
+            button("race","返回竞选"));
+    }
+    const automatic = !voters.length || state.candidates.length === 1;
+    return heading(state.reelect ? "警长复选" : "警长竞选","先竞选再报死讯，昨夜出局的人仍可参与。") +
+      (withdrawing ? caption("点击已退水的席位，退水者仍然没有投票权。") : caption("点选所有上警的玩家。")) +
+      choices(withdrawing ? state.candidates : eligible, withdrawing ? state.withdrawn : state.candidates,
+        i => !state.candidates.includes(i) ? "警下" : state.withdrawn.includes(i) ? "退水" : "上警",
+        "seat",true) +
+      (withdrawing ?
+        row(button("race","修改上警"), button("elect",left.length > 1 && voters.length ? "进入警下投票" :
+          left.length === 1 && voters.length ? label(left[0]) + "当选" : "确认流警","primary")) :
+        row(button("skip","无警长"),button(automatic ? "elect" : "withdraw",
+          !voters.length ? "全员上警，确认流警" : automatic ? label(left[0]) + "直接当选" : "登记退水",
+          "primary","",!state.candidates.length))) +
+      (automatic ? "" : button("appointMode","直接登记警长","text full")) +
+      button("raceBoom","竞选自爆","warn full") + timer();
+  }
+
+  function morning() {
+    const victims = state.night.victims;
+    const gun = victims.includes(byRole("猎人")) && poisoned(byRole("猎人"));
+    return heading("天亮了，请睁眼") +
+      '<div class="banner"><div class="eyebrow">公开播报</div><h2>' +
+      (victims.length ? seatList(victims) + "出局" : "昨夜是平安夜") + "</h2></div>" +
+      (gun ? caption("法官提示：猎人被毒，无法开枪。") : "") +
+      (state.exploded ? caption("处理出局技能" + (state.day === 1 && firstSpeakers().length ? "和首夜遗言" : "") + "后入夜。") :
+        state.day === 1 && state.election !== false && !hint() ? caption("已处理警长竞选，再向全桌宣读结果。") : "") +
+      row(next("已公布死讯，继续"));
+  }
+
+  function resolve(nextPhase) {
+    state.after = nextPhase;
+    if (hint()) {
+      go("end");
+    } else if (state.pending.length) {
+      go(state.pending.shift());
+    } else if (nextPhase === "night") {
+      state.day++;
+      delete state.exploded;
+      state.night = {};
+      nightStep(0);
+    } else go(nextPhase);
+  }
+
+  function killPlayer(i, reason) {
+    if (!i || state.dead.includes(i)) return;
+    state.dead.push(i);
+    log(label(i) + reason);
+    queueGun(i);
+    if (i === state.sheriff) state.pending.push("badge");
+  }
+
+  function deathAction() {
+    const gun = state.phase !== "badge";
+    const target = state.selected[0] || 0;
+    return heading(gun ? state.phase === "mechShot" ? "机械狼开枪" : "猎人行动" : "警徽移交", gun ? "私下询问是否开枪，未开枪时保护身份。" :
+      label(state.sheriff) + "警长出局。请选择接徽人，或撕毁警徽。") +
+      choices(living()) + row(next(target ? (gun ? "开枪带走 " : "移交给 ") + label(target) :
+        (gun ? "不开枪" : "撕毁警徽")));
+  }
+
+  function timer() {
+    return panel('<div class="row between"><h3>发言计时</h3><output id="clock"></output></div>' +
+      row(...[60,90,120].map(n => button("seconds",n + " 秒","",n))) +
+      row(button("toggleTimer",until ? "暂停计时" : "开始计时","primary"),button("restartTimer","重置")));
+  }
+
+  function tick() {
+    if (pause) {
+      if (digital && pause.closing && pause.released && Date.now() >= breakIntro) return resumeGame();
+      updateBreak();
+      return;
+    }
+    const clock = $("clock");
+    if (!clock) return;
+    const seconds = until ? Math.max(0, Math.ceil((until-Date.now())/1000)) : remaining;
+    const display = seconds ? pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60) : "时间到";
+    if (clock.textContent !== display) clock.textContent = display;
+    if (until && !seconds) {
+      remaining = until = 0;
+      document.querySelector('[data-do="toggleTimer"]').textContent = "重新开始";
+    }
+  }
+
+  function holdGame() {
+    if (pause) return;
+    const now = Date.now();
+    pause = {left:until ? Math.max(0, until-now) : remaining * 1000,
+             running:until > now, due:0, locked:!$("curtain").hidden};
+    until = 0;
+    if (atNight()) breakIntro = now + 5000;
+    showBreak();
+    if (!digital) save();
+  }
+
+  function showBreak() {
+    $("erase").hidden = $("curtain").hidden = $("judge-app").hidden = true;
+    $("break").classList.toggle("embedded", window.parent !== window);
+    $("break").hidden = false;
+    $("break-options").hidden = digital;
+    $("fold-break").hidden = !digital;
+    if (!digital) breakButtons(Boolean(pause.due));
+    updateBreak();
+    window.scrollTo(0,0);
+  }
+
+  function updateBreak() {
+    const {due, closing} = pause;
+    const now = Date.now();
+    const seconds = Math.max(0, Math.ceil((due-now)/1000));
+    const wait = Math.max(0, Math.ceil((breakIntro-now)/1000));
+    if (!digital) {
+      $("resume-break").disabled = Boolean(wait);
+      const resume = closing ? "已全员闭眼，继续本夜" : "恢复本局";
+      const label = wait ? "请闭眼 · " + wait + " 秒" : resume;
+      if ($("resume-break").textContent !== label) $("resume-break").textContent = label;
+    }
+    const message = digital && closing ? "请所有人闭眼，等待下一条口令。" : digital ? "请在法官台上方管理本局暂停。" : closing ?
+      "请所有人闭眼，法官确认后再继续。" :
+      (atNight() ? "请闭眼并收好手机。" : "请收好手机。") +
+      (due && !seconds ? "休息时间已到，请法官决定延长或恢复。" :
+        "收到现场申请后，可选择时长或手动恢复。");
+    const clock = digital && closing ? "请闭眼 · " + wait + " 秒" : digital || closing ? "" : !due ? "等待恢复" :
+      seconds ? pad(Math.floor(seconds/60)) + ":" + pad(seconds%60) : "时间到";
+    if ($("break-clock").textContent !== clock) $("break-clock").textContent = clock;
+    if ($("break-tip").textContent !== message) $("break-tip").textContent = message;
+    $("break-clock").classList.toggle("elapsed", Boolean(due && !seconds));
+    publishCue();
+  }
+
+  function changeBreak(minutes) {
+    pause.due = minutes ? Math.max(Date.now(),pause.due) + minutes*60000 : 0;
+    pause.closing = false;
+    breakButtons(Boolean(minutes));
+    save();
+    updateBreak();
+  }
+
+  function breakButtons(extending) {
+    $("break-sizes").innerHTML = [1,3,5,10].map(m =>
+      button("breakTime",(extending ? "延长 " : "") + m + " 分钟","",m)).join("");
+  }
+
+  function resumeGame() {
+    if ((!digital || pause.closing) && Date.now() < breakIntro) return;
+    if (atNight() && !pause.closing) {
+      pause.closing = true;
+      $("break-tip").hidden = false;
+      $("fold-break").textContent = "收起提示";
+      breakIntro = Date.now() + 7000;
+      updateBreak();
+      return;
+    }
+    const {left, running, locked} = pause;
+    pause = null;
+    breakIntro = 0;
+    remaining = Math.ceil(left/1000);
+    until = running ? Date.now()+left : 0;
+    $("break").hidden = true;
+    $("break-tip").hidden = false;
+    $("fold-break").textContent = "收起提示";
+    if (!digital) save();
+    if (locked || document.hidden) mask();
+    else {
+      $("judge-app").hidden = false;
+      publishCue();
+      tick();
+    }
+  }
+
+  function discussion() {
+    const sh = state.sheriff ? label(state.sheriff) + "警长投 1.5 票" : "每名玩家 1 票";
+    return heading("白天讨论",sh + "。平票先 PK，复投再平或全员弃票无人出局。") +
+      timer() + row(button("ballots","记录放逐票型","primary"),button("manual","直接记录结果")) +
+      row(button("explode","狼人自爆"),state.election !== false ? button("electNow","调整警徽") : "") +
+      '<details><summary>添加复盘笔记</summary><input id="memo" maxlength="90" placeholder="例如 7 号跳预言家，报 4 号查杀">' +
+      button("memo","记下这一条","full") + "</details>";
+  }
+
+  function selectionPage() {
+    const target = state.selected[0];
+    const explode = state.phase === "explode";
+    const badge = state.phase === "record" && state.skill === "sheriff";
+    let title = "记录放逐结果", empty = "无人出局", chosen = "放逐 ";
+    if (badge) {
+      title = "调整警徽";
+      empty = "确认无警长";
+      chosen = "警长改为 ";
+    }
+    if (explode) {
+      title = "哪位狼人自爆？";
+      chosen = state.raceBoom ? "确认自爆 · " : "自爆入夜 · ";
+    }
+    const eligible = state.raceBoom ? electorate(state) : living();
+    const king = explode && state.role[target] === "白狼王";
+    return heading(title, king && state.raceBoom ? "竞选中只能普通自爆。" : "") +
+      choices(explode ? eligible.filter(i => isPackRole(state.role[i])) : living(),
+        state.selected, () => "", "seat", Boolean(state.raceBoom)) +
+      (king && !state.raceBoom ? button("pickVictim","自爆并选择带走的人","warn full") : "") +
+      row(button("undo","返回"),button("applyDay",king ? label(target) + "普通自爆" :
+        target ? chosen + label(target) : empty,"primary","",explode && !target));
+  }
+
+  // A stale target or a restored election can never become an ordinary explosion.
+  function canTake(s) {
+    const move = s.take;
+    return s.phase === "take" && s.raceBoom === false && !s.exploded && s.after === "discussion" &&
+      deck().白狼王 && move && move.day === s.day &&
+      Array.isArray(s.night.victims) && !s.pending.length &&
+      seats.includes(move.king) && s.role[move.king] === "白狼王" && !s.dead.includes(move.king) &&
+      s.selected.length <= 1 && s.selected.every(i => seats.includes(i) && i !== move.king && !s.dead.includes(i));
+  }
+
+  function takeKey() {
+    return [state.day, state.take.king, state.selected[0]].join("/");
+  }
+
+  function takePage() {
+    const king = state.take.king, victim = state.selected[0];
+    const last = numberOf("狼人") === 1;
+    const call = label(king) + "白狼王自爆" + (last ? "，游戏结束。" : "，带走 " + label(victim) + "。");
+    const confirm = !victim ? "请选择目标" : last ? "确认自爆，不带人" : "确认带走 " + label(victim);
+    return heading(victim ? "确认后宣读" : label(king) + "白狼王自爆",
+      victim ? call : "请选择另一名存活玩家。若自爆已判胜，不再带人。") +
+      choices(living().filter(i => i !== king)) +
+      row(button("undo","返回"),button("confirmTake",confirm,"warn",takeKey(),!victim));
+  }
+
+  function takePlayer() {
+    const {king} = state.take, victim = state.selected[0];
+    state.lastWolf = king;
+    killPlayer(king,"白狼王自爆");
+    if (!hint()) killPlayer(victim,"被 " + label(king) + "白狼王带走");
+    resolve("night");
+  }
+
+  function validBallot(s) {
+    // Rebuild the franchise from the phase, including first-night victims before announcement.
+    const election = s.poll === "election";
+    if ((!election && s.poll !== "vote") || typeof s.pk !== "boolean") return false;
+    const live = seats.filter(i => !s.dead.includes(i));
+    if (election && ((!s.reelect && s.day !== 1) || !Array.isArray(s.night.victims) ||
+        new Set(s.candidates).size !== s.candidates.length || s.candidates.some(i => !electorate(s).includes(i)) ||
+        s.withdrawn.some(i => !s.candidates.includes(i)))) return false;
+    if (!Array.isArray(s.targets)) return false;
+    const voters = election ? electorate(s).filter(i => !s.candidates.includes(i)) :
+      live.filter(i => !s.pk || !s.targets.includes(i));
+    const allowed = election ? s.candidates.filter(i => !s.withdrawn.includes(i)) : live;
+    if ((!voters.length && s.phase !== "runoffWords") || s.targets.length < (election || s.pk ? 2 : 1) ||
+        (!s.pk && s.targets.length !== allowed.length) ||
+        s.targets.some(i => !allowed.includes(i)) || new Set(s.targets).size !== s.targets.length ||
+        s.ballots.length !== voters.length || new Set(s.ballots).size !== voters.length ||
+        s.ballots.some(i => !voters.includes(i)) || (s.target !== 0 && !s.targets.includes(s.target))) return false;
+    if (s.reviewVoter !== undefined && s.reviewVoter !== 0 &&
+        (!voters.includes(s.reviewVoter) || s.reviewVoter === s.target || !(s.reviewVoter in s.votes))) return false;
+    return Object.entries(s.votes).every(([key,to]) => {
+      const from = num(key);
+      return String(from) === key && voters.includes(from) && to !== from &&
+        (to === VOID || to === 0 || s.targets.includes(to));
+    });
+  }
+
+  function countVotes() {
+    const totals = new Map();
+    const rows = new Map();
+    for (const from of state.ballots) {
+      const to = state.votes[from] || 0;
+      if (!rows.has(to)) rows.set(to, []);
+      rows.get(to).push(from);
+      if (to > 0) totals.set(to,(totals.get(to) || 0) + (state.poll === "vote" && from === state.sheriff ? 1.5 : 1));
+    }
+    const high = Math.max(0,...totals.values());
+    const tied = Array.from(totals).filter(([,w]) => w === high).map(([i]) => i);
+    const detail = Array.from(rows, ([i, voters]) => (i > 0 ? i + "号 " + totals.get(i) + "票" : voteName(i)) +
+      "（" + voters.join("、") + "）");
+    return {tied, detail, leader:tied.length === 1 ? tied[0] : 0};
+  }
+
+  function startVote(poll, targets, ballots, pk = false) {
+    go("ballot");
+    state.poll = poll;
+    state.targets = targets;
+    state.ballots = ballots;
+    state.pk = pk;
+    state.votes = {};
+  }
+
+  function voteName(i) {
+    return i === VOID ? "废票" : i === 0 ? "弃票" : "投 " + label(i);
+  }
+
+  function runoffWords() {
+    const speaker = state.targets[state.speechIndex];
+    const upcoming = state.targets[state.speechIndex+1];
+    const runoff = state.ballots.length > 0;
+    return heading("放逐 PK 发言",seatList(state.targets) + "平票，依次发言。") +
+      panel('<strong class="pk-seat">' + label(speaker) + '</strong>' +
+        caption(state.names[speaker-1]) + caption(upcoming ? "下一位 · " + label(upcoming) : runoff ? "发言后由其余在场玩家复投" : "全员平票，无人可复投")) +
+      timer() + next(upcoming ? "下一位发言" : runoff ? "发言结束，开始复投" : "发言结束，无人放逐") +
+      button("explode","狼人自爆","warn full");
+  }
+
+  function reviewVote() {
+    const from = state.reviewVoter;
+    const old = state.votes[from];
+    const same = old === state.target;
+    return heading(label(from) + "已经登记过", "本轮每人只能记一票。核对后再继续。") +
+      panel('<h3 class="gold">原票 · ' + voteName(old) + '</h3>' +
+        caption(same ? "重复点击，原票已保留。" : "本次点选 · " + voteName(state.target) + "。仍保留原记录。")) +
+      button("keepVote","保留原票","primary full") +
+      row(same ? "" : button("changeVote",state.target ? "改投 " + label(state.target) : "改为弃票"),
+          old === VOID ? "" : button("voidVote","记为废票","warn")) +
+      button("removeVote","撤回这一票，恢复待记","text full") +
+      caption("废票单列，票重为零。警长和其他玩家同样适用。");
+  }
+
+  function ballot() {
+    if (state.reviewVoter) return reviewVote();
+    const {tied,detail,leader} = countVotes();
+    const election = state.poll === "election";
+    const result = leader ? label(leader) + (election ? "当选" : "放逐") :
+      tied.length ? seatList(tied) + "平票" : "暂无有效票";
+    const candidates = state.targets.map(i => button("target",i + "号",state.target === i ? "chosen" : "",i));
+    const total = Object.keys(state.votes).length;
+    const eligible = state.ballots.filter(i => i !== state.target);
+    const canRunoff = !state.pk && tied.length > 1;
+    const submit = canRunoff ? "确认平票，进入 PK" :
+      leader ? "确认" + result : election ? "确认流警" : "确认无人放逐";
+    return heading(election ? "警长" + (state.pk ? " PK " : "竞选") + "投票" :
+      state.pk ? "放逐 PK 复投" : "放逐投票",
+      state.pk && !election ? "平票者不参与。再平不放逐，警长投票仍计 1.5 票。" : "先选被投者，再点举手者。重复点可纠错，未记算弃票。") +
+      '<div class="targets">' + candidates.join("") + button("target","弃票",state.target ? "" : "chosen",0) + "</div>" +
+      '<div class="row between band"><strong>投给' + (state.target ? " " + label(state.target) : "弃票区") +
+      "</strong><small>已填 " + total + " / " + state.ballots.length + "</small></div>" +
+      choices(eligible, state.ballots.filter(i => state.votes[i] === state.target), i =>
+        state.ballots.includes(i) ? (i in state.votes ? voteName(state.votes[i]) : "待记") : election ? "警上" : "PK",
+        "voter", election) +
+      panel('<strong class="gold">' + result + "</strong>" + detail.map(caption).join("")) +
+      row(button("undo","返回"),button("tally",submit,"primary")) +
+      (election && state.pk && !total ? button("raceBoom","PK 发言时自爆","warn full") : "");
+  }
+
+  function commitVote() {
+    const {tied, detail, leader} = countVotes();
+    const election = state.poll === "election";
+    const kind = election ? (state.pk ? "警长 PK" : "警长竞选") : state.pk ? "放逐 PK" : "放逐";
+    log(kind + "票型 " + detail.join("；"));
+    if (election) {
+      if (tied.length > 1 && !state.pk) {
+        startVote("election", tied, state.ballots, true);
+      } else setSheriff(leader);
+    } else if (tied.length > 1 && !state.pk) {
+      const order = tied.sort((a,b) => a-b);
+      log(seatList(order) + "平票，进入放逐 PK");
+      startVote("vote",order,living().filter(i => !order.includes(i)),true);
+      go("runoffWords");
+      state.speechIndex = 0;
+    } else {
+      if (leader) exilePlayer(leader);
+      else log(tied.length ? (state.pk ? "再次平票" : "平票后无人可复投") + "，无人放逐" : "无有效票，无人放逐");
+      resolve("night");
+    }
+  }
+
+  // Includes a judge-recorded vote outcome, never a gun, knife or explosion.
+  function exilePlayer(target) {
+    if (deck().守墓人) state.exile = {day:state.day,seat:target};
+    killPlayer(target,"被放逐");
+  }
+
+  function raceExplosion(wolf) {
+    state.exploded = state.lastWolf = wolf;
+    state.raceBoom = false;
+    // A wolf who was also the night's victim leaves only once.
+    if (!state.dead.includes(wolf)) state.dead.push(wolf);
+    state.reelect = preset.explosions === 2 && !state.reelect;
+    log(label(wolf) + "竞选自爆，" + (state.reelect ? "次日重新竞选" :
+      (preset.explosions === 2 ? "双爆吞警徽" : "单爆吞警徽")));
+    go("wolfWords");
+  }
+
+  function words() {
+    const boom = state.phase === "wolfWords";
+    const speakers = boom ? [state.exploded] : firstSpeakers();
+    return heading(boom ? "自爆狼人遗言" : "首夜出局者遗言",
+      seatList(speakers) + "请发言。" + (boom ? "遗言结束后立即宣读昨夜死讯。" : "遗言结束后入夜。")) +
+      timer() + next(boom ? "遗言结束，公布昨夜死讯" : "遗言结束，入夜");
+  }
+
+  function recordDay() {
+    const target = state.selected[0] || 0;
+    if (state.phase === "explode" && (!isPackRole(state.role[target]) ||
+        !(state.raceBoom ? electorate(state) : living()).includes(target))) return;
+    if (state.phase === "explode" && state.raceBoom) {
+      raceExplosion(target);
+      return;
+    }
+    if (state.skill === "sheriff") {
+      state.sheriff = target;
+      log(target ? "警长改为 " + label(target) : "警徽销毁");
+      go("discussion");
+    } else {
+      if (target) {
+        if (state.phase === "explode") {
+          state.lastWolf = target;
+          killPlayer(target,"自爆");
+        } else exilePlayer(target);
+      }
+      else log("无人放逐");
+      resolve("night");
+    }
+  }
+
+  function roster() {
+    return '<div class="seats">' + seats.map(i => '<div class="seat ' +
+      (state.dead.includes(i) ? "dead" : "") + '">' +
+      (avatarOf(state.names[i-1]) ? '<div class="ct-avatar" data-n="' + i + '"><b>' + pad(i) + "</b></div>" :
+        "<b>" + pad(i) + "</b>") + "<span>" +
+      escape(state.names[i-1]) + '</span><small class="' + (camp(i) === "狼人" ? "wolf" : "role") +
+      '">' + escape(state.role[i] || "待登记") + "</small></div>").join("") + "</div>";
+  }
+
+  function ledger() {
+    return state.timeline.map((line,i) => '<div class="ledger"><small>' + pad(i+1) + "</small>" +
+      escape(line) + "</div>").join("");
+  }
+
+  function secretNotes() {
+    return '<details><summary>法官底牌与夜间记录 · 仅自己可见</summary>' +
+      caption("存活 · 狼 " + numberOf("狼人") + "　民 " + numberOf("平民") + "　神 " +
+         (living().length-numberOf("狼人")-numberOf("平民"))) +
+      caption("解药" + (state.save ? "剩 1 瓶" : "已用") + "　毒药" + (state.poison ? "剩 1 瓶" : "已用")) +
+      (roles.includes("守卫") ? caption("上一夜守护 · " + label(state.lastGuard)) : "") +
+      (state.inspections?.length ? caption("查验 · " + state.inspections.map(check =>
+        "第" + check.day + "夜 " + label(check.seat) + " " + (mechanical ? check.role : camp(check.seat))).join("　")) : "") +
+      roster() + ledger() + "</details>" +
+      (Object.keys(state.role).length === seats.length && state.phase !== "end" ? button("end","法官提前裁定","text full") : "");
+  }
+
+  function ending() {
+    const suggestion = hint();
+    const {wolves, gods, villagers} = edges();
+    return heading("终局裁定", "所有玩家确认结束后，再揭晓完整身份与行动。") +
+      panel('<div class="eyebrow">按场上存活身份推算</div><h2>' +
+        (suggestion ? suggestion + "阵营胜利" : "待法官裁定") + "</h2>" +
+        caption("狼 " + wolves + "　神 " + gods + "　民 " + villagers +
+          (preset.dualGuard ? "（守卫双边）" : ""))) +
+      row(...["好人","狼人"].map(team => button("winner",team + "胜",state.winner === team ? "chosen" : "",team))) +
+      (state.winner && suggestion && state.winner !== suggestion ? caption("选择与推算不一致，将以法官裁定为准。") : "") +
+      row(button("undo","返回"),button("finish","确认结算","primary","",!state.winner));
+  }
+
+  function report() {
+    const entries = state.timeline.slice();
+    if (entries.length > 160) {
+      const count = entries.length - 159;
+      entries.splice(0,count,"前 " + count + " 条已合并省略，请查看本机完整记录。");
+    }
+    return {
+      schema:1, event_id:state.event_id, judge:state.judge, board:preset.board,
+      ...(attempt ? {attempt_id:attempt} : {}),
+      ...(state.election === false ? {election:false} : {}),
+      players:seats.map(i => ({name:state.names[i-1],role:state.role[i]})),
+      winner:state.winner, timeline:entries
+    };
+  }
+
+  function summary(game) {
+    const playerLines = game.players.map((player,index) => pad(index+1) + "　" + player.name + " · " + player.role);
+    return ["硅基狼村 · " + game.players.length + " 人" + game.board + "　" + game.winner + "胜",
+      "法官　" + game.judge + (game.election === false ? " · 无警长" : " · 启用警长竞选"), "",
+      ...playerLines, "", ...game.timeline].join("\n");
+  }
+
+  function finalPage() {
+    return '<div class="banner"><div class="eyebrow">' + seats.length + " 人 · " + preset.board +
+      (state.election === false ? " · 无警长" : "") + ' · 终局复盘</div><h1>' +
+      escape(state.winner) + "阵营获胜</h1><p>法官 · " + escape(state.judge) + "</p></div>" +
+      roster() + caption("战报包含身份与夜间行动，请在终局后分享。") +
+      (state.timeline.length > 160 ? caption("超过 160 条，归档保留最后 159 条；下方本机手记含全局。") : "") +
+      row(button("json","下载 JSON","primary"),button("copy","复制战报"),button("image","保存长图")) +
+      (typeof window.clubFinish === "function" ? button("send","再次提交战报","full") :
+        caption("请保留 JSON 文件，联网后可交由群主或本局法官导入。")) +
+      '<textarea id="summary" aria-label="战报文字" hidden readonly></textarea>' +
+      '<div id="image"></div><details open><summary>本局手记 · ' + state.timeline.length +
+      " 条</summary>" + ledger() + "</details>";
+  }
+
+  function draw() {
+    const pages = {
+      setup, register, deal:register, action, election, morning, wolfWords: words, firstWords: words,
+      shot:deathAction, mechShot:deathAction, badge:deathAction,
+      discussion, record: selectionPage, explode: selectionPage, take: takePage, ballot, runoffWords, end: ending, report: finalPage
+    };
+    const playing = !["setup","report"].includes(state.phase);
+    $("pause").hidden = digital || !playing;
+    $("pause-tip").hidden = !digital || !playing;
+    $("dim").hidden = !atNight();
+    $("dim").setAttribute("aria-pressed", String(dimNight));
+    $("dim").textContent = dimNight ? "调亮" : "暗光";
+    document.body.classList.toggle("dim", dimNight && atNight());
+    publishCue();
+    shade();
+    $("page").innerHTML = (playing ? frame() : "") + pages[state.phase]() +
+      (playing && !state.reviewVoter ? secretNotes() : "");
+    // Keep the same seats visible during announcements and discussion.
+    if (["morning", "discussion", "action", "runoffWords"].includes(state.phase) && !$("page").querySelector(".stage")) {
+      $("page").insertAdjacentHTML("afterbegin", choices([], []));
+    }
+    // Paper swaps and undo reorder names. Resolve each portrait against this
+    // draw's seat occupant, never the original position or the private deal.
+    if (window.clubAvatars) for (const node of $("page").querySelectorAll(".ct-avatar[data-n]")) {
+      window.clubAvatars.paint(node, avatarOf(state.names[Number(node.dataset.n)-1]));
+    }
+    const stage = $("page").querySelector(".stage");
+    if (stage) {
+      const core = document.createElement("div");
+      core.className = "stage-core";
+      while (stage.previousElementSibling) core.prepend(stage.previousElementSibling);
+      while (stage.nextElementSibling && !stage.nextElementSibling.matches("details")) {
+        core.append(stage.nextElementSibling);
+      }
+      stage.append(core);
+    }
+    if (state.reviewVoter) $("page").scrollIntoView({block:"center", behavior:"instant"});
+    tick();
+  }
+
+  function start() {
+    const names = [...state.names, state.judge];
+    if (state.phase !== "setup" || state.chooseBoard) return;
+    if (!names.every(validName)) {
+      notice("请核对所有人的昵称，仅可包含 1–16 个汉字、字母、数字、下划线或短横线。");
+    } else if (new Set(names).size !== seats.length + 1) {
+      notice("每个座位与法官都需要独立的昵称，请核对重名。");
+    } else if (!validEvent(state.event_id)) {
+      notice("请展开活动编号，填写 16 位小写十六进制字符。");
+    } else if (lockedRoster && seed.players.some(n => !state.names.includes(n))) {
+      notice("现场名单已变化，请返回活动页更新实际到场人员，再导入新名单。");
+    } else {
+      swap = 0;
+      act(() => {
+        if (predeal() && !digital) {
+          state.step = 0;
+          go("deal");
+        } else nightStep(0);
+      });
+    }
+  }
+
+  function toggle(array, i, max = seats.length) {
+    if (array.includes(i)) array.splice(array.indexOf(i),1);
+    else if (array.length < max) array.push(i);
+    else if (max === 1) array[0] = i;
+    else notice("已选满，请先取消一个座位。");
+  }
+
+  function choose(i) {
+    if (state.phase === "election" && state.skill !== "appoint") {
+      toggle(state.skill === "withdraw" ? state.withdrawn : state.candidates, i);
+    } else {
+      const isPack = ["register","deal"].includes(state.phase) && stageRole() === "狼人";
+      toggle(state.selected, i, isPack ? deck().狼人 : 1);
+    }
+  }
+
+  function forward() {
+    if (state.phase === "action") {
+      commitNight();
+    } else if (state.phase === "runoffWords") {
+      log(label(state.targets[state.speechIndex]) + "放逐 PK 发言结束");
+      if (++state.speechIndex < state.targets.length) go("runoffWords");
+      else if (state.ballots.length) go("ballot");
+      else {
+        log("平票后无人可复投，无人放逐");
+        resolve("night");
+      }
+    } else if (state.phase === "wolfWords") {
+      log(label(state.exploded) + "自爆遗言结束");
+      announce();
+    } else if (state.phase === "morning") {
+      if (state.exploded && state.day === 1 && firstSpeakers().length) state.pending.push("firstWords");
+      resolve(state.exploded ? "night" : "discussion");
+    } else if (state.phase === "firstWords") {
+      log(seatList(firstSpeakers()) + "首夜遗言结束");
+      resolve("night");
+    } else if (["shot","mechShot","badge"].includes(state.phase)) {
+      const target = state.selected[0] || 0;
+      if (state.phase !== "badge") {
+        const gun = state.phase === "shot" ? "猎人" : "机械狼";
+        if (target) killPlayer(target,"被" + gun + "带走");
+        else log(gun + "未开枪");
+      } else {
+        log(target ? "警徽从 " + label(state.sheriff) + "移交给 " + label(target) : "警徽撕毁");
+        state.sheriff = target;
+      }
+      resolve(state.after);
+    }
+  }
+
+  function elect() {
+    const left = state.candidates.filter(i => !state.withdrawn.includes(i));
+    const voters = electorate(state).filter(i => !state.candidates.includes(i));
+    log("上警 " + seatList(state.candidates) + "，退水 " + seatList(state.withdrawn));
+    if (!voters.length || !left.length) setSheriff(0);
+    else if (left.length === 1) setSheriff(left[0]);
+    else startVote("election",left,voters);
+  }
+
+  function submitReport() {
+    if (typeof window.clubFinish !== "function") return;
+    try {
+      window.clubFinish(report());
+      notice("已交给活动页核验。确认归档成功前，请保留本机战报或下载 JSON。");
+    } catch {
+      notice("提交未完成。请保留本机战报，联网后重试或导入 JSON。");
+    }
+  }
+
+  function download(data, filename) {
+    const file = URL.createObjectURL(data);
+    const a = document.createElement("a");
+    a.href = file;
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(file), 30000);
+  }
+
+  async function copyText() {
+    const text = summary(report());
+    try {
+      await navigator.clipboard.writeText(text);
+      notice("战报已复制。");
+    } catch {
+      const box = $("summary");
+      if (!box) return;
+      box.value = text;
+      box.hidden = false;
+      box.focus();
+      box.select();
+      notice("请长按选中文字后复制。");
+    }
+  }
+
+  function saveImage() {
+    const game = report();
+    if (typeof window.clubImage === "function") {
+      window.clubImage(game, avatarOf);
+      return;
+    }
+    const lines = summary(game).split("\n").flatMap(line => line.match(/.{1,25}/gu) || [""]);
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 136 + lines.length*45;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#0b1c2a";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    for (const [i,line] of lines.entries()) {
+      ctx.fillStyle = i < 2 ? "#f0c987" : "#f7edd9";
+      ctx.font = i === 0 ? "bold 36px serif" : "28px sans-serif";
+      ctx.fillText(line,44,75+i*45,812);
+    }
+    canvas.toBlob(blob => {
+      if (blob) download(blob, "战报-" + game.event_id + (attempt ? "-" + attempt : "") + ".png");
+      else notice("当前设备未能生成长图，可先下载 JSON。");
+    });
+  }
+
+  function clearDraft() {
+    try {
+      if (digital) {
+        if (!syncDraft(null)) return;
+      } else localStorage.removeItem(storageKey);
+    } catch {
+      notice("草稿未成功移除，请在浏览器中清除该页的本地数据。");
+      $("lock-note").textContent = "草稿未成功移除，请在浏览器中清除该页的本地数据。";
+      return;
+    }
+    history = [];
+    provision(size, seed.board);
+    state = fresh();
+    dawn = false;
+    swap = 0;
+    remaining = 90;
+    until = 0;
+    $("curtain").hidden = true;
+    $("judge-app").hidden = false;
+    // Invalidate any unconfirmed result in the embedded parent as well.
+    window.clubFinish?.(null);
+    if (!digital) $("saving").textContent = "新局未登记";
+    draw();
+    window.scrollTo(0,0);
+  }
+
+  function dispatch(key, value) {
+    const i = num(value);
+    if (pause) {
+      if (digital) {
+        if (key === "foldBreak") {
+          $("break-tip").hidden = !$("break-tip").hidden;
+          $("fold-break").textContent = $("break-tip").hidden ? "查看提示" : "收起提示";
+        }
+      } else if (key === "breakTime" && [1,3,5,10].includes(i)) changeBreak(i);
+      else if (key === "manualBreak") changeBreak(0);
+      else if (key === "resumeBreak") resumeGame();
+      return;
+    }
+    if (key === "break" && !digital && !["setup","report"].includes(state.phase)) {
+      holdGame();
+      return;
+    }
+    if (key === "dim") {
+      dimNight = !dimNight;
+      document.body.classList.toggle("dim",dimNight && atNight());
+      $("dim").setAttribute("aria-pressed", String(dimNight));
+      $("dim").textContent = dimNight ? "调亮" : "暗光";
+      return;
+    }
+    if ((audioClosing || shadeTimer) && !["lock", "unlock", "clear", "confirmClear", "cancelClear"].includes(key)) return;
+    notice("");
+    if (state.reviewVoter && !["keepVote","changeVote","voidVote","removeVote","lock","unlock"].includes(key)) return;
+    if (!$("erase").hidden && !["confirmClear","cancelClear","lock"].includes(key)) return;
+    $("erase").hidden = true;
+    switch (key) {
+      case "undo":
+        if (!history.length || state.phase === "report") return;
+        dawn = false;
+        state = history.pop();
+        swap = 0;
+        remaining = 90;
+        until = 0;
+        save();
+        draw();
+        window.scrollTo(0,0);
+        return;
+      case "lock": mask(); return;
+      case "unlock":
+        $("curtain").hidden = true;
+        $("judge-app").hidden = false;
+        publishCue();
+        tick();
+        return;
+      case "clear":
+        $("erase").hidden = false;
+        $("cancel-erase").focus({preventScroll:true});
+        return;
+      case "confirmClear": clearDraft(); return;
+      case "cancelClear": return;
+      case "swap":
+        if (digital) return;
+        if (!swap) swap = i;
+        else {
+          act(() => {
+            const a = i-1, b = swap-1;
+            [state.names[a],state.names[b]] = [state.names[b],state.names[a]];
+            swap = 0;
+          });
+          return;
+        }
+        break;
+      case "start": start(); return;
+      case "seat": choose(i); break;
+      case "identify":
+        if (digital || !["register","deal"].includes(state.phase) || state.selected.length !== deck()[stageRole()] ||
+            state.selected.some(seat => state.role[seat])) return;
+        act(() => {
+          for (const seat of state.selected) state.role[seat] = stageRole();
+          if (!predeal()) go("action");
+          else if (++state.step < dealRoles.length) go("deal");
+          else {
+            for (const seat of seats) state.role[seat] ||= "平民";
+            nightStep(0);
+          }
+        });
+        return;
+      case "drug":
+        state.skill = value;
+        state.selected = [];
+        break;
+      case "next": act(forward); return;
+      case "race":
+        state.withdrawn = [];
+        state.selected = [];
+        state.skill = "";
+        break;
+      case "withdraw": state.skill = "withdraw"; break;
+      case "appointMode":
+        state.selected = [];
+        state.skill = "appoint";
+        break;
+      case "appoint": act(() => setSheriff(state.selected[0] || 0)); return;
+      case "skip": act(() => setSheriff(0)); return;
+      case "elect": act(elect); return;
+      case "seconds":
+        remaining = i;
+        until = 0;
+        break;
+      case "toggleTimer":
+        if (until) {
+          remaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+          until = 0;
+        } else until = Date.now() + (remaining || 90)*1000;
+        break;
+      case "restartTimer":
+        remaining = 90;
+        until = 0;
+        break;
+      case "memo": {
+        const note = $("memo").value.trim();
+        if (!note || /[<>\p{C}\p{Z}]/u.test(note.replaceAll("　"," ").replaceAll(" ",""))) {
+          return notice("笔记需要可见文字，请去掉尖括号及控制字符。");
+        }
+        act(() => log("笔记 " + note));
+        return;
+      }
+      case "raceBoom":
+      case "explode":
+        if (key === "explode" && !["discussion", "runoffWords"].includes(state.phase)) return;
+        if (key === "raceBoom" && state.phase !== "election" &&
+            !(state.phase === "ballot" && state.poll === "election" && state.pk && !Object.keys(state.votes).length)) return;
+        act(() => {
+          state.raceBoom = key === "raceBoom";
+          go("explode");
+        });
+        return;
+      case "manual": act(() => go("record")); return;
+      case "electNow":
+        act(() => {
+          go("record");
+          state.skill = "sheriff";
+        });
+        return;
+      case "pickVictim": {
+        const king = state.selected[0];
+        if (state.phase !== "explode" || state.raceBoom || state.role[king] !== "白狼王" ||
+            !living().includes(king) || state.pending.length || !Array.isArray(state.night.victims)) return;
+        act(() => {
+          go("take");
+          state.take = {king,day:state.day};
+        });
+        return;
+      }
+      case "confirmTake":
+        if (canTake(state) && state.selected.length === 1 && value === takeKey()) act(takePlayer);
+        return;
+      case "applyDay":
+        if (["record","explode"].includes(state.phase)) act(recordDay);
+        return;
+      case "ballots": act(() => startVote("vote",living(),living())); return;
+      case "target":
+        if (state.phase !== "ballot" || !(i === 0 || state.targets.includes(i))) return;
+        state.target = i;
+        break;
+      case "voter":
+        if (state.phase !== "ballot" || !state.ballots.includes(i) || i === state.target) return;
+        if (i in state.votes) state.reviewVoter = i;
+        else state.votes[i] = state.target;
+        break;
+      case "keepVote":
+      case "changeVote":
+      case "voidVote":
+      case "removeVote": {
+        const from = state.reviewVoter;
+        if (state.phase !== "ballot" || !from) return;
+        if (key === "changeVote") state.votes[from] = state.target;
+        if (key === "voidVote") state.votes[from] = VOID;
+        if (key === "removeVote") delete state.votes[from];
+        state.reviewVoter = 0;
+        break;
+      }
+      case "tally":
+        if (state.phase === "ballot" && validBallot(state)) act(commitVote);
+        return;
+      case "end": act(() => go("end")); return;
+      case "winner": state.winner = value; break;
+      case "finish":
+        act(() => {
+          log("法官裁定，" + state.winner + "胜");
+          go("report");
+        });
+        history = [];
+        save();
+        draw();
+        submitReport();
+        return;
+      case "send": submitReport(); return;
+      case "json":
+        download(new Blob([JSON.stringify(report(),null,2)],{type:"application/json"}), "战报-" + state.event_id + (attempt ? "-" + attempt : "") + ".json");
+        return;
+      case "copy": copyText(); return;
+      case "image": saveImage(); return;
+      default: return;
+    }
+    save();
+    draw();
+  }
+
+  document.addEventListener("change", event => {
+    const field = event.target.dataset.config;
+    if (lockedRoster || digital || state.phase !== "setup" || !field) return;
+    if (field === "size" || field === "board") {
+      const n = field === "size" ? num(event.target.value) : seats.length;
+      if (!sizes.includes(n)) return;
+      const requested = field === "board" ? event.target.value : state.chooseBoard || preset.board;
+      const available = boardsFor(n).some(p => p.board === requested);
+      if (!available && field === "board") return;
+      if (!available) state.chooseBoard = requested;
+      else delete state.chooseBoard;
+      provision(n, requested);
+      state.board = preset.board;
+      if (mechanical) state.machine = newMachine();
+      else delete state.machine;
+      if (!state.fixedElection) state.election = n >= 10;
+      state.names = seats.map(i => state.names[i-1] ?? (pad(i) + "号"));
+      // Board changes happen before the first deal. Prior swaps belong to a different roster.
+      history = [];
+      swap = 0;
+    } else if (field === "election") {
+      state.fixedElection = event.target.value !== "auto";
+      state.election = state.fixedElection ? event.target.value === "yes" : seats.length >= 10;
+      for (const previous of history) {
+        previous.fixedElection = state.fixedElection;
+        previous.election = state.election;
+      }
+    } else return;
+    save();
+    draw();
+  });
+  document.addEventListener("input", event => {
+    const input = event.target;
+    if (pause || digital || state.phase !== "setup" || input.readOnly) return;
+    if (input.dataset.player) state.names[num(input.dataset.player)-1] = input.value.trim();
+    else if (["judge","event_id"].includes(input.dataset.field)) state[input.dataset.field] = input.value.trim();
+    else return;
+    save();
+  });
+  document.addEventListener("click", e => {
+    const control = e.target.closest("button[data-do]");
+    if (control && !control.disabled) dispatch(control.dataset.do, control.dataset.value);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && !["report","setup"].includes(state.phase)) mask();
+    publishCue();
+  });
+  setInterval(tick, 250);
+  state = fresh();
+  if (digital) {
+    // Only the embedding judge frame can control the electronic round.
+    window.addEventListener("message", event => {
+      if (window.parent === window || event.source !== window.parent ||
+          event.data?.type !== "club-pause" || typeof event.data.paused !== "boolean") return;
+      if (event.data.paused) {
+        holdGame();
+        pause.released = false;
+        if (event.data.resuming && atNight() && !pause.closing) resumeGame();
+        else if (!event.data.resuming && pause.closing) {
+          // A fresh pause supersedes a pending release.
+          pause.closing = false;
+          breakIntro = Date.now() + 5000;
+          updateBreak();
+        }
+      } else if (pause) {
+        // Even a late or missing draft must not expose the role before a
+        // full close-eyes instruction. Repeated acknowledgments are harmless.
+        pause.released = true;
+        resumeGame();
+      }
+    });
+    // The bridge supplies the authorized server snapshot only on first mount.
+    // Later acknowledgements must not reset unsent input or the running timer.
+    $("judge-app").hidden = true;
+    window.clubRestore = snapshot => {
+      delete window.clubRestore;
+      $("judge-app").hidden = Boolean(pause);
+      restore(snapshot);
+      draw();
+    };
+  } else {
+    restore();
+    draw();
+  }
+})();
+</script>
+</body>
+</html>

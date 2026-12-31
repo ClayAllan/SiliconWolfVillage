@@ -64,32 +64,6 @@ STYLE = """
 .wv-stat-value small{font-size:14px;color:var(--muted);margin-left:5px}.wv-stat-sub{color:var(--muted);font-size:12px;margin-top:5px;overflow-wrap:anywhere}
 .wv-section{display:flex;justify-content:space-between;align-items:center;margin:7px 0 8px;font-size:14px;font-weight:600;letter-spacing:.04em}
 .wv-section small{color:var(--muted);font-size:12px;font-weight:400;letter-spacing:.02em}
-.wv-stage{position:relative;width:100%;aspect-ratio:1.15;min-height:480px;border:1px solid var(--line);border-radius:14px;background:radial-gradient(ellipse at 50% 47%,var(--stage1) 0,var(--stage2) 34%,var(--stage3) 65%,var(--stage4) 100%);overflow:hidden;isolation:isolate}
-.wv-stage:before{content:"";position:absolute;inset:15% 13%;border:1px solid #6b665646;border-radius:50%;box-shadow:0 0 0 11px #c6b27a05,0 0 0 12px #c6b27a13,0 0 0 30px #c6b27a04}
-.wv-stage:after{content:"";position:absolute;inset:21% 19%;border:1px dashed #6c7c8c2b;border-radius:50%;z-index:-1}
-.wv-stage-top{position:absolute;top:17px;left:20px;font-size:11px;letter-spacing:.17em;color:var(--muted)}
-.wv-stage-mode{position:absolute;top:15px;right:17px;color:var(--muted);font-size:12px;display:flex;gap:5px;align-items:center}
-.wv-seat{position:absolute;transform:translate(-50%,-50%);width:68px;text-align:center;z-index:2}
-.wv-avatar{position:relative;display:grid;place-items:center;width:53px;height:57px;margin:auto;background:var(--avatar);border:1px solid var(--line);border-radius:13px;color:var(--body);box-shadow:0 3px 14px #0003}
-.wv-seat.wolf .wv-avatar{background:var(--wolf-bg);border-color:var(--line);color:var(--wolf)}.wv-seat.god .wv-avatar{background:var(--god-bg);border-color:var(--line);color:var(--god)}
-.wv-seat.selected .wv-avatar{outline:2px solid var(--gold);outline-offset:4px}
-.wv-seat.speaking .wv-avatar{background:var(--thinking-bg);border-color:var(--thinking);color:var(--thinking);box-shadow:0 0 22px #d9b77b30}
-.wv-seat.dead .wv-avatar{filter:grayscale(1) opacity(0.38);border-color:rgba(120,120,120,0.3)}
-.wv-seat.dead:after{content:"💀";position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:22px;z-index:5;text-shadow:0 0 8px rgba(0,0,0,0.9);pointer-events:none}
-.wv-seat.dead .wv-seat-role{text-decoration:line-through;opacity:.55}
-.wv-seat.dead .wv-seat-state{color:#ff453a!important;font-weight:700}
-.wv-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
-.wv-pill.alive{background:rgba(48,209,88,0.15);color:#30d158;border:1px solid rgba(48,209,88,0.3)}
-.wv-pill.dead{background:rgba(255,69,58,0.15);color:#ff453a;border:1px solid rgba(255,69,58,0.3)}
-.wv-seat-num{position:absolute;top:-7px;left:-6px;background:var(--surface2);border:1px solid var(--line);color:var(--muted);width:20px;height:20px;line-height:19px;font-size:11px;border-radius:6px}
-.wv-seat-role{font-size:12px;color:var(--body);margin-top:7px;white-space:nowrap}
-.wv-seat-state{font-size:10px;color:var(--muted);margin-top:2px;white-space:nowrap}.speaking .wv-seat-state{color:var(--gold)}
-.wv-sheriff{position:absolute;right:-7px;top:-8px;color:var(--gold);font-size:14px;background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:0 4px}
-.wv-stage-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:38%;text-align:center}
-.wv-stage-center .wv-moon{color:var(--body);opacity:.8;margin-bottom:9px}.wv-stage-center h2{font-size:22px;font-weight:400;letter-spacing:.1em;padding:0;margin:8px 0 12px;color:var(--gold)}
-.wv-stage-center p{font-size:13px;line-height:1.9;color:var(--body);margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
-.wv-stage-center .wv-eyebrow{font-size:10px;color:var(--body);line-height:1.8}
-.wv-stage-bottom{position:absolute;bottom:15px;left:0;width:100%;text-align:center;font-size:11px;letter-spacing:.1em;color:var(--muted)}
 .wv-factions{display:flex;gap:18px;padding:14px 4px;flex-wrap:wrap}.wv-faction{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--body)}.wv-dot{height:6px;width:6px;border-radius:50%;background:var(--muted)}.wv-faction b{color:var(--ink);font-weight:500;margin-left:5px}
 .wv-event{padding:13px 0;border-bottom:1px solid var(--line);line-height:1.8;overflow-wrap:anywhere}
 .wv-event:last-child{border:0}.wv-event-head{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-bottom:6px}
@@ -112,7 +86,7 @@ STYLE = """
 .st-key-playback [data-testid="stHorizontalBlock"]{gap:.5rem;flex-wrap:wrap}.st-key-playback [data-testid="stColumn"]{min-width:116px!important;flex:1 1 116px!important}
 .st-key-workspace [data-testid="stHorizontalBlock"]{align-items:start}
 @media(max-width:1100px){[data-testid="stMainBlockContainer"]{padding:2.5rem 1rem 1.5rem}.st-key-workspace>[data-testid="stLayoutWrapper"]>[data-testid="stHorizontalBlock"]{flex-wrap:wrap}.st-key-workspace>[data-testid="stLayoutWrapper"]>[data-testid="stHorizontalBlock"]>[data-testid="stColumn"]{flex:1 1 100%!important;width:100%!important;min-width:100%!important}.wv-stat{padding:13px}.wv-matrix{grid-template-columns:repeat(3,1fr)}}
-@media(max-width:600px){.wv-header-right .wv-session{display:none}.wv-brand-name{font-size:21px}.wv-header{padding-bottom:14px}.wv-overview{grid-template-columns:repeat(2,1fr)}.wv-stat:nth-child(2){border-right:0}.wv-stat:nth-child(-n+2){border-bottom:1px solid var(--line)}.wv-stage{min-height:480px}.wv-avatar{width:44px;height:48px;border-radius:11px}.wv-seat-role{font-size:11px}.wv-seat{width:55px}.wv-stage-center h2{font-size:18px}.wv-stage-center p{font-size:12px}.wv-stage-mode{font-size:11px}.wv-matrix{grid-template-columns:repeat(2,1fr)}.wv-intro h1{font-size:21px}.wv-footer span:last-child{display:none}}
+@media(max-width:600px){.wv-header-right .wv-session{display:none}.wv-brand-name{font-size:21px}.wv-header{padding-bottom:14px}.wv-overview{grid-template-columns:repeat(2,1fr)}.wv-stat:nth-child(2){border-right:0}.wv-stat:nth-child(-n+2){border-bottom:1px solid var(--line)}.wv-matrix{grid-template-columns:repeat(2,1fr)}.wv-intro h1{font-size:21px}.wv-footer span:last-child{display:none}}
 @media(max-width:760px){.st-key-playback [data-testid="stColumn"]{flex:1 1 calc(33.333% - .5rem)!important;min-width:0!important}}
 @media(max-width:430px){.st-key-playback [data-testid="stColumn"]{flex:1 1 calc(50% - .5rem)!important}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
@@ -130,7 +104,9 @@ STYLE = """
 
 
 def stylesheet(theme="light"):
-    return "<style>" + theme_variables(theme) + "</style>" + STYLE
+    from ui import moon_cards, moon_recap, moonlight
+    return (STYLE + "<style>" + theme_variables(theme) + moonlight.scene_css()
+            + moon_cards.stylesheet() + moon_recap.stylesheet() + "</style>")
 
 
 def header(engine, *, demo=False, running=False):
@@ -159,36 +135,79 @@ def overview(engine, usage, *, demo=False):
         f'<div class="wv-stat-sub">{text(sub)}</div></div>' for label, value, sub in values) + '</div>'
 
 
-def stage(players, current=None, selected=1, sheriff=None, engine=None):
+def life_badge(alive):
+    if alive is None:
+        return '<span class="wv-pill">状态未公布</span>'
+    if alive:
+        return '<span class="wv-pill alive">存活</span>'
+    return '<span class="wv-pill dead">已出局</span>'
+
+
+def _snippet(value, limit=210):
+    # Keep user-controlled speeches in one HTML block in Markdown as well as st.html.
+    value = " ".join(str(value or "").split())
+    return text(value[:limit] + ("…" if len(value) > limit else "")).replace("[", "&#91;").replace("]", "&#93;")
+
+
+def stage(players, current=None, selected=1, sheriff=None, engine=None, *, hide_roles=False):
+    """Only consume the authorized view. Hidden seats have no faction-specific styling."""
+    from ui.moonlight import is_night
+
+    phase = engine.phase if engine else "准备中"
+    night = is_night(phase)
+    latest = {}
+    for row in reversed(engine.public_log if engine else ()):
+        seat_id = row.get("seat")
+        if row.get("kind") == "player" and type(seat_id) is int and seat_id in players:
+            latest.setdefault(seat_id, row)
+            if len(latest) == len(players):
+                break
     seats = []
     for seat in range(1, 13):
         player = players[seat]
-        role = player.get("role", "未知")
+        role = "未知" if hide_roles else player.get("role", "未知")
         role_class = config.ROLE_CLASSES.get(role)
-        camp = "wolf" if role_class and role_class.camp == "狼人" else "god" if role in config.GOD_ROLES else "villager"
-        mark = "wolf" if camp == "wolf" else "shield" if camp == "god" else "person"
+        camp = ("unknown" if not role_class else "wolf" if role_class.camp == "狼人"
+                else "god" if role in config.GOD_ROLES else "villager")
+        dead = player["alive"] is False
         classes = " ".join(["wv-seat", camp, "selected" if seat == selected else "",
-                            "speaking" if seat == current else "", "dead" if not player["alive"] else ""])
+                            "speaking" if seat == current else "", "dead" if dead else ""])
         angle = math.radians(-90 + (seat - 1) * 30)
         x, y = 50 + 39 * math.cos(angle), 50 + 36 * math.sin(angle)
-        state = "已出局" if not player["alive"] else "正在思考 / 发言" if seat == current else "等待入席" if engine is None else "存活"
-        badge = '<span class="wv-sheriff">♔</span>' if sheriff == seat else ""
-        seats.append(f'<div class="{classes}" style="left:{x:.2f}%;top:{y:.2f}%" aria-label="{seat}号 {text(role)} {state}">'
-                     f'<div class="wv-avatar">{icon(mark,28)}<span class="wv-seat-num">{seat:02d}</span>{badge}</div>'
-                     f'<div class="wv-seat-role">{text(role)}</div><div class="wv-seat-state">{state}</div></div>')
-    latest = next((row for row in reversed(engine.public_log) if row.get("kind") == "player"), None) if engine else None
-    title = f"{current:02d} 号的回合" if current else "夜幕将至"
-    phase = engine.phase if engine else "十二席位，等待一场交锋"
-    speech = (latest.get("text", "")[:130] if latest and latest.get("seat") == current else
-              "正在斟酌局势。行动返回后，公开发言会呈现在这里。" if current else
-              "选择一套板子，让十二个 AI 在同一张圆桌上推理、伪装与交锋。")
+        state = ("已出局" if dead else "正在思考 / 发言" if seat == current else
+                 "等待入席" if engine is None else "存活" if player["alive"] else "未公布")
+        badge = '<span class="wv-sheriff">警长</span>' if sheriff == seat else ""
+        shown = "出局" if dead else "行动中" if current == seat else ""
+        caption = "" if role == "未知" else text(role)
+        last = latest.get(seat, {})
+        speech = _snippet(last.get("text")) or "暂无公开发言。"
+        where = _snippet(last.get("phase", ""), 50)
+        seats.append(
+            f'<details name="wv-round" class="{classes}"><summary style="--x:{x:.2f}%;--y:{y:.2f}%" '
+            f'aria-label="{seat}号 {text(role)} {state}"><span class="wv-avatar">{seat:02d}{badge}</span>'
+            f'<span class="wv-seat-role">{caption}</span><span class="wv-seat-state">{shown}</span></summary>'
+            f'<div class="wv-detail"><b>{seat:02d} 号 · {text(role)} · {state}</b>'
+            f'<p>{speech}</p><small>{where}　再点席位收起</small></div></details>')
+    mode = f"{engine.viewer_seat} 号视角" if engine and getattr(engine, "limited", False) else "全知观战"
     if engine and engine.winner:
-        title, speech = f"{engine.winner}获胜", "本局已结束，可在侧栏导出完整复盘。"
-    return ('<div class="wv-stage"><div class="wv-stage-top">THE VILLAGE / 12 SEATS</div>'
-            f'<div class="wv-stage-mode">{icon("eye",13)} {str(engine.viewer_seat) + " 号视角" if engine and getattr(engine,"limited",False) else "全知观战"}</div>' + ''.join(seats) +
-            f'<div class="wv-stage-center"><div class="wv-moon">{icon("moon",36)}</div>'
-            f'<div class="wv-eyebrow">{text(phase)}</div><h2>{text(title)}</h2><p>{text(speech)}</p></div>'
-            '</div>')
+        title, cue, detail = f"{engine.winner}获胜", "终局", "可在终局复盘中回看发言与投票。"
+    elif current:
+        title = f"{current:02d} 号的回合"
+        cue, detail = "正在行动", "行动完成后，公开记录会出现在对局动态中。"
+        if not night and current in latest:
+            cue, detail = "最近一次公开发言", latest[current].get("text", "")
+    elif night:
+        title, cue, detail = "夜幕降临", "夜间行动", "天亮后，法官将公布昨夜的结果。"
+    else:
+        title, cue = "白天阶段", "等待下一步行动"
+        detail = next((row.get("text", "") for row in reversed(engine.public_log)
+                       if row.get("kind") == "judge"), "留意场上的发言与投票。")
+    return (f'<div class="wv-stage {"night" if night else "day"}"><div class="wv-ring"></div>'
+            f'<div class="wv-stage-top">{icon("eye",16)} {text(mode)}</div>'
+            f'<div class="wv-stage-mode">{_snippet(phase, 32)}</div>'
+            f'<div class="wv-stage-center"><div class="wv-eyebrow">{cue}</div>'
+            f'<h2>{text(title)}</h2><p>{_snippet(detail, 130)}</p></div>' + "".join(seats)
+            + '<div class="wv-prompt">点击席位查看公开发言</div></div>')
 
 
 def factions(engine, *, reveal_counts=None):
