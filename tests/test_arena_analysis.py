@@ -129,6 +129,38 @@ class ArenaAnalysisTests(unittest.TestCase):
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["good_vote_accuracy_numerator"], "1")
 
+    def test_mixed_complete_and_missing_numeric_config_cohorts_sort_deterministically(self):
+        cases = (
+            ("temperature", "missing_temperature"),
+            ("agent_timeout", "missing_agent_timeout"),
+            ("react_budget", "missing_react_budget"),
+        )
+        for field, expected_reason in cases:
+            for complete_first in (True, False):
+                with self.subTest(field=field, complete_first=complete_first):
+                    with tempfile.TemporaryDirectory() as root:
+                        if complete_first:
+                            add_manifest(root, "a_complete", game_id="g-complete")
+                            add_manifest(root, "b_missing", game_id="g-missing", **{field: None})
+                        else:
+                            add_manifest(root, "a_missing", game_id="g-missing", **{field: None})
+                            add_manifest(root, "b_complete", game_id="g-complete")
+                        report = build_arena_report(root)
+                        self.assertEqual(report["archive_count"], 2)
+                        self.assertEqual(report["eligible_games"], 1)
+                        self.assertEqual(report["excluded_archives"], 1)
+                        self.assertEqual(report["exclusion_reasons"], {expected_reason: 1})
+                        self.assertEqual(len(report["cohorts"]), 2)
+                        complete_cohort, missing_cohort = report["cohorts"]
+                        self.assertIsNotNone(complete_cohort[field])
+                        self.assertEqual(complete_cohort["eligible_games"], 1)
+                        self.assertEqual(complete_cohort["excluded_archives"], 0)
+                        self.assertEqual(complete_cohort["exclusion_reasons"], {})
+                        self.assertIsNone(missing_cohort[field])
+                        self.assertEqual(missing_cohort["eligible_games"], 0)
+                        self.assertEqual(missing_cohort["excluded_archives"], 1)
+                        self.assertEqual(missing_cohort["exclusion_reasons"], {expected_reason: 1})
+
 
 if __name__ == "__main__":
     unittest.main()
