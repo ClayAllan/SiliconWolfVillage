@@ -66,6 +66,7 @@ export default function ({parentElement, data, setTriggerValue}) {
   const shield = button("收起", "conceal", hide);
   const special = new Set(["guard","wolf","seer","poison","antidote","learn","mechanic_kill","pierce",
                             "gargoyle_check","gargoyle_kill","charm","dream","magic_first","magic_second",
+                            "fear","merchant_target","lucky_guard","lucky_poison","lucky_seer",
                             "duel","shoot","transfer","vote","recommend","explode_take"]);
   let pending = false, privacyDelay, releaseDelay, coverDelay, showDelay;
   let dismissal;
@@ -173,9 +174,10 @@ export default function ({parentElement, data, setTriggerValue}) {
         info?.kind === "guard" && info.previous === n ? "昨守" :
         info?.kind === "beauty" && info.previous === n ? "昨魅" :
         info?.kind === "dreamer" && info.previous === n ? "昨梦" :
+        info?.kind === "nightmare" && info.previous === n ? "昨恐" :
         (info?.kills?.includes(n) || info?.kill === n) ? "刀口" :
         (state.manual || info?.kind === "seer" || info?.kind === "mechanic" || info?.kind === "gargoyle" ||
-          info?.kind === "magician" || data.phase === "wolf" ||
+          info?.kind === "magician" || info?.kind === "lucky" || data.phase === "wolf" ||
           (result?.kind === "seer" && result.target === n)) && data.marks?.[n]);
       if (n === data.seat) {
         tile.classList.add("mine");
@@ -309,6 +311,14 @@ export default function ({parentElement, data, setTriggerValue}) {
       identity.append(node("div", "", "昨夜魅惑 " + number(info.previous) + " 号 · 不可连魅"));
     } else if (info.kind === "dreamer" && info.previous) {
       identity.append(node("div", "", "昨夜摄梦 " + number(info.previous) + " 号 · 再选将使其出局"));
+    } else if (info.kind === "nightmare" && info.previous) {
+      identity.append(node("div", "", "昨夜恐惧 " + number(info.previous) + " 号 · 不可连恐"));
+    } else if (info.kind === "merchant") {
+      const skillName = {1:"查验", 2:"毒药", 3:"守护"}[info.skill];
+      identity.append(node("div", "pack-count", skillName ? "已选赋予 · " + skillName + " · 请选目标" : "全局一次 · 赠狼将反噬出局"));
+    } else if (info.kind === "lucky") {
+      const skillName = {seer:"查验", poison:"毒药", guard:"守护"}[info.skill] || "技能";
+      identity.append(node("div", "pack-count", "幸运儿 · 拥有一次性" + skillName));
     }
     if ((info.kind === "seer" || info.kind === "mechanic" || info.kind === "gargoyle") && info.checks?.length) {
       const checks = new Map(info.checks.map(c => [c.target, c.camp]));
@@ -387,6 +397,11 @@ export default function ({parentElement, data, setTriggerValue}) {
           ({poison:"点头像选毒药目标", antidote:"点亮起的头像救人", wolf:"商定后由一人点头像落刀",
             explode_take:"点头像选要带走的玩家", duel:"点头像选要决斗的玩家 · 全局一次",
             charm:"点头像选今晚魅惑的对象", dream:"点头像选今晚的梦游者",
+            fear:"点头像选今晚要恐惧的玩家，或不恐惧",
+            merchant_target:"点头像选要赋予技能的玩家",
+            lucky_guard:"点头像选幸运守护对象，或留待后夜",
+            lucky_poison:"点头像选幸运毒药目标，或留待后夜",
+            lucky_seer:"点头像选幸运查验目标，或留待后夜",
             gargoyle_check:"点头像查验具体身份", gargoyle_kill:"选择落刀目标或空刀",
             magic_first:"选第一位交换对象，或今晚不交换", magic_second:"选第二位交换对象",
             learn:"选择学习对象 · 仅一次", mechanic_kill:"选择普通刀目标", pierce:"选择另一人 · 破盾刀仅一次"}[spec.action] || "点头像选择对象") : "请选择";
@@ -618,6 +633,16 @@ export default function ({parentElement, data, setTriggerValue}) {
       hide();
       const lines = data.records?.length ? data.records.slice().reverse() : ["暂时没有公开记录"];
       showSheet("公开记录", ...lines.map(t => node("p", "", t)));
+    }));
+  }
+  if (data.boardGuide) {
+    dock.append(button("规则", "", () => {
+      hide();
+      const g = data.boardGuide;
+      showSheet("板子速查 · " + g.title,
+        node("p", "", "阵容：" + g.roles.join("、")),
+        node("p", "", "夜间顺序：" + g.order.join(" → ")),
+        node("p", "", "要点：" + g.tags.join(" · ")));
     }));
   }
   if (privateSeat || (data.controller && data.stage === "playing")) {

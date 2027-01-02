@@ -11,8 +11,10 @@ import streamlit.components.v2 as components
 from streamlit import runtime
 
 from engine.club_boards import (
-    MAGICIAN_WHITE, MECHANICAL, WHITE_DREAM, WHITE_GRAVE, WHITE_GUARD, board_name,
+    DREAM_GHOST, MAGICIAN_WHITE, MECHANICAL, WHITE_DREAM, WHITE_GRAVE, WHITE_GUARD,
+    board_name, rules_for,
 )
+from ui.club_rules import highlights as board_highlights
 from service.club_preflight import TableLoginRequired, table_view
 from service.club_table import demo_focus, table_action
 from storage.club_store import ClubStoreError, MemoryStore
@@ -148,9 +150,26 @@ def _club_face(role, seat, board):
     card = face_html(role, seat)
     if role == "白狼王":
         return card.replace("白天自爆时可以带走一名玩家。", "竞选只能普通自爆。公布死讯后，可在讨论时自爆带走一人。")
-    if role == "猎人" and board in (WHITE_GUARD, WHITE_GRAVE, WHITE_DREAM, MAGICIAN_WHITE):
-        return card.replace("被刀或放逐可开枪，被毒时不能开枪。", "被刀、放逐或白狼王带走时，未终局可开枪。被毒或摄梦连带不能开枪。" if board == WHITE_DREAM else "被刀、放逐或白狼王带走时，未终局可开枪。被毒不能开枪。")
+    if role == "猎人" and board in (WHITE_GUARD, WHITE_GRAVE, WHITE_DREAM, MAGICIAN_WHITE, DREAM_GHOST):
+        return card.replace("被刀或放逐可开枪，被毒时不能开枪。", "被刀、放逐或白狼王带走时，未终局可开枪。被毒或摄梦连带不能开枪。" if board in (WHITE_DREAM, DREAM_GHOST) else "被刀、放逐或白狼王带走时，未终局可开枪。被毒不能开枪。")
     return card
+
+
+def _board_guide(view):
+    """Public board overview for the in-table quick reference sheet."""
+    size = len(view["seats"])
+    board = view.get("board")
+    rules = rules_for(size, board)
+    counts = []
+    for name in dict.fromkeys(rules.roles):
+        n = rules.roles.count(name)
+        counts.append(f"{name}×{n}" if n > 1 else name)
+    return {
+        "title": f"{size} 人 · {board_name(size, board)}",
+        "roles": counts,
+        "order": list(rules.night_order),
+        "tags": board_highlights(size, board, view.get("election", size >= 10)),
+    }
 
 
 def _hand(view, key, submit, public, can_sit, demo):
@@ -187,6 +206,7 @@ def _hand(view, key, submit, public, can_sit, demo):
             "submitted": bool(game.get("submitted")), "canSit": sitting, "ready": ready,
             "swap": view.get("swap"), "confirmed": view["ready"],
             "automatic": view["mode"] == "auto", "board": view.get("board"),
+            "boardGuide": _board_guide(view),
         },
         on_move_change=lambda: None, on_wake_change=_sync_hand,
     )

@@ -15,8 +15,8 @@ class RoleLibraryTests(TestCase):
         cards = catalogue()
         club = {role for preset in PRESETS for role in roles_for(*preset)}
         self.assertCountEqual((c["name"] for c in cards), set(ROLE_CLASSES) | club)
-        self.assertEqual(len(cards), 18)
-        self.assertEqual(set(c["index"] for c in cards), set(range(18)))
+        self.assertEqual(len(cards), 20)
+        self.assertEqual(set(c["index"] for c in cards), set(range(20)))
         for card in cards:
             name = card["name"]
             self.assertEqual(name, PORTRAITS[card["index"]])
@@ -30,12 +30,16 @@ class RoleLibraryTests(TestCase):
 
     def test_club_only_roles_do_not_extend_the_ai_deck_or_leak_to_unsupported_sizes(self):
         cards = {c["name"]: c for c in catalogue()}
-        self.assertEqual({name for name, c in cards.items() if not c["ai"]}, {"机械狼", "通灵师", "白痴", "石像鬼"})
+        self.assertEqual({name for name, c in cards.items() if not c["ai"]},
+                         {"机械狼", "通灵师", "白痴", "石像鬼", "噩梦之影", "奇迹商人"})
         for name in ("机械狼", "通灵师"):
             self.assertNotIn(name, ROLE_CLASSES)
             self.assertEqual(cards[name]["club"], {MECHANICAL: [9, 10, 11, 12]})
         self.assertEqual(cards["白痴"]["camp"], "好人")
         self.assertEqual(cards["石像鬼"]["camp"], "狼人")
+        self.assertEqual(cards["噩梦之影"]["camp"], "狼人")
+        self.assertEqual(cards["奇迹商人"]["camp"], "好人")
+        self.assertEqual(cards["恶灵骑士"]["camp"], "狼人")
         self.assertEqual(cards["守卫"]["club"][MECHANICAL], [11, 12])
         self.assertEqual(cards["机械狼"]["camp"], "狼人")
         self.assertEqual(cards["通灵师"]["camp"], "好人")

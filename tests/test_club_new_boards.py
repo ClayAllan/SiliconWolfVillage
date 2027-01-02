@@ -13,8 +13,9 @@ from pathlib import Path
 from unittest import TestCase
 
 from engine.club_boards import (
-    BEAUTY_KNIGHT, GARGOYLE_GRAVE, IDIOT_BOARD, MAGICIAN_WHITE, PRESETS,
-    READ_PRESETS, WHITE_DREAM, board_name, roles_for, rules_for,
+    BEAUTY_KNIGHT, DREAM_GHOST, GARGOYLE_GRAVE, IDIOT_BOARD, MAGICIAN_WHITE,
+    MERCHANT_BOARD, NIGHTMARE_BOARD, PRESETS, READ_PRESETS, WHITE_DREAM,
+    board_name, roles_for, rules_for,
 )
 from engine.club_referee import Referee
 from service.club_reports import statistics, validate_report
@@ -395,11 +396,137 @@ class MagicianWhiteTests(NewBoardsRefereeBase):
         self.tick("wolf")
 
 
+class AdvancedBoardsTests(NewBoardsRefereeBase):
+    def test_dream_ghost_reflects_poison_and_blocks_wolf_knife_and_explode(self):
+        self.start(12, DREAM_GHOST, election=False)
+        ghost = self.seat_of("恶灵骑士")
+        dreamer = self.seat_of("摄梦人")
+        witch = self.seat_of("女巫")
+        seer = self.seat_of("预言家")
+        hunter = self.seat_of("猎人")
+        # Night 1: wolves knife GhostRider (immune), witch poisons GhostRider -> reflects onto witch!
+        self.act(dreamer, "dream", 5)
+        self.tick("wolf")
+        self.act(1, "wolf", ghost)
+        self.tick("witch")
+        self.assertIsNone(self.view(witch)["role_info"]["kill"])  # ghost immune to wolf knife
+        self.act(witch, "poison", ghost)
+        self.tick("seer")
+        self.act(seer, "seer", ghost)
+        self.assertEqual(self.view(seer)["result"]["camp"], "狼人")
+        self.act(seer, "ack_seer")
+        self.tick("hunter")
+        self.act(hunter, "ack_hunter")
+        self.tick("death")
+        # GhostRider survives, witch died from one-time reflect; seer survives because shield already spent!
+        self.assertIn(ghost, self.view()["alive"])
+        self.assertNotIn(witch, self.view()["alive"])
+        self.assertIn(seer, self.view()["alive"])
+        self.tick("last_words")
+        self.finish_speeches()
+        # GhostRider cannot self-destruct in discussion
+        self.assertFalse(any(a["action"] == "explode" for a in self.view(ghost)["actions"]))
+
+    def test_nightmare_first_night_fear_blocks_wolf_pack_and_god_skills(self):
+        self.start(12, NIGHTMARE_BOARD, election=False)
+        nightmare = self.seat_of("噩梦之影")
+        guard = self.seat_of("守卫")
+        witch = self.seat_of("女巫")
+        seer = self.seat_of("预言家")
+        hunter = self.seat_of("猎人")
+        # Night 1: Nightmare accidentally fears ordinary wolf 1 -> entire wolf pack forced empty knife!
+        self.act(nightmare, "fear", 1)
+        self.tick("guard")
+        self.act(guard, "guard", 5)
+        self.tick("wolf")
+        # Nightmare is not in wolf pack on Night 1, and wolf pack only gets empty knife (0)
+        self.assertNotIn(nightmare, self.r._required)
+        self.assertEqual([c["value"] for c in self.view(1)["actions"][0]["choices"]], [0])
+        self.act(1, "wolf", 0)
+        self.tick("witch")
+        self.act(witch, "skip")
+        self.tick("seer")
+        self.act(seer, "seer", 1)
+        self.act(seer, "ack_seer")
+        self.tick("hunter")
+        self.act(hunter, "ack_hunter")
+        self.tick("speech")
+        self.finish_speeches()
+        for s in self.view()["alive"]:
+            self.act(s, "vote", 0)
+        # Night 2: Nightmare fears Seer and joins wolf pack!
+        self.assertEqual(self.r.phase, "nightmare")
+        self.act(nightmare, "fear", seer)
+        self.tick("guard")
+        self.act(guard, "guard", 0)
+        self.tick("wolf")
+        self.assertIn(nightmare, self.r._required)
+        self.act(nightmare, "wolf", 0)
+        self.tick("witch")
+        self.act(witch, "skip")
+        self.tick("seer")
+        # Feared Seer only gets ack_seer (cannot inspect)
+        self.assertEqual([a["action"] for a in self.view(seer)["actions"]], ["ack_seer"])
+        self.act(seer, "ack_seer")
+        self.tick("hunter")
+        self.act(hunter, "ack_hunter")
+        self.tick("speech")
+
+    def test_merchant_grants_lucky_skill_to_good_and_backfires_on_wolf(self):
+        # Case 1: Good player becomes Lucky One and uses Poison on Night 1
+        self.start(12, MERCHANT_BOARD, election=False)
+        merchant = self.seat_of("奇迹商人")
+        witch = self.seat_of("女巫")
+        seer = self.seat_of("预言家")
+        hunter = self.seat_of("猎人")
+        villager = 5
+        self.act(merchant, "merchant_skill", 2)  # poison
+        self.act(merchant, "merchant_target", villager)
+        self.tick("lucky")
+        self.act(villager, "lucky_poison", 1)  # poisons wolf 1
+        self.tick("wolf")
+        self.act(1, "wolf", 0)
+        self.tick("witch")
+        self.act(witch, "skip")
+        self.tick("seer")
+        self.act(seer, "seer", 2)
+        self.act(seer, "ack_seer")
+        self.tick("hunter")
+        self.act(hunter, "ack_hunter")
+        self.tick("death")
+        self.assertNotIn(1, self.view()["alive"])
+        self.assertIn(merchant, self.view()["alive"])
+
+        # Case 2: Granting to a Wolf invalidates skill and backfires onto Merchant
+        self.start(12, MERCHANT_BOARD, election=False)
+        merchant = self.seat_of("奇迹商人")
+        witch = self.seat_of("女巫")
+        seer = self.seat_of("预言家")
+        hunter = self.seat_of("猎人")
+        self.act(merchant, "merchant_skill", 1)  # seer
+        self.act(merchant, "merchant_target", 1)  # wolf 1!
+        self.tick("lucky")
+        self.assertEqual(self.r._required, [])
+        self.tick("wolf")
+        self.act(1, "wolf", 0)
+        self.tick("witch")
+        self.act(witch, "skip")
+        self.tick("seer")
+        self.act(seer, "seer", 2)
+        self.act(seer, "ack_seer")
+        self.tick("hunter")
+        self.act(hunter, "ack_hunter")
+        self.tick("death")
+        self.assertNotIn(merchant, self.view()["alive"])
+        self.assertIn(1, self.view()["alive"])
+
+
 class NewBoardsIntegrationTests(TestCase):
     def test_all_new_boards_validate_reports_stats_voice_and_offline_judge_catalog(self):
         new_presets = [
             (12, IDIOT_BOARD), (11, IDIOT_BOARD), (12, BEAUTY_KNIGHT),
             (12, GARGOYLE_GRAVE), (12, WHITE_DREAM), (12, MAGICIAN_WHITE),
+            (12, DREAM_GHOST), (12, NIGHTMARE_BOARD), (12, MERCHANT_BOARD),
         ]
         for size, board in new_presets:
             with self.subTest(size=size, board=board):
