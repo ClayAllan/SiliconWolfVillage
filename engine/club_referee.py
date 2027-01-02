@@ -282,9 +282,11 @@ class Referee:
         if self._night_spacing:
             # Cover one 1.5s poll, the eye-closing clip (including the initial
             # howl at nightfall) and a full 3s gap. Preserve the action window.
-            # Reserve another second for the longer closing calls.
-            long_close = ((self._mechanic and phase in ("witch", "hunter")) or
-                          (phase == "hunter" and "grave" in self._night_roles))
+            # Reserve another second for the longer closing calls of 3-character roles.
+            order = list(self._night_roles)
+            idx = order.index(phase)
+            prev_phase = order[idx - 1] if idx > 0 else None
+            long_close = prev_phase in ("mechanic", "medium", "grave", "magician", "dreamer", "gargoyle", "beauty")
             handoff = 8 if long_close else 7
             now += (9 if prompt.startswith("天黑") else handoff) + 6 * len(self._news)
         self._enter(now, phase, f"第{g.day}夜 · {role}", prompt, required, seconds=seconds)
@@ -465,7 +467,8 @@ class Referee:
                 order += [(3, "死左 · 座位号递减"), (4, "死右 · 座位号递增")]
             buttons.insert(0, _action("order", "确定发言顺序", order))
         elif phase == "recommend":
-            buttons.insert(0, _action("recommend", "提交归票建议", _targets(others, "不归票")))
+            rec_targets = [s for s in others if not (self._idiot and self._idiot.revealed and s == self._idiot.seat)]
+            buttons.insert(0, _action("recommend", "提交归票建议", _targets(rec_targets, "不归票")))
         return buttons
 
     def _mechanic_actions(self, alive, others):

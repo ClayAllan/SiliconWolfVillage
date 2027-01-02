@@ -139,6 +139,18 @@ class VoiceTests(unittest.TestCase):
                          "11号自爆，白天结束。12号出局。请出局玩家查看手机，其他玩家稍候。")
         final = cue(boom + "游戏结束，好人阵营获胜。", private=["预选目标12号"])
         self.assertEqual([line["clips"] for line in final["lines"]], [["s11", "explode"], ["good"]])
+        for text, expected in [
+            ("守卫请闭眼。", ["guardOff"]),
+            ("6号翻牌白痴，免除放逐并失去投票权。", ["s6", "idiotFlip"]),
+            ("6号翻牌白痴，免除放逐，失去投票权与警徽。", ["s6", "idiotFlipBadge"]),
+            ("5号殉情出局。", ["s5", "martyr"]),
+            ("9号翻牌骑士，决斗2号。", ["s9", "knightDuel", "s2"]),
+            ("2号出局，白天结束。", ["s2", "duelEnd"]),
+            ("9号以死谢罪。", ["s9", "duelFail"]),
+            ("请4号继续白天发言，说完请点结束发言。", ["s4", "resumeSpeak"]),
+            ("请4号继续放逐 PK 发言，说完请点结束发言。", ["s4", "resumeSpeak"]),
+        ]:
+            self.assertEqual(cue(text)["lines"][0]["clips"], expected)
 
     def test_packaged_sound_cues(self):
         audio, clips = _bank()
@@ -155,7 +167,7 @@ class VoiceTests(unittest.TestCase):
         self.assertTrue(more.startswith((b"ID3", b"\xff")))
         self.assertLess(len(more), 240_000)
         self.assertFalse(set(clips) & set(offsets))
-        self.assertEqual(required | {"fxMech", "fxMedium", "idiotFlip", "knightDuel"}, set(clips) | set(offsets))
+        self.assertEqual(required | {"fxMech", "fxMedium"}, set(clips) | set(offsets))
         end = 0
         for start, duration in sorted(offsets.values()):
             self.assertGreater(start, end)
@@ -166,7 +178,8 @@ class VoiceTests(unittest.TestCase):
             self.assertLess(clips[clip][1], 5)
         for clip in ("grave", "graveOff", "explode", "magician", "magicianOff",
                      "dreamer", "dreamerOff", "gargoyle", "gargoyleOff",
-                     "beauty", "beautyOff", "idiotFlip", "knightDuel"):
+                     "beauty", "beautyOff", "idiotFlip", "idiotFlipBadge",
+                     "martyr", "knightDuel", "duelEnd", "duelFail", "resumeSpeak"):
             self.assertIn(clip, clips)
             self.assertIsInstance(clips[clip][0], (int, float))
         previous_end = 0

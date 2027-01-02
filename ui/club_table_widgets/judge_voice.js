@@ -20,14 +20,8 @@ let player, config, last, lines = [], sync = 0;
 function project() {
   if (!last || !config || !player) return;
   const {phase, paused, breakPhase} = last;
-  // A device with no local Chinese voice can still play the generic
-  // close-eyes clip. Keep its *Off suffix so the gap starts after playback.
-  const clips = config.clips;
-  const manualClose = clips?.dark && !clips.graveOff &&
-    lines.some(line => line.clips.includes("graveOff")) &&
-    !window.speechSynthesis?.getVoices().some(v => v.localService && /^zh([-_]|$)/i.test(v.lang));
   player.update({
-    ...config, clips:manualClose ? {...clips, graveOff:clips.dark} : clips,
+    ...config,
     turn:phase, paused, lines, sync, mechanical:!!last.mechanical,
     night:!!script[phase] && phase !== "dawn",
     breakPhase:config.breakDue && paused ? "overdue" : breakPhase,

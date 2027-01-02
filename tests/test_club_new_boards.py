@@ -104,6 +104,43 @@ class IdiotBoardTests(NewBoardsRefereeBase):
         self.assertNotIn(idiot, self.r._targets)
         self.assertEqual(self.view(idiot)["actions"], [])
 
+    def test_sheriff_recommend_excludes_revealed_idiot(self):
+        self.start(12, IDIOT_BOARD, election=True)
+        idiot = self.seat_of("白痴")
+        seer = self.seat_of("预言家")
+        witch = self.seat_of("女巫")
+        hunter = self.seat_of("猎人")
+        self.act(1, "wolf", 0)
+        self.tick("witch")
+        self.act(witch, "skip")
+        self.tick("seer")
+        self.act(seer, "seer", 1)
+        self.act(seer, "ack_seer")
+        self.tick("hunter")
+        self.act(hunter, "ack_hunter")
+        self.tick("join")
+        for s in range(1, 13):
+            self.act(s, "join", int(s == seer))
+        self.act(seer, "order", 1)
+        self.finish_speeches()
+        self.act(seer, "recommend", idiot)
+        self.vote_target(idiot)
+        # Night 2 -> Day 2 sheriff recommend must exclude revealed idiot
+        self.act(1, "wolf", 0)
+        self.tick("witch")
+        self.act(witch, "skip")
+        self.tick("seer")
+        self.act(seer, "seer", 2)
+        self.act(seer, "ack_seer")
+        self.tick("hunter")
+        self.act(hunter, "ack_hunter")
+        self.tick("order")
+        self.act(seer, "order", 1)
+        self.finish_speeches()
+        self.assertEqual(self.r.phase, "recommend")
+        rec_values = [c["value"] for c in self.view(seer)["actions"][0]["choices"]]
+        self.assertNotIn(idiot, rec_values)
+
     def test_eleven_seat_idiot_is_dual_side_until_killed_at_night(self):
         self.start(11, IDIOT_BOARD, election=False)
         rules = rules_for(11, IDIOT_BOARD)
