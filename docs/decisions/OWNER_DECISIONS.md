@@ -293,6 +293,17 @@
   - `12 魔术师白狼王`: white wolf king + 3 ordinary wolves, seer, witch, hunter, magician, 4 villagers. Magician → pack → witch → seer → hunter. Magician may swap two previously unswapped living seats (or skip) for that night only, redirecting night kills, witch saves/poison, and seer inspections without disclosing the swap.
 - **Boundaries:** Preserve online play, legacy presets/indices (`READ_PRESETS[0..14]`), access boundaries, and V2 archive compatibility. Work on a feature branch; no direct pushes to `main`, no production data/configuration edits, restarts, or paid API calls.
 
+### DEC-035 — Three additional 12-player advanced trial boards, sound mix presets, and in-table quick rules
+
+- **State:** APPROVED on 2027-01-02 (Beijing time).
+- **Owner wording:** “继续扩展吧。你说的都可以加入。”
+- **Scope:** Add three 12-player in-person trial boards (`12 摄梦人恶灵骑士`, `12 噩梦之影`, `12 奇迹商人`, bringing total presets to 24), unified-style SVG art for `噩梦之影` and `奇迹商人` on portrait sheet 2 (20 illustrated roles total, reusing `extra_roles.jpg` for `恶灵骑士`), dark ominous Mandarin voice cues (`nightmare`/`nightmareOff`, `merchant`/`merchantOff`, `lucky`/`luckyOff`) within the 2 MB `host.mp3` limit, device-local audio mix presets (`暗夜压迫` / `清晰主持` / `纯净口令`), and an in-table public quick-rules sheet in the electronic table dock.
+- **Rules & presets:**
+  - `12 摄梦人恶灵骑士`: ghost rider + 3 ordinary wolves, seer, witch, hunter, dreamer, 4 villagers. Dreamer → pack → witch → seer → hunter. Ghost rider shares pack knife, cannot self-destruct, is immune to wolf knife, and has a one-time reflect shield against witch poison or seer inspection (killing that god unless protected by dreamer).
+  - `12 噩梦之影`: nightmare shadow + 3 ordinary wolves, seer, witch, hunter, guard, 4 villagers. Nightmare → guard → pack → witch → seer → hunter. Nightmare fears one other living seat nightly (non-consecutive, optional) to silence their night ability; acts alone on Night 1 (fearing a pack teammate blocks the Night-1 wolf knife) and joins the wolf pack from Night 2 onward; may ordinary self-destruct.
+  - `12 奇迹商人`: 4 ordinary wolves, seer, witch, hunter, miracle merchant, 4 villagers. Merchant → lucky → pack → witch → seer → hunter. Once per game, Merchant grants one living seat a one-time lucky skill (`查验` / `毒药` / `守护`); if granted to a good seat, they act during the fixed-pacing public `幸运儿` window until used; if granted to a wolf, the skill is void and Merchant dies at dawn (`backfire`, unsavable).
+- **Boundaries:** Preserve online play, legacy presets/indices (`READ_PRESETS[0..20]`), V2 archive compatibility, server authorization, and privacy boundaries. Work on a feature branch with PR, CI, and exact-HEAD review; no production data/configuration edits, restarts, or paid API calls.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

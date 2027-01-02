@@ -149,6 +149,12 @@ class VoiceTests(unittest.TestCase):
             ("9号以死谢罪。", ["s9", "duelFail"]),
             ("请4号继续白天发言，说完请点结束发言。", ["s4", "resumeSpeak"]),
             ("请4号继续放逐 PK 发言，说完请点结束发言。", ["s4", "resumeSpeak"]),
+            ("噩梦之影请睁眼，选择今晚要恐惧的对象。", ["nightmare"]),
+            ("噩梦之影请闭眼。", ["nightmareOff"]),
+            ("奇迹商人请睁眼，选择是否赋予幸运儿技能。", ["merchant"]),
+            ("奇迹商人请闭眼。", ["merchantOff"]),
+            ("幸运儿请睁眼，确认状态并行动。", ["lucky"]),
+            ("幸运儿请闭眼。", ["luckyOff"]),
         ]:
             self.assertEqual(cue(text)["lines"][0]["clips"], expected)
 
@@ -178,8 +184,10 @@ class VoiceTests(unittest.TestCase):
             self.assertLess(clips[clip][1], 5)
         for clip in ("grave", "graveOff", "explode", "magician", "magicianOff",
                      "dreamer", "dreamerOff", "gargoyle", "gargoyleOff",
-                     "beauty", "beautyOff", "idiotFlip", "idiotFlipBadge",
-                     "martyr", "knightDuel", "duelEnd", "duelFail", "resumeSpeak"):
+                     "beauty", "beautyOff", "nightmare", "nightmareOff",
+                     "merchant", "merchantOff", "lucky", "luckyOff",
+                     "idiotFlip", "idiotFlipBadge", "martyr", "knightDuel",
+                     "duelEnd", "duelFail", "resumeSpeak"):
             self.assertIn(clip, clips)
             self.assertIsInstance(clips[clip][0], (int, float))
         previous_end = 0

@@ -12,11 +12,15 @@ BEAUTY_KNIGHT = "狼美骑士"
 GARGOYLE_GRAVE = "石像鬼守墓人"
 WHITE_DREAM = "白狼王摄梦人"
 MAGICIAN_WHITE = "魔术师白狼王"
+DREAM_GHOST = "摄梦人恶灵骑士"
+NIGHTMARE_BOARD = "噩梦之影"
+MERCHANT_BOARD = "奇迹商人"
 TRIAL_BOARDS = (
     GUARD_ONLY, WHITE_GUARD, WHITE_GRAVE,
     IDIOT_BOARD, BEAUTY_KNIGHT, GARGOYLE_GRAVE, WHITE_DREAM, MAGICIAN_WHITE,
+    DREAM_GHOST, NIGHTMARE_BOARD, MERCHANT_BOARD,
 )
-PACK_ROLES = ("狼人", "白狼王", "狼美人")
+PACK_ROLES = ("狼人", "白狼王", "狼美人", "恶灵骑士", "噩梦之影")
 WOLF_ROLES = frozenset((*PACK_ROLES, "机械狼", "石像鬼"))
 _WOLVES = {8: 2, 9: 3, 10: 3, 11: 3, 12: 4}
 _PACK = {9: 2, 10: 2, 11: 3, 12: 3}  # ordinary wolves, excluding the mechanical wolf
@@ -31,6 +35,9 @@ _SIZES_BY_BOARD = {
     GARGOYLE_GRAVE: (12,),
     WHITE_DREAM: (12,),
     MAGICIAN_WHITE: (12,),
+    DREAM_GHOST: (12,),
+    NIGHTMARE_BOARD: (12,),
+    MERCHANT_BOARD: (12,),
 }
 # Existing picker indices never move. Reading and starting a preset are
 # intentionally separate so a rollback can disable new games but keep history.
@@ -94,20 +101,25 @@ def rules_for(size, board=None):
         pack = ("狼人",) * 3 + ("石像鬼",)
     elif name == BEAUTY_KNIGHT:
         pack = ("狼人",) * 3 + ("狼美人",)
+    elif name == DREAM_GHOST:
+        pack = ("狼人",) * 3 + ("恶灵骑士",)
+    elif name == NIGHTMARE_BOARD:
+        pack = ("狼人",) * 3 + ("噩梦之影",)
     elif name in (WHITE_GUARD, WHITE_GRAVE, WHITE_DREAM, MAGICIAN_WHITE):
         pack = ("狼人",) * (_WOLVES[size] - 1) + ("白狼王",)
-    elif name == IDIOT_BOARD:
+    elif name in (IDIOT_BOARD, MERCHANT_BOARD):
         pack = ("狼人",) * 4
     else:
         pack = ("狼人",) * _WOLVES[size]
-    guard = ("守卫",) if name in ("预女猎守", GUARD_ONLY, WHITE_GUARD, BEAUTY_KNIGHT) or (mechanical and size >= 11) else ()
+    guard = ("守卫",) if name in ("预女猎守", GUARD_ONLY, WHITE_GUARD, BEAUTY_KNIGHT, NIGHTMARE_BOARD) or (mechanical and size >= 11) else ()
     hunter = () if name in (GUARD_ONLY, BEAUTY_KNIGHT) else ("猎人",)
     grave = ("守墓人",) if name in (WHITE_GRAVE, GARGOYLE_GRAVE) else ()
     extra_god = (
         ("白痴",) if name == IDIOT_BOARD else
         ("骑士",) if name == BEAUTY_KNIGHT else
-        ("摄梦人",) if name == WHITE_DREAM else
-        ("魔术师",) if name == MAGICIAN_WHITE else ()
+        ("摄梦人",) if name in (WHITE_DREAM, DREAM_GHOST) else
+        ("魔术师",) if name == MAGICIAN_WHITE else
+        ("奇迹商人",) if name == MERCHANT_BOARD else ()
     )
     gods = ("通灵师" if mechanical else "预言家", "女巫") + hunter + guard + grave + extra_god
     if mechanical:
@@ -116,10 +128,14 @@ def rules_for(size, board=None):
         order = ("守卫", "狼人", "狼美人", "女巫", "预言家")
     elif name == GARGOYLE_GRAVE:
         order = ("普狼", "石像鬼", "女巫", "预言家", "守墓人", "猎人验枪")
-    elif name == WHITE_DREAM:
+    elif name in (WHITE_DREAM, DREAM_GHOST):
         order = ("摄梦人", "狼人", "女巫", "预言家", "猎人验枪")
     elif name == MAGICIAN_WHITE:
         order = ("魔术师", "狼人", "女巫", "预言家", "猎人验枪")
+    elif name == NIGHTMARE_BOARD:
+        order = ("噩梦之影", "守卫", "狼人", "女巫", "预言家", "猎人验枪")
+    elif name == MERCHANT_BOARD:
+        order = ("奇迹商人", "幸运儿", "狼人", "女巫", "预言家", "猎人验枪")
     else:
         order = guard + ("狼人", "女巫", "预言家") + grave + (("猎人验枪",) if hunter else ())
     dual_guard = mechanical and size == 11

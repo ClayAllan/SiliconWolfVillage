@@ -10,7 +10,7 @@ from ui.moon_cards import role_art
 PORTRAITS = (
     "狼人", "机械狼", "通灵师", "预言家", "女巫", "猎人", "守卫", "平民",
     "白狼王", "狼美人", "守墓人", "骑士", "丘比特", "摄梦人", "恶灵骑士", "魔术师",
-    "白痴", "石像鬼",
+    "白痴", "石像鬼", "噩梦之影", "奇迹商人",
 )
 _FILES = ("club_roles.jpg", "extra_roles.jpg")
 SHEET_COUNT = (len(PORTRAITS) + 7) // 8

@@ -38,6 +38,12 @@ _FIXED = {
     "石像鬼请闭眼。": "gargoyleOff",
     "狼美人请睁眼，选择今晚魅惑的对象。": "beauty",
     "狼美人请闭眼。": "beautyOff",
+    "噩梦之影请睁眼，选择今晚要恐惧的对象。": "nightmare",
+    "噩梦之影请闭眼。": "nightmareOff",
+    "奇迹商人请睁眼，选择是否赋予幸运儿技能。": "merchant",
+    "奇迹商人请闭眼。": "merchantOff",
+    "幸运儿请睁眼，确认状态并行动。": "lucky",
+    "幸运儿请闭眼。": "luckyOff",
     # These transitions have different predecessors on the mechanical or trial boards.
     # Match the combined classic prompts above before individual sentences.
     "守卫请闭眼。": "guardOff",

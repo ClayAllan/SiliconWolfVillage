@@ -12,8 +12,9 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from engine.club_boards import (
-    BEAUTY_KNIGHT, GARGOYLE_GRAVE, GUARD_ONLY, IDIOT_BOARD, MAGICIAN_WHITE,
-    MECHANICAL, PRESETS, WHITE_DREAM, WHITE_GRAVE, WHITE_GUARD, WOLF_ROLES,
+    BEAUTY_KNIGHT, DREAM_GHOST, GARGOYLE_GRAVE, GUARD_ONLY, IDIOT_BOARD,
+    MAGICIAN_WHITE, MECHANICAL, MERCHANT_BOARD, NIGHTMARE_BOARD, PRESETS,
+    WHITE_DREAM, WHITE_GRAVE, WHITE_GUARD, WOLF_ROLES,
     board_name, boards_for, roles_for,
 )
 from service.club import Club, Identity, empty_v2
@@ -36,6 +37,9 @@ DECKS = {
     GARGOYLE_GRAVE: {12: (3, 4)},
     WHITE_DREAM: {12: (3, 4)},
     MAGICIAN_WHITE: {12: (3, 4)},
+    DREAM_GHOST: {12: (3, 4)},
+    NIGHTMARE_BOARD: {12: (3, 4)},
+    MERCHANT_BOARD: {12: (4, 4)},
 }
 
 
@@ -49,6 +53,10 @@ def expected_roles(size, board):
         roles.append("石像鬼")
     if board == BEAUTY_KNIGHT:
         roles.append("狼美人")
+    if board == DREAM_GHOST:
+        roles.append("恶灵骑士")
+    if board == NIGHTMARE_BOARD:
+        roles.append("噩梦之影")
     if board in (WHITE_GUARD, WHITE_GRAVE, WHITE_DREAM, MAGICIAN_WHITE):
         roles.append("白狼王")
     if board not in (GUARD_ONLY, BEAUTY_KNIGHT):
@@ -59,10 +67,12 @@ def expected_roles(size, board):
         roles.append("白痴")
     elif board == BEAUTY_KNIGHT:
         roles.extend(["守卫", "骑士"])
-    elif board == WHITE_DREAM:
+    elif board in (WHITE_DREAM, DREAM_GHOST):
         roles.append("摄梦人")
     elif board == MAGICIAN_WHITE:
         roles.append("魔术师")
+    elif board == MERCHANT_BOARD:
+        roles.append("奇迹商人")
     elif size >= 11 or board == GUARD_ONLY:
         roles.append("守卫")
     return roles
@@ -178,7 +188,9 @@ class ClubMatrixTests(TestCase):
                 target = min(hand["alive"])
                 choices = [c["value"] for c in moves[action]]
                 value = {"guard": 0, "wolf": 0, "learn": 0, "mechanic_kill": 0, "gargoyle_kill": 0,
-                         "magic_first": 0, "seer": target, "gargoyle_check": choices[0] if choices else None,
+                         "magic_first": 0, "fear": 0, "merchant_skill": 0,
+                         "lucky_guard": 0, "lucky_poison": 0, "lucky_seer": 0,
+                         "seer": target, "gargoyle_check": choices[0] if choices else None,
                          "charm": choices[-1] if choices else None,
                          "dream": choices[hand["round"] % len(choices)] if choices else None,
                          "join": int(seat == size), "order": 2, "recommend": 0,
@@ -196,8 +208,11 @@ class ClubMatrixTests(TestCase):
         self.assertEqual("mechanic" in phases, board == MECHANICAL)
         self.assertEqual("gargoyle" in phases, board == GARGOYLE_GRAVE)
         self.assertEqual("beauty" in phases, board == BEAUTY_KNIGHT)
-        self.assertEqual("dreamer" in phases, board == WHITE_DREAM)
+        self.assertEqual("dreamer" in phases, board in (WHITE_DREAM, DREAM_GHOST))
         self.assertEqual("magician" in phases, board == MAGICIAN_WHITE)
+        self.assertEqual("nightmare" in phases, board == NIGHTMARE_BOARD)
+        self.assertEqual("merchant" in phases, board == MERCHANT_BOARD)
+        self.assertEqual("lucky" in phases, board == MERCHANT_BOARD)
 
     def check_archive(self, size, board, mode, election):
         self.assertEqual(self.event()["status"], "已归档")
@@ -238,7 +253,7 @@ class ClubMatrixTests(TestCase):
                     self.human_game(size, board, mode, election)
                 self.check_archive(size, board, mode, election)
                 completed.add((size, board, mode, election))
-        self.assertEqual(len(completed), 126)
+        self.assertEqual(len(completed), 144)
 
     def test_reconfigure_while_preserving_first_report_and_reject_stale_board(self):
         self.create(12, WHITE_GUARD, "paper", True)

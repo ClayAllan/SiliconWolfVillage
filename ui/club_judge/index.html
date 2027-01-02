@@ -211,7 +211,10 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 {"size":12,"board":"狼美骑士","deck":{"狼人":3,"狼美人":1,"平民":4,"预言家":1,"女巫":1,"守卫":1,"骑士":1},"night":["守卫","狼人","狼美人","女巫","预言家"],"explosions":2,"dualGuard":false},
 {"size":12,"board":"石像鬼守墓人","deck":{"狼人":3,"石像鬼":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守墓人":1},"night":["普狼","石像鬼","女巫","预言家","守墓人","猎人验枪"],"explosions":2,"dualGuard":false},
 {"size":12,"board":"白狼王摄梦人","deck":{"狼人":3,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"摄梦人":1},"night":["摄梦人","狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false},
-{"size":12,"board":"魔术师白狼王","deck":{"狼人":3,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"魔术师":1},"night":["魔术师","狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false}
+{"size":12,"board":"魔术师白狼王","deck":{"狼人":3,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"魔术师":1},"night":["魔术师","狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false},
+{"size":12,"board":"摄梦人恶灵骑士","deck":{"狼人":3,"恶灵骑士":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"摄梦人":1},"night":["摄梦人","狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false},
+{"size":12,"board":"噩梦之影","deck":{"狼人":3,"噩梦之影":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守卫":1},"night":["噩梦之影","守卫","狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false},
+{"size":12,"board":"奇迹商人","deck":{"狼人":4,"平民":4,"预言家":1,"女巫":1,"猎人":1,"奇迹商人":1},"night":["奇迹商人","幸运儿","狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false}
 ]</script>
 <!--CLUB_BRIDGE-->
 <!--CLUB_AUDIO-->
@@ -272,23 +275,26 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   const sizes = [...new Set(presets.map(p => p.size))];
   const mechBoard = "机械狼通灵师";
   const boardsFor = size => presets.filter(p => p.size === size);
-  const isPackRole = role => role === "狼人" || role === "白狼王" || role === "狼美人";
-  const canExplodeRole = role => role === "狼人" || role === "白狼王";
+  const isPackRole = role => role === "狼人" || role === "白狼王" || role === "狼美人" || role === "恶灵骑士" || role === "噩梦之影";
+  const canExplodeRole = role => role === "狼人" || role === "白狼王" || role === "噩梦之影";
   let seats, roles, preset, mechanical, dealRoles;
   // Raw files and generated downloads share a catalogue. Never infer a new
   // board from the number of seats or turn an unknown seed into a classic game.
-  const trial = () => Boolean(preset.deck.白狼王 || !preset.deck.猎人 || preset.deck.白痴 || preset.deck.石像鬼);
+  const trial = () => Boolean(preset.deck.白狼王 || !preset.deck.猎人 || preset.deck.白痴 || preset.deck.石像鬼 ||
+    preset.deck.恶灵骑士 || preset.deck.噩梦之影 || preset.deck.奇迹商人);
   const predeal = () => Boolean(mechanical || preset.deck.白狼王 || preset.deck.白痴 ||
-    preset.deck.狼美人 || preset.deck.石像鬼 || preset.deck.摄梦人 || preset.deck.魔术师);
+    preset.deck.狼美人 || preset.deck.石像鬼 || preset.deck.摄梦人 || preset.deck.魔术师 ||
+    preset.deck.恶灵骑士 || preset.deck.噩梦之影 || preset.deck.奇迹商人);
   function provision(size, board) {
     const options = boardsFor(size);
     preset = options.find(p => p.board === board) || options[0];
     mechanical = preset.board === mechBoard;
     seats = Array.from({length: size}, (_, i) => i + 1);
     roles = preset.night.map(step => step === "普狼" ? "狼人" : step.replace(/验枪$/, ""));
-    // The white king is registered separately, but wakes with the pack.
-    dealRoles = [...new Set(roles)].flatMap(role =>
-      role === "狼人" && preset.deck.白狼王 ? [role, "白狼王"] : [role])
+    // Special pack wolves wake with the pack; 幸运儿 is assigned dynamically at night.
+    dealRoles = [...new Set(roles)].filter(r => r !== "幸运儿").flatMap(role =>
+      role === "狼人" && preset.deck.白狼王 ? [role, "白狼王"] :
+      role === "狼人" && preset.deck.恶灵骑士 ? [role, "恶灵骑士"] : [role])
       .concat(["白痴", "骑士"].filter(r => preset.deck[r]));
   }
   const deck = () => preset.deck;
@@ -366,7 +372,8 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   let breakIntro = 0;
   const atNight = () => ["register","action"].includes(state.phase);
   const cueMap = {守卫:"guard", 魔术师:"magician", 摄梦人:"dreamer", 狼人:"wolf",
-                  狼美人:"beauty", 石像鬼:"gargoyle", 女巫:"witch", 预言家:"seer",
+                  狼美人:"beauty", 石像鬼:"gargoyle", 噩梦之影:"nightmare", 奇迹商人:"merchant",
+                  幸运儿:"lucky", 女巫:"witch", 预言家:"seer",
                   猎人:"hunter", 机械狼:"mech", 通灵师:"medium", 守墓人:"grave"};
   const newMachine = () => ({target:0, day:0, lastGuard:0, poisonSpent:false, pierced:false, checks:[]});
   const gunCheck = () => mechanical && state.step === roles.length-1;
@@ -807,14 +814,35 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       if (state.day === 1) {
         for (const i of seats) state.role[i] ||= "平民";
       }
-      const {guard,kill,save,poison,shield,pierce,toxin,dream} = state.night;
-      const actualKill = mapTarget(kill), actualGuard = mapTarget(guard), actualPoison = mapTarget(poison);
+      const {guard,kill,save,poison,shield,pierce,toxin,dream,feared,luckyGuard,luckyPoison,merchantBackfire,seerTarget} = state.night;
+      const actualKill = mapTarget(kill);
+      const actualGuard = guard && feared !== byRole("守卫") ? mapTarget(guard) : 0;
+      const actualPoison = mapTarget(poison);
+      const ghostSeat = deck().恶灵骑士 ? byRole("恶灵骑士") : 0;
+      let reflected = Boolean(state.ghostReflected);
       state.lastGuard = guard;
       const victims = [];
-      if (actualKill && actualKill !== dream &&
-          (actualGuard === actualKill || shield === actualKill) === (save === actualKill)) victims.push(actualKill);
+      if (actualKill && actualKill !== dream && actualKill !== ghostSeat &&
+          (actualGuard === actualKill || shield === actualKill || luckyGuard === actualKill) === (save === actualKill)) {
+        victims.push(actualKill);
+      }
       if (pierce && save !== pierce) victims.push(pierce);
-      for (const i of [actualPoison,toxin]) if (i && i !== dream && poisoned(i) && !victims.includes(i)) victims.push(i);
+      for (const i of [actualPoison,toxin,luckyPoison]) {
+        if (!i || i === dream) continue;
+        if (i === ghostSeat && !reflected) {
+          reflected = state.ghostReflected = true;
+          const caster = i === luckyPoison ? state.luckySeat : byRole("女巫");
+          if (caster && living().includes(caster) && caster !== dream && !victims.includes(caster)) victims.push(caster);
+        } else if ((i === luckyPoison || poisoned(i)) && !victims.includes(i)) {
+          victims.push(i);
+        }
+      }
+      if (seerTarget && ghostSeat && mapTarget(seerTarget) === ghostSeat && !reflected) {
+        reflected = state.ghostReflected = true;
+        const seer = byRole("预言家");
+        if (seer && living().includes(seer) && seer !== dream && !victims.includes(seer)) victims.push(seer);
+      }
+      if (merchantBackfire && living().includes(merchantBackfire) && !victims.includes(merchantBackfire)) victims.push(merchantBackfire);
       const dreamKill = Boolean(dream && dream === state.lastDream);
       if (dreamKill && !victims.includes(dream)) victims.push(dream);
       const dreamerDead = Boolean(deck().摄梦人 && victims.includes(byRole("摄梦人")));
@@ -823,11 +851,12 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       const charmed = beautyDead && state.lastCharm && !state.dead.includes(state.lastCharm) ? state.lastCharm : 0;
       if (charmed && !victims.includes(charmed)) victims.push(charmed);
       if (deck().摄梦人) state.lastDream = dream || 0;
-      if (mechanical || deck().魔术师 || deck().摄梦人 || deck().狼美人) victims.sort((a,b) => a-b);
+      if (mechanical || deck().魔术师 || deck().摄梦人 || deck().狼美人 || deck().恶灵骑士 || deck().奇迹商人) victims.sort((a,b) => a-b);
       state.night.victims = victims;
       state.dead.push(...victims);
       for (const i of victims) {
-        const noGun = poisoned(i) || ((dreamKill || dreamerDead) && i === dream) || i === charmed;
+        const noGun = poisoned(i) || i === luckyPoison || i === merchantBackfire || i === feared ||
+          ((dreamKill || dreamerDead) && i === dream) || i === charmed;
         if (!noGun) queueGun(i);
       }
       if (victims.includes(state.sheriff)) state.pending.push("badge");
@@ -958,18 +987,21 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   }
 
   function rescueTargets() {
-    if (!state.save) return [];
+    if (!state.save || state.night.feared === byRole("女巫")) return [];
+    const ghost = deck().恶灵骑士 ? byRole("恶灵骑士") : 0;
     return [mapTarget(state.night.kill),state.night.pierce].filter(i =>
-      i && (i !== byRole("女巫") || state.day === 1)).sort((a,b) => a-b);
+      i && i !== ghost && (i !== byRole("女巫") || state.day === 1)).sort((a,b) => a-b);
   }
 
   function action() {
     const role = stageRole();
     const {kill} = state.night;
     const savable = role === "女巫" ? rescueTargets() : [];
-    const actor = byRole(role);
+    const actor = role === "幸运儿" ? state.luckySeat : byRole(role);
     const selected = state.selected[0];
-    const eligible = role === "狼人" ? pack().length > 0 : living().includes(actor);
+    const eligible = role === "狼人" ? pack().length > 0 :
+      role === "幸运儿" ? Boolean(actor && !state.luckyUsed && living().includes(actor)) :
+      living().includes(actor);
     const actors = eligible ? (role === "狼人" ? pack() : [actor]) : [];
     const title = heading(role + "请睁眼") +
       (actors.length ? '<div class="judge-lamp"><b>' +
@@ -1011,6 +1043,42 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       if (state.inspections.length) controls += caption("已验 · " + state.inspections.map(check =>
         "第" + check.day + "夜 " + label(check.seat) + " " + check.role).join("、"));
       labelText = "已告知查验结果";
+    }
+    if (role === "噩梦之影") {
+      pool = pool.filter(i => i !== actor && i !== state.lastFear);
+      tip = "选择今晚恐惧对象（技能失效，不可连恐），或跳过。" +
+        (state.day === 1 ? "首夜独醒，若误恐狼队友则狼队今晚无法落刀。" : "") +
+        (state.lastFear ? "上夜恐惧 " + label(state.lastFear) + "。" : "");
+      labelText = selected ? "恐惧 " + label(selected) : "今晚不恐惧";
+    }
+    if (role === "奇迹商人") {
+      if (state.merchantUsed) {
+        return title + panel("奇迹商人技能已使用，保持相同停顿后继续。") + next("继续下一步");
+      }
+      pool = pool.filter(i => i !== actor);
+      tip = "全局一次，赋予一名存活玩家查验/毒药/守护技能。若给到狼人则技能作废且奇迹商人当夜反噬出局。";
+      controls = row(
+        button("drug","今晚不发动",state.skill ? "" : "chosen",""),
+        button("drug","赋予查验",state.skill === "seer" ? "chosen" : "","seer"),
+        button("drug","赋予毒药",state.skill === "poison" ? "chosen" : "","poison"),
+        button("drug","赋予守护",state.skill === "guard" ? "chosen" : "","guard"));
+      if (!state.skill) pool = [];
+      labelText = !state.skill ? "今晚不发动" : selected ? "确认赋予 " + label(selected) : "请选择目标玩家";
+    }
+    if (role === "幸运儿") {
+      const lucky = state.luckySeat;
+      if (!lucky || state.luckyUsed || !living().includes(lucky)) {
+        return title + panel("当前无可用幸运儿技能，保持相同停顿后继续。") + next("继续下一步");
+      }
+      const sk = state.luckySkill;
+      const skCn = {seer:"查验", poison:"毒药", guard:"守护"}[sk];
+      if (sk !== "guard") pool = pool.filter(i => i !== lucky);
+      tip = "幸运儿为 " + label(lucky) + "（一次性" + skCn + "），可选目标立即使用或留待后夜。";
+      if (sk === "seer" && selected) {
+        controls = '<div class="judge-lamp"><b>' + label(selected) + " · " + escape(state.names[selected-1]) +
+          '</b><strong class="' + (camp(selected) === "狼人" ? "wolf" : "role") + '">' + camp(selected) + "阵营</strong></div>";
+      }
+      labelText = selected ? "使用幸运" + skCn + " · " + label(selected) : "留待后夜";
     }
     if (role === "魔术师") {
       const used = state.magicUsed || [];
@@ -1068,6 +1136,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     const needsTarget = ["预言家","通灵师","摄梦人","狼美人"].includes(role) ||
       (role === "石像鬼" && state.night.kill !== undefined) ||
       (role === "魔术师" && state.selected.length === 1) ||
+      (role === "奇迹商人" && !state.merchantUsed && Boolean(state.skill)) ||
       state.skill === "poison" || state.skill === "save" && savable.length > 1;
     const target = selected && role !== "预言家" && role !== "魔术师" ?
       caption("已选 " + label(selected) + " · " + state.names[selected-1]) : "";
@@ -1092,16 +1161,82 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   function commitNight() {
     const role = stageRole();
     const target = state.selected[0] || 0;
-    const active = role === "狼人" ? pack().length > 0 : living().includes(byRole(role));
+    const active = role === "狼人" ? pack().length > 0 :
+      role === "幸运儿" ? Boolean(state.luckySeat && !state.luckyUsed && living().includes(state.luckySeat)) :
+      living().includes(byRole(role));
     const n = state.night;
     if (active) {
       if (role === "机械狼" && !gunCheck()) return commitMachine(target);
+      if (role === "噩梦之影") {
+        n.feared = state.lastFear = target;
+        log(target ? "噩梦之影恐惧 " + label(target) : "噩梦之影未恐惧");
+      }
+      if (role === "奇迹商人" && !state.merchantUsed) {
+        if (state.skill && target) {
+          state.merchantUsed = true;
+          const skCn = {seer:"查验", poison:"毒药", guard:"守护"}[state.skill];
+          if (camp(target) === "狼人") {
+            n.merchantBackfire = byRole("奇迹商人");
+            log("奇迹商人误选狼人 " + label(target) + "，技能作废并当夜反噬");
+          } else {
+            state.luckySeat = target;
+            state.luckySkill = state.skill;
+            state.luckyUsed = false;
+            log("奇迹商人向 " + label(target) + " 赋予" + skCn);
+          }
+        } else log("奇迹商人今晚未发动");
+      }
+      if (role === "幸运儿") {
+        const sk = state.luckySkill;
+        if (target) {
+          state.luckyUsed = true;
+          if (sk === "guard") { n.luckyGuard = target; log("幸运儿守护 " + label(target)); }
+          if (sk === "poison") { n.luckyPoison = target; log("幸运儿毒杀 " + label(target)); }
+          if (sk === "seer") { log("幸运儿查验 " + label(target) + "，结果为" + camp(target)); }
+        } else log("幸运儿保留技能");
+      }
       if (role === "守墓人") log("守墓人确认，" + graveResult());
       if (role === "通灵师") {
         state.inspections.push({day:state.day,seat:target,role:inspected(target)});
         log("通灵师查验 " + label(target) + "，结果为" + inspected(target));
       }
-      if (role === "魔术师") {
+      if (role === "噩梦之影") {
+      pool = pool.filter(i => i !== actor && i !== state.lastFear);
+      tip = "选择今晚恐惧对象（技能失效，不可连恐），或跳过。" +
+        (state.day === 1 ? "首夜独醒，若误恐狼队友则狼队今晚无法落刀。" : "") +
+        (state.lastFear ? "上夜恐惧 " + label(state.lastFear) + "。" : "");
+      labelText = selected ? "恐惧 " + label(selected) : "今晚不恐惧";
+    }
+    if (role === "奇迹商人") {
+      if (state.merchantUsed) {
+        return title + panel("奇迹商人技能已使用，保持相同停顿后继续。") + next("继续下一步");
+      }
+      pool = pool.filter(i => i !== actor);
+      tip = "全局一次，赋予一名存活玩家查验/毒药/守护技能。若给到狼人则技能作废且奇迹商人当夜反噬出局。";
+      controls = row(
+        button("drug","今晚不发动",state.skill ? "" : "chosen",""),
+        button("drug","赋予查验",state.skill === "seer" ? "chosen" : "","seer"),
+        button("drug","赋予毒药",state.skill === "poison" ? "chosen" : "","poison"),
+        button("drug","赋予守护",state.skill === "guard" ? "chosen" : "","guard"));
+      if (!state.skill) pool = [];
+      labelText = !state.skill ? "今晚不发动" : selected ? "确认赋予 " + label(selected) : "请选择目标玩家";
+    }
+    if (role === "幸运儿") {
+      const lucky = state.luckySeat;
+      if (!lucky || state.luckyUsed || !living().includes(lucky)) {
+        return title + panel("当前无可用幸运儿技能，保持相同停顿后继续。") + next("继续下一步");
+      }
+      const sk = state.luckySkill;
+      const skCn = {seer:"查验", poison:"毒药", guard:"守护"}[sk];
+      if (sk !== "guard") pool = pool.filter(i => i !== lucky);
+      tip = "幸运儿为 " + label(lucky) + "（一次性" + skCn + "），可选目标立即使用或留待后夜。";
+      if (sk === "seer" && selected) {
+        controls = '<div class="judge-lamp"><b>' + label(selected) + " · " + escape(state.names[selected-1]) +
+          '</b><strong class="' + (camp(selected) === "狼人" ? "wolf" : "role") + '">' + camp(selected) + "阵营</strong></div>";
+      }
+      labelText = selected ? "使用幸运" + skCn + " · " + label(selected) : "留待后夜";
+    }
+    if (role === "魔术师") {
         if (state.selected.length === 2) {
           n.magicSwap = [...state.selected];
           (state.magicUsed ??= []).push(...state.selected);
@@ -1149,6 +1284,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       if (role === "预言家") {
         const eff = mapTarget(target);
         const result = camp(eff);
+        n.seerTarget = target;
         (state.inspections ??= []).push({day:state.day,seat:target,camp:result});
         log("预言家查验 " + label(target) + "，结果为" + result);
       }
@@ -1158,7 +1294,9 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   }
 
   function pack() {
-    return seats.filter(i => isPackRole(state.role[i]) && (!state.dead.includes(i) || state.lastWolf === i));
+    return seats.filter(i => isPackRole(state.role[i]) &&
+      !(state.day === 1 && state.role[i] === "噩梦之影") &&
+      (!state.dead.includes(i) || state.lastWolf === i));
   }
 
   // Do not leak the night result through seat styles or voting eligibility.

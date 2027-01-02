@@ -1,6 +1,9 @@
 // This bridge consumes the public phase only. The judge's notes, cards and
 // decisions never enter the player, including in the self-contained download.
 const script = {
+  nightmare:["nightmare", "噩梦之影请睁眼，选择今晚要恐惧的对象。"],
+  merchant:["merchant", "奇迹商人请睁眼，选择是否赋予幸运儿技能。"],
+  lucky:["lucky", "幸运儿请睁眼，确认状态并行动。"],
   guard:["guard", "守卫请睁眼，选择守护对象。"],
   magician:["magician", "魔术师请睁眼，选择交换两名玩家或不交换。"],
   dreamer:["dreamer", "摄梦人请睁眼，选择今晚的梦游者。"],
@@ -42,7 +45,7 @@ window.addEventListener("club-cue", ({detail}) => {
       if (prior && last.phase !== "dawn") {
         const close = last.phase === "mechCheck" ? "mechOff" : prior[0] ? prior[0] + "Off" : "";
         lines.push({text:prior[1].split("请")[0] + "请闭眼。", clips:close ? [close] : []});
-      } else if (["guard","wolf","magician","dreamer"].includes(phase)) {
+      } else if (["nightmare","merchant","guard","wolf","magician","dreamer"].includes(phase)) {
         lines.push({text:"天黑请闭眼。", clips:["dark"]});
       }
       lines.push({text:script[phase][1], clips:script[phase][0] ? [script[phase][0]] : []});

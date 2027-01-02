@@ -32,6 +32,7 @@ function mount(root) {
         </div>
         ${levels()}
         ${paceRow()}
+        ${presetsRow()}
         ${root.id === "judge-audio" ? soundboardRow() : ""}
         <div class="hint" role="status"></div>
       </div>
@@ -55,6 +56,7 @@ function mount(root) {
   const accentsByClip = {
     guard:"fxGuard", wolf:"fxWolf", witch:"fxWitch", seer:"fxSeer", hunter:"fxHunter",
     grave:"fxSeer", magician:"fxWitch", dreamer:"fxGuard", gargoyle:"fxWolf", beauty:"fxWolf",
+    nightmare:"fxWolf", merchant:"fxWitch", lucky:"fxSeer",
     mech:"fxMech", medium:"fxMedium", mechCheck:"fxMech", fire:"gun",
     dawn:"birds", dead:"bell", martyr:"bell", idiotFlip:"bell", idiotFlipBadge:"bell",
     knightDuel:"gun", duelEnd:"bell", duelFail:"bell",
@@ -424,7 +426,7 @@ function mount(root) {
   };
   replay.onclick = () => play();
   test.onclick = () => play("preview");
-  bindPace(root, next => { pace = next; });
+  const syncPace = bindPace(root, next => { pace = next; });
   async function triggerCue(id) {
     if (syncing || eyeLock || !data?.clips?.[id]) return;
     await prepare();
@@ -435,10 +437,14 @@ function mount(root) {
   for (const btn of root.querySelectorAll(".soundboard button[data-sfx]")) {
     btn.onclick = () => { triggerCue(btn.dataset.sfx); };
   }
-  bindMixer(root, () => {
+  const applyMix = bindMixer(root, () => {
     if (speechBus) speechBus.gain.setTargetAtTime(Number(speechLevel.value) / 100, ctx.currentTime, .02);
     if (!effects.checked) for (const source of accents) source.stop();
     ambience();
+  });
+  bindPresets(root, preset => {
+    applyMix(preset.effects, preset.speech, preset.ambient);
+    syncPace(preset.pace);
   });
   function visibility() {
     if (document.hidden) stop();
@@ -524,20 +530,42 @@ function paceRow() {
 
 function bindPace(root, changed) {
   const buttons = [...root.querySelectorAll(".pace button[data-pace]")];
-  if (!buttons.length) return;
   let current = readPace();
   const paint = () => {
     for (const b of buttons) b.setAttribute("aria-pressed", String(Number(b.dataset.pace) === current));
   };
+  const apply = next => {
+    current = PACES.some(([p]) => p === next) ? next : 1;
+    paint();
+    changed(current);
+    try { localStorage.setItem(PACE_KEY, String(current)); } catch {}
+  };
   for (const b of buttons) {
-    b.onclick = () => {
-      current = Number(b.dataset.pace);
-      paint();
-      changed(current);
-      try { localStorage.setItem(PACE_KEY, String(current)); } catch {}
-    };
+    b.onclick = () => apply(Number(b.dataset.pace));
   }
   paint();
+  return apply;
+}
+
+const MIX_PRESETS = [
+  {id:"ominous", label:"暗夜压迫", effects:true, speech:100, ambient:78, pace:.92},
+  {id:"clear", label:"清晰主持", effects:true, speech:100, ambient:28, pace:1},
+  {id:"clean", label:"纯净口令", effects:false, speech:100, ambient:0, pace:1.12},
+];
+
+function presetsRow() {
+  return '<div class="mix-presets" role="group" aria-label="混音预设"><span>预设</span>' +
+    MIX_PRESETS.map(p => `<button type="button" data-preset="${p.id}">${p.label}</button>`).join("") +
+    "</div>";
+}
+
+function bindPresets(root, onPick) {
+  for (const b of root.querySelectorAll(".mix-presets button[data-preset]")) {
+    b.onclick = () => {
+      const preset = MIX_PRESETS.find(p => p.id === b.dataset.preset);
+      if (preset) onPick(preset);
+    };
+  }
 }
 
 function soundboardRow() {
@@ -593,18 +621,28 @@ function bindMixer(root, changed) {
     try { save?.([effects.checked, Number(speech.value), Number(ambient.value)]); } catch { warn(); }
   }
   speech.oninput = ambient.oninput = effects.onchange = update;
+  return (fx, sp, amb) => {
+    effects.checked = fx;
+    speech.value = String(sp);
+    ambient.value = String(amb);
+    update();
+  };
 }
 
 function preferences(root) {
   root.innerHTML = '<div class="preferences broadcast">' +
-    '<div class="mix"><label><input type="checkbox" checked>氛围音效</label></div>' + levels() + paceRow() +
+    '<div class="mix"><label><input type="checkbox" checked>氛围音效</label></div>' + levels() + paceRow() + presetsRow() +
     '<p class="hint">声音设置保存在本机浏览器。每桌仅需一台设备手动开启语音。</p>' +
     '<label class="manual"><input type="checkbox">隐私保护模式</label>' +
     '<label class="dim"><input type="checkbox">夜间暗光模式</label>' +
     '<p class="hint">隐私和暗光仅在当前标签页的电子牌桌生效。开启隐私保护后，需点「本席操作」查看自己的行动。</p>' +
     '<p role="status" class="session-tip hint"></p></div>';
-  bindMixer(root, () => {});
-  bindPace(root, () => {});
+  const applyMix = bindMixer(root, () => {});
+  const syncPace = bindPace(root, () => {});
+  bindPresets(root, preset => {
+    applyMix(preset.effects, preset.speech, preset.ambient);
+    syncPace(preset.pace);
+  });
   const warn = () => { root.querySelector(".session-tip").textContent = "未能保存偏好，请在牌桌内再次核对。"; };
   for (const [cls, key] of [["manual","swv.club.manualActions"], ["dim","swv.club.dimNight"]]) {
     const input = root.querySelector("." + cls + " input");
