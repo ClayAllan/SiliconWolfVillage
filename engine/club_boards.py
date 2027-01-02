@@ -7,9 +7,17 @@ MECHANICAL = "机械狼通灵师"
 GUARD_ONLY = "预女守"
 WHITE_GUARD = "白狼王守卫"
 WHITE_GRAVE = "白狼王守墓人"
-TRIAL_BOARDS = (GUARD_ONLY, WHITE_GUARD, WHITE_GRAVE)
-PACK_ROLES = ("狼人", "白狼王")
-WOLF_ROLES = frozenset((*PACK_ROLES, "机械狼"))
+IDIOT_BOARD = "预女猎白"
+BEAUTY_KNIGHT = "狼美骑士"
+GARGOYLE_GRAVE = "石像鬼守墓人"
+WHITE_DREAM = "白狼王摄梦人"
+MAGICIAN_WHITE = "魔术师白狼王"
+TRIAL_BOARDS = (
+    GUARD_ONLY, WHITE_GUARD, WHITE_GRAVE,
+    IDIOT_BOARD, BEAUTY_KNIGHT, GARGOYLE_GRAVE, WHITE_DREAM, MAGICIAN_WHITE,
+)
+PACK_ROLES = ("狼人", "白狼王", "狼美人")
+WOLF_ROLES = frozenset((*PACK_ROLES, "机械狼", "石像鬼"))
 _WOLVES = {8: 2, 9: 3, 10: 3, 11: 3, 12: 4}
 _PACK = {9: 2, 10: 2, 11: 3, 12: 3}  # ordinary wolves, excluding the mechanical wolf
 MECHANICAL_SIZES = tuple(_PACK)
@@ -18,6 +26,11 @@ _SIZES_BY_BOARD = {
     GUARD_ONLY: (8, 9, 10),
     WHITE_GUARD: (12, 11),
     WHITE_GRAVE: (12,),
+    IDIOT_BOARD: (12, 11),
+    BEAUTY_KNIGHT: (12,),
+    GARGOYLE_GRAVE: (12,),
+    WHITE_DREAM: (12,),
+    MAGICIAN_WHITE: (12,),
 }
 # Existing picker indices never move. Reading and starting a preset are
 # intentionally separate so a rollback can disable new games but keep history.
@@ -34,6 +47,7 @@ class ClubRules:
     badge_explosions: int
     dual_guard: bool
     night_order: tuple[str, ...]
+    dual_role: str | None = None
 
     @property
     def wolves(self):
@@ -76,21 +90,46 @@ def rules_for(size, board=None):
     mechanical = name == MECHANICAL
     if mechanical:
         pack = ("狼人",) * _PACK[size] + ("机械狼",)
-    elif name in (WHITE_GUARD, WHITE_GRAVE):
+    elif name == GARGOYLE_GRAVE:
+        pack = ("狼人",) * 3 + ("石像鬼",)
+    elif name == BEAUTY_KNIGHT:
+        pack = ("狼人",) * 3 + ("狼美人",)
+    elif name in (WHITE_GUARD, WHITE_GRAVE, WHITE_DREAM, MAGICIAN_WHITE):
         pack = ("狼人",) * (_WOLVES[size] - 1) + ("白狼王",)
+    elif name == IDIOT_BOARD:
+        pack = ("狼人",) * 4
     else:
         pack = ("狼人",) * _WOLVES[size]
-    guard = ("守卫",) if name in ("预女猎守", GUARD_ONLY, WHITE_GUARD) or (mechanical and size >= 11) else ()
-    hunter = () if name == GUARD_ONLY else ("猎人",)
-    grave = ("守墓人",) if name == WHITE_GRAVE else ()
-    gods = ("通灵师" if mechanical else "预言家", "女巫") + hunter + guard + grave
-    order = (("普狼", "机械狼", "女巫", "通灵师", "猎人验枪", "机械狼验枪") if mechanical
-             else ("狼人", "女巫", "预言家") + grave + (("猎人验枪",) if hunter else ()))
+    guard = ("守卫",) if name in ("预女猎守", GUARD_ONLY, WHITE_GUARD, BEAUTY_KNIGHT) or (mechanical and size >= 11) else ()
+    hunter = () if name in (GUARD_ONLY, BEAUTY_KNIGHT) else ("猎人",)
+    grave = ("守墓人",) if name in (WHITE_GRAVE, GARGOYLE_GRAVE) else ()
+    extra_god = (
+        ("白痴",) if name == IDIOT_BOARD else
+        ("骑士",) if name == BEAUTY_KNIGHT else
+        ("摄梦人",) if name == WHITE_DREAM else
+        ("魔术师",) if name == MAGICIAN_WHITE else ()
+    )
+    gods = ("通灵师" if mechanical else "预言家", "女巫") + hunter + guard + grave + extra_god
+    if mechanical:
+        order = guard + ("普狼", "机械狼", "女巫", "通灵师", "猎人验枪", "机械狼验枪")
+    elif name == BEAUTY_KNIGHT:
+        order = ("守卫", "狼人", "狼美人", "女巫", "预言家")
+    elif name == GARGOYLE_GRAVE:
+        order = ("普狼", "石像鬼", "女巫", "预言家", "守墓人", "猎人验枪")
+    elif name == WHITE_DREAM:
+        order = ("摄梦人", "狼人", "女巫", "预言家", "猎人验枪")
+    elif name == MAGICIAN_WHITE:
+        order = ("魔术师", "狼人", "女巫", "预言家", "猎人验枪")
+    else:
+        order = guard + ("狼人", "女巫", "预言家") + grave + (("猎人验枪",) if hunter else ())
+    dual_guard = mechanical and size == 11
+    dual_role = "守卫" if dual_guard else "白痴" if (name == IDIOT_BOARD and size == 11) else None
     return ClubRules(
         roles=pack + ("平民",) * (size - len(pack) - len(gods)) + gods,
         badge_explosions=2 if len(pack) == 4 else 1,
-        dual_guard=mechanical and size == 11,
-        night_order=guard + order,
+        dual_guard=dual_guard,
+        night_order=order,
+        dual_role=dual_role,
     )
 
 

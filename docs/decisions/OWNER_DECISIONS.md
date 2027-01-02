@@ -281,6 +281,18 @@
 - **Grave keeper.** Pack → witch → seer → grave keeper → hunter check. Privately acknowledge the immediately preceding day's voted exile seat and side only. First night, interrupted vote or no exile yields no result. Keep fixed public pacing and voice independent of survival. Apply to all three hosting modes, disposable examples, offline judge, archives and statistics.
 - **Boundaries.** Preserve online play, legacy rules and access. No production data or configuration edits, migration, credentials, restart, paid services or new servers. Scoped PRs, independent final-commit reviews, CI, automatic deployment and anonymous checks authorized. Keep real players, WeChat, audio hardware and balance separate.
 
+### DEC-034 — Five additional in-person trial board families (six presets)
+
+- **State:** APPROVED for development on 2027-01-02 (Beijing time).
+- **Owner selection:** Selected `预女猎白` (11/12), `狼美骑士` (12), `石像鬼守墓人` (12), `白狼王摄梦人` (12), and `魔术师白狼王` (12) as trial presets using mainstream face-to-face house rules documented in the field guide; reuse existing portraits, provide unified-style SVG art for newly added roles (`白痴`, `石像鬼`), and fall back to local Mandarin speech synthesis for newly added role cues.
+- **Rules & presets:**
+  - `11/12 预女猎白`: 4 ordinary wolves, seer, witch, hunter, idiot, and 3/4 villagers (11-seat idiot counts on both good sides). Idiot reveals on voted exile to survive, keeps daytime speech, loses voting rights and any sheriff badge, and cannot be voted out again; night deaths, poison, or hunter shots kill normally.
+  - `12 狼美骑士`: wolf beauty + 3 ordinary wolves, seer, witch, knight, guard, 4 villagers. Guard → pack → wolf beauty → witch → seer (no hunter). Wolf beauty cannot self-destruct and charms one non-consecutive other living seat each night; any death other than knight duel drags the charmed target. Knight may duel once during post-announcement discussion windows: hitting a wolf kills it without charm martyrdom and ends the day; hitting a good seat kills the knight and continues the day.
+  - `12 石像鬼守墓人`: gargoyle + 3 ordinary wolves, seer, witch, hunter, grave keeper, 4 villagers. Pack → gargoyle → witch → seer → grave keeper → hunter. Gargoyle acts independently, cannot self-destruct, checks exact identities while ordinary wolves remain, and inherits the nightly kill (stopping checks) once all ordinary wolves are out.
+  - `12 白狼王摄梦人`: white wolf king + 3 ordinary wolves, seer, witch, hunter, dreamer, 4 villagers. Dreamer → pack → witch → seer → hunter. Dreamer picks one other living seat nightly: target is immune to wolf kill and poison; two consecutive nights on the same target kills them without hunter shot; dreamer's night death drags the night's dream target without hunter shot.
+  - `12 魔术师白狼王`: white wolf king + 3 ordinary wolves, seer, witch, hunter, magician, 4 villagers. Magician → pack → witch → seer → hunter. Magician may swap two previously unswapped living seats (or skip) for that night only, redirecting night kills, witch saves/poison, and seer inspections without disclosing the swap.
+- **Boundaries:** Preserve online play, legacy presets/indices (`READ_PRESETS[0..14]`), access boundaries, and V2 archive compatibility. Work on a feature branch; no direct pushes to `main`, no production data/configuration edits, restarts, or paid API calls.
+
 ## Standing governance constraints
 
 These are repository rules, not substitutes for a specific Owner approval:

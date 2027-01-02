@@ -17,7 +17,7 @@ _MODULES = (
     "service.club_codec", "service.club_series", "service.club_table", "service.club",
     "service.club_meetings", "service.club_signup", "service.club_preflight",
     "service.club_practice", "service.club_rollout",
-    "ui.role_assets", "ui.club_voice", "ui.club_portraits", "ui.club_avatars",
+    "ui.moon_cards", "ui.role_assets", "ui.club_voice", "ui.club_portraits", "ui.club_avatars",
     "ui.club_component", "ui.club_personal", "ui.club_rules", "ui.club_picker",
     "ui.club_seating", "ui.club_meeting", "ui.club_series", "ui.club_sync",
     "ui.club_seat_editor", "ui.club_table", "ui.club_desk", "ui.role_library", "ui.club_ui",

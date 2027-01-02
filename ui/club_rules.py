@@ -9,7 +9,7 @@ import streamlit as st
 import streamlit.components.v2 as components
 
 from engine.club_boards import MECHANICAL, PRESETS, TRIAL_BOARDS, board_name, require_playable, rules_for
-from ui.role_assets import PORTRAITS, atlas_url, fallback_url, image_script
+from ui.role_assets import PORTRAITS, SHEET_COUNT, atlas_url, fallback_url, image_script
 
 
 def board_label(size, board=None):
@@ -28,6 +28,12 @@ _SKILLS = {
     "猎人": "夜间确认枪态。符合条件出局时可开枪带走一人，也可以放弃。中毒不能开枪。",
     "守卫": "可自守或空守，不能连续两晚守同一人。挡普通狼刀，不挡毒。同一刀口同守同救仍出局。",
     "机械狼": "独自行动，和普狼互不相认，可能被误刀。不能自爆。任意一夜可学习一名其他存活玩家，全局一次。",
+    "白痴": "白天被投票放逐时翻牌免死，继续保留发言权但失去投票权，原警徽一并流失。夜间吃刀、中毒或中枪正常出局。",
+    "狼美人": "夜里随狼队落刀后单独魅惑一名其他玩家，不可连魅，不能自爆。除被骑士决斗出局外，自身死亡时被魅惑者殉情出局。",
+    "骑士": "全局一次。公布昨夜死讯后的讨论阶段可翻牌决斗一名其他存活玩家：中狼则狼直接出局且废除殉情并立刻入夜；中好人则骑士以死谢罪，白天继续。",
+    "石像鬼": "独狼不进狼窝，和普狼互不相认，不能自爆。普狼存活时每晚查验一名其他玩家的具体身份；普狼全部出局后接替狼刀，此后每夜落刀不再查验。",
+    "摄梦人": "每晚必须选择一名其他存活玩家成为梦游者。梦游者免疫当夜狼刀与毒药；连续两晚摄梦同一人会使其直接出局；摄梦人夜死时当夜梦游者一同殉情。",
+    "魔术师": "每晚最先睁眼，可交换两名尚未被换过的存活玩家号码牌（也可不换），仅当夜生效。当夜所有狼刀、女巫用药与预言家查验均在两人间互换。",
 }
 _LEARN = {
     "平民": "获得平民的查验伪装，无主动技能。",
@@ -64,14 +70,24 @@ def highlights(size, board, election):
     rules = rules_for(size, board)
     badge = "双爆吞警徽" if rules.badge_explosions == 2 else "单爆吞警徽"
     items = [badge if election else "不竞选警长"]
-    if rules.dual_guard:
-        items.append("守卫双边")
-    if "白狼王" in rules.roles:
+    if rules.dual_role:
+        items.append(f"{rules.dual_role}双边")
+    if "机械狼" in rules.roles:
+        items += ["机械狼不能自爆", "先学后验", "破盾刀不穿解药"]
+    elif "石像鬼" in rules.roles:
+        items += ["石像鬼不能自爆", "独狼验具体身份", "守墓人只查放逐"]
+    elif "狼美人" in rules.roles:
+        items += ["狼美人不能自爆", "骑士决斗不殉情"]
+    elif "摄梦人" in rules.roles:
+        items += ["梦游免疫夜伤", "连梦两晚出局", "竞选自爆不能带人"]
+    elif "魔术师" in rules.roles:
+        items += ["每名玩家限换一次", "当夜行动互换", "竞选自爆不能带人"]
+    elif "白痴" in rules.roles:
+        items += ["白痴翻牌免放逐", "翻牌失投票权"]
+    elif "白狼王" in rules.roles:
         items.append("竞选自爆不能带人")
         if "守墓人" in rules.roles:
             items.append("守墓人只查放逐")
-    elif "机械狼" in rules.roles:
-        items += ["机械狼不能自爆", "先学后验", "破盾刀不穿解药"]
     else:
         items += ["预言家查阵营", "仅首夜可自救"]
         if "猎人" in rules.roles:
@@ -93,12 +109,48 @@ def _preset(size, board, election=None):
     deck = rules.roles
     mech = "机械狼" in deck
     vote = size >= 10 if election is None else election
-    win = ("守卫同时算神和民。狼队获胜须满足两点，真守卫出局，且其余神职或平民全部出局。先后顺序不限。"
-           if rules.dual_guard else "有狼存活且神职或平民有一边全部出局，狼队获胜。")
+    dual_role = rules.dual_role
+    win = (f"{dual_role}同时算神和民。狼队获胜须满足两点，真{dual_role}出局，且其余神职或平民全部出局。先后顺序不限。"
+           if dual_role else "有狼存活且神职或平民有一边全部出局，狼队获胜。")
     qa = list(_QUESTIONS if mech else ())
     if rules.dual_guard:
         qa.insert(0, ("只剩守卫一个好人，游戏结束吗？",
                       "继续。守卫在场，两边都还有人。机械狼学守卫后仍只算狼，不能替代真守卫。"))
+    if dual_role == "白痴":
+        qa.append(("11 人局只剩白痴一个好人，游戏结束吗？",
+                   "继续。白痴同时算神和民，翻牌后仍算存活，狼队须在夜间令白痴出局才能完成屠边。"))
+    if "白痴" in deck:
+        qa.append(("白痴翻牌后还能发言或被放逐吗？",
+                   "保留白天发言权，但失去投票权、原警徽流失，且不能再被投票放逐。夜间吃刀、中毒或中枪会正常出局。"))
+    if "狼美人" in deck:
+        qa.extend([
+            ("狼美人被骑士决斗出局，被魅惑者会殉情吗？",
+             "不会。只有狼美人因放逐、毒药或夜间出局时才触发殉情；被骑士决斗击杀会直接废除殉情并立刻入夜。"),
+            ("狼美人可以自爆或连续魅惑同一人吗？",
+             "都不能。狼美人与普狼同刀但不能自爆；若场上还有其他存活玩家，不能连续两晚魅惑同一人。"),
+        ])
+    if "骑士" in deck:
+        qa.append(("骑士什么时候可以发起决斗？",
+                   "公布昨夜死讯后的白天讨论阶段（含警长定序、发言、归票、放逐 PK）均可私屏发起决斗并二次确认。竞选、投票、遗言期间不可发动。"))
+    if "石像鬼" in deck:
+        qa.extend([
+            ("石像鬼和普狼相认吗？何时接刀？",
+             "互不相认且不能自爆，可能被普狼误刀。普狼存活时每晚查验一人具体身份；全部普狼离场后石像鬼接替狼刀，此后每夜落刀不再查验。"),
+        ])
+    if "摄梦人" in deck:
+        qa.extend([
+            ("梦游者被刀或被毒会怎样？连续两晚摄梦同一人呢？",
+             "梦游者免疫当夜狼刀与女巫毒药；即使女巫救梦游者也不会同梦同救出局。连续两晚摄梦同一人会使其直接出局且无法开枪。"),
+            ("摄梦人夜间死亡会发生什么？",
+             "若摄梦人当夜出局，当夜梦游者会一同殉情出局且无法开枪。摄梦人白天出局则不连带梦游者。"),
+        ])
+    if "魔术师" in deck:
+        qa.extend([
+            ("魔术师交换号码牌后，女巫、预言家怎么结算？",
+             "仅当夜生效。狼刀和毒药按交换后的实际玩家结算，女巫解药看到的也是实际刀口；预言家查验 A 号会得到 B 号真实阵营但界面仍显示查验 A 号。"),
+            ("魔术师能重复交换同一人吗？",
+             "不能。每名玩家整局至多被魔术师交换一次，也可以选择当夜不交换。"),
+        ])
     if "白狼王" in deck:
         qa.extend([
             ("白狼王能在什么时候带人？", "竞选只能普通自爆。死讯公布后的讨论或放逐 PK 发言时可选择带人，需再次确认。投票、遗言、死亡技能期间不能发动。"),
@@ -124,6 +176,7 @@ def _preset(size, board, election=None):
     return dict(size=size, name=board_name(size, board), board=board, trial=board in TRIAL_BOARDS,
                 mech=mech, election=vote,
                 roles={r: deck.count(r) for r in dict.fromkeys(deck)}, dual=rules.dual_guard,
+                dualRole=dual_role,
                 wolves=rules.wolves, order=rules.night_order, tags=highlights(size, board, vote),
                 win="狼队全部出局，好人获胜。" + win, qa=qa,
                 badge=("首次竞选自爆后次日复选，复选再爆吞警徽。" if rules.badge_explosions == 2
@@ -139,7 +192,7 @@ def widget_source(filename):
 
 def _component():
     return components.component(
-        "club_trial_guide", isolate_styles=False, html='<section class="cg" aria-label="板子图鉴"></section>',
+        "club_v2_guide", isolate_styles=False, html='<section class="cg" aria-label="板子图鉴"></section>',
         css=widget_source("guide.css"), js=image_script() + widget_source("guide.js"),
     )
 
@@ -147,10 +200,12 @@ def _component():
 def _render(key, size=None, board=None, election=None, *, practice=False):
     presets = ([_preset(n, b) for n, b in PRESETS] if size is None else [_preset(size, board, election)])
     available = {r for p in presets for r in p["roles"]}
+    sheets = [dict(url=atlas_url(i), fallback=fallback_url(i)) for i in range(SHEET_COUNT)]
     payload = dict(presets=presets, practice=practice, atlas=atlas_url(), fallback=fallback_url(),
+                   sheets=sheets,
                    skills={r: dict(index=i, text=_SKILLS[r]) for i, r in enumerate(PORTRAITS) if r in available},
                    learn={r: v for r, v in _LEARN.items() if r in available and "机械狼" in available})
-    if "白狼王" in available:
+    if any(i >= 8 for i, r in enumerate(PORTRAITS) if r in available):
         payload.update(extraAtlas=atlas_url(1), extraFallback=fallback_url(1))
     result = _component()(data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                           key="club_book_" + key, on_practice_change=lambda: None)

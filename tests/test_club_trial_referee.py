@@ -81,6 +81,18 @@ class TrialGameTests(GameCase):
                                     self.act(s, "skip")
                                 elif phase in ("guard", "wolf"):
                                     self.act(s, phase, 0)
+                                elif phase == "magician":
+                                    self.act(s, "magic_first", 0)
+                                elif phase in ("dreamer", "beauty"):
+                                    act = actions[0]
+                                    self.act(s, act["action"], act["choices"][-1]["value"])
+                                elif phase == "gargoyle":
+                                    act = actions[0]
+                                    if act["action"] == "gargoyle_kill":
+                                        self.act(s, "gargoyle_kill", 0)
+                                    else:
+                                        self.act(s, "gargoyle_check", act["choices"][0]["value"])
+                                        self.act(s, "ack_gargoyle")
                                 else:
                                     self.act(s, "ack_" + phase)
                             self.advance()

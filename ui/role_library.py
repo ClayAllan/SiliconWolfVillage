@@ -4,12 +4,12 @@ import json
 
 import streamlit.components.v2 as components
 
-from engine.club_boards import PRESETS, board_name, roles_for
+from engine.club_boards import PRESETS, WOLF_ROLES, board_name, roles_for
 from engine.config import GAME_BOARDS
 from engine.roles import ROLE_CLASSES
 from ui.club_rules import role_skill, widget_source
 from ui.moon_cards import role_cue
-from ui.role_assets import PORTRAITS, atlas_url, fallback_url, image_script
+from ui.role_assets import PORTRAITS, SHEET_COUNT, atlas_url, fallback_url, image_script
 
 
 def catalogue():
@@ -30,7 +30,7 @@ def catalogue():
         elif name in ROLE_CLASSES:
             camp = ROLE_CLASSES[name].camp
         else:
-            camp = "狼人" if name == "机械狼" else "好人"
+            camp = "狼人" if name in WOLF_ROLES else "好人"
         cards.append(dict(name=name, index=index, camp=camp, ai=ai, club=presets,
                           cue=("线下竞选时只能普通自爆，公布死讯后按讨论阶段提示行动。"
                                if name == "白狼王" and presets else role_cue(name)), skill=role_skill(name) if presets else ""))
@@ -45,6 +45,6 @@ def render_library():
         css=widget_source("library.css"), js=image_script() + "\n" + widget_source("library.js"),
     )
     payload = dict(cards=catalogue(), sheets=[
-        dict(url=atlas_url(index), fallback=fallback_url(index)) for index in range(2)
+        dict(url=atlas_url(index), fallback=fallback_url(index)) for index in range(SHEET_COUNT)
     ])
     library(data=json.dumps(payload, ensure_ascii=False).encode("utf-8"), key="lobby_role_library")

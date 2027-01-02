@@ -205,7 +205,13 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 {"size":10,"board":"预女守","deck":{"狼人":3,"平民":4,"预言家":1,"女巫":1,"守卫":1},"night":["守卫","狼人","女巫","预言家"],"explosions":1,"dualGuard":false},
 {"size":12,"board":"白狼王守卫","deck":{"狼人":3,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false},
 {"size":11,"board":"白狼王守卫","deck":{"狼人":2,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守卫":1},"night":["守卫","狼人","女巫","预言家","猎人验枪"],"explosions":1,"dualGuard":false},
-{"size":12,"board":"白狼王守墓人","deck":{"狼人":3,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守墓人":1},"night":["狼人","女巫","预言家","守墓人","猎人验枪"],"explosions":2,"dualGuard":false}
+{"size":12,"board":"白狼王守墓人","deck":{"狼人":3,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守墓人":1},"night":["狼人","女巫","预言家","守墓人","猎人验枪"],"explosions":2,"dualGuard":false},
+{"size":12,"board":"预女猎白","deck":{"狼人":4,"平民":4,"预言家":1,"女巫":1,"猎人":1,"白痴":1},"night":["狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false},
+{"size":11,"board":"预女猎白","deck":{"狼人":4,"平民":3,"预言家":1,"女巫":1,"猎人":1,"白痴":1},"night":["狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false,"dualRole":"白痴"},
+{"size":12,"board":"狼美骑士","deck":{"狼人":3,"狼美人":1,"平民":4,"预言家":1,"女巫":1,"守卫":1,"骑士":1},"night":["守卫","狼人","狼美人","女巫","预言家"],"explosions":2,"dualGuard":false},
+{"size":12,"board":"石像鬼守墓人","deck":{"狼人":3,"石像鬼":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"守墓人":1},"night":["普狼","石像鬼","女巫","预言家","守墓人","猎人验枪"],"explosions":2,"dualGuard":false},
+{"size":12,"board":"白狼王摄梦人","deck":{"狼人":3,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"摄梦人":1},"night":["摄梦人","狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false},
+{"size":12,"board":"魔术师白狼王","deck":{"狼人":3,"白狼王":1,"平民":4,"预言家":1,"女巫":1,"猎人":1,"魔术师":1},"night":["魔术师","狼人","女巫","预言家","猎人验枪"],"explosions":2,"dualGuard":false}
 ]</script>
 <!--CLUB_BRIDGE-->
 <!--CLUB_AUDIO-->
@@ -266,12 +272,14 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   const sizes = [...new Set(presets.map(p => p.size))];
   const mechBoard = "机械狼通灵师";
   const boardsFor = size => presets.filter(p => p.size === size);
-  const isPackRole = role => role === "狼人" || role === "白狼王";
+  const isPackRole = role => role === "狼人" || role === "白狼王" || role === "狼美人";
+  const canExplodeRole = role => role === "狼人" || role === "白狼王";
   let seats, roles, preset, mechanical, dealRoles;
   // Raw files and generated downloads share a catalogue. Never infer a new
   // board from the number of seats or turn an unknown seed into a classic game.
-  const trial = () => Boolean(preset.deck.白狼王 || !preset.deck.猎人);
-  const predeal = () => Boolean(mechanical || preset.deck.白狼王);
+  const trial = () => Boolean(preset.deck.白狼王 || !preset.deck.猎人 || preset.deck.白痴 || preset.deck.石像鬼);
+  const predeal = () => Boolean(mechanical || preset.deck.白狼王 || preset.deck.白痴 ||
+    preset.deck.狼美人 || preset.deck.石像鬼 || preset.deck.摄梦人 || preset.deck.魔术师);
   function provision(size, board) {
     const options = boardsFor(size);
     preset = options.find(p => p.board === board) || options[0];
@@ -280,7 +288,8 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     roles = preset.night.map(step => step === "普狼" ? "狼人" : step.replace(/验枪$/, ""));
     // The white king is registered separately, but wakes with the pack.
     dealRoles = [...new Set(roles)].flatMap(role =>
-      role === "狼人" && preset.deck.白狼王 ? [role, "白狼王"] : [role]);
+      role === "狼人" && preset.deck.白狼王 ? [role, "白狼王"] : [role])
+      .concat(["白痴", "骑士"].filter(r => preset.deck[r]));
   }
   const deck = () => preset.deck;
   const label = i => i ? i + " 号" : "无人";
@@ -356,8 +365,9 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   let dawn = false;
   let breakIntro = 0;
   const atNight = () => ["register","action"].includes(state.phase);
-  const cueMap = {守卫:"guard", 狼人:"wolf", 女巫:"witch", 预言家:"seer", 猎人:"hunter",
-                  机械狼:"mech", 通灵师:"medium", 守墓人:"grave"};
+  const cueMap = {守卫:"guard", 魔术师:"magician", 摄梦人:"dreamer", 狼人:"wolf",
+                  狼美人:"beauty", 石像鬼:"gargoyle", 女巫:"witch", 预言家:"seer",
+                  猎人:"hunter", 机械狼:"mech", 通灵师:"medium", 守墓人:"grave"};
   const newMachine = () => ({target:0, day:0, lastGuard:0, poisonSpent:false, pierced:false, checks:[]});
   const gunCheck = () => mechanical && state.step === roles.length-1;
 
@@ -466,8 +476,9 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
           !Number.isInteger(s.exile.day) || s.exile.day < 1 ||
           ![s.day-1, s.day].includes(s.exile.day)))) return false;
     if (s.phase === "explode" && (s.selected.length > 1 ||
-        s.selected.some(i => !isPackRole(s.role[i]) ||
+        s.selected.some(i => !canExplodeRole(s.role[i]) ||
           (s.raceBoom ? !electorate(s).includes(i) : s.dead.includes(i))))) return false;
+    if (s.phase === "duel" && (!deck().骑士 || s.knightDueled || !living().includes(seats.find(i => s.role[i] === "骑士")))) return false;
     const initial = !digital && s.day === 1;
     if (s.phase === "deal" && (!initial || !predeal() || !Number.isInteger(s.step) ||
           s.step < 0 || s.step >= dealRoles.length) ||
@@ -533,7 +544,8 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
         validMachine(s, seatOrEmpty) &&
         Array.isArray(s.pending) && s.pending.every(action => ["badge","shot","firstWords"].includes(action) ||
           (mechanical && action === "mechShot" && s.role[s.machine.target] === "猎人")) &&
-        (!["shot","mechShot","badge","firstWords"].includes(s.phase) || ["night","discussion"].includes(s.after)) &&
+        (!["shot","mechShot","badge","firstWords"].includes(s.phase) ||
+          ["night","discussion","runoffWords","ballot"].includes(s.after)) &&
         validBoard(s) &&
         [s.exploded, s.lastWolf].every(i => i === undefined || (seats.includes(i) && isPackRole(s.role[i]))) &&
         (s.phase !== "wolfWords" || (s.exploded && Array.isArray(s.night.victims))) &&
@@ -542,7 +554,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
         (["setup", "register", "action", "election", "morning", "shot", "badge", "discussion",
          "record", "ballot", "runoffWords", "verdict", "explode", "wolfWords", "firstWords", "end", "report"].includes(s.phase) ||
           (predeal() && s.phase === "deal") || (mechanical && s.phase === "mechShot") ||
-          (deck().白狼王 && s.phase === "take"));
+          (deck().白狼王 && s.phase === "take") || (deck().骑士 && s.phase === "duel"));
       if (draft.version !== (trial() ? 2 : 1) || !valid(draft.state) || !Array.isArray(draft.history) ||
           !draft.history.every(valid)) throw Error("invalid draft");
       state = draft.state;
@@ -626,6 +638,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 
   function go(phase) {
     if (phase !== "take") delete state.take;
+    if (phase !== "duel") delete state.duelResume;
     state.phase = phase;
     if (phase !== "runoffWords") delete state.speechIndex;
     state.reviewVoter = 0;
@@ -673,7 +686,10 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     const pending = state.chooseBoard;
     const differences = {
       预女猎:"猎人可开枪", 预女猎守:"猎人开枪，守卫守人", 机械狼通灵师:"机械狼学习技能",
-      预女守:"守卫替代猎人", 白狼王守卫:"白狼王可自爆带人", 白狼王守墓人:"守墓人确认放逐阵营"
+      预女守:"守卫替代猎人", 白狼王守卫:"白狼王可自爆带人", 白狼王守墓人:"守墓人确认放逐阵营",
+      预女猎白:"白痴放逐翻牌免死", 狼美骑士:"狼美人殉情，骑士决斗",
+      石像鬼守墓人:"石像鬼独狼查身份", 白狼王摄梦人:"摄梦人保人或连梦出局",
+      魔术师白狼王:"魔术师每夜交换号码牌"
     };
     const hasBadge = state.election !== false;
     const board = count + " 人 · " + (pending ? "待选板子" : preset.board + (trial() ? " · 试玩" : "")) + " · " + (hasBadge ? "竞选警长" : "无警长");
@@ -692,7 +708,8 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       (pending ? caption(pending + "与当前人数不符，请重新选择板子。") : "");
     if (pending) return heading("选择 " + count + " 人玩法") + controls;
     const guard = deck().守卫;
-    const special = preset.dualGuard ? "守卫双边 · 神、民各计守卫，守卫存活时狼方不能屠边。" : "";
+    const dualRole = preset.dualRole || (preset.dualGuard ? "守卫" : "");
+    const special = dualRole ? dualRole + "双边 · 神、民各计" + dualRole + "，" + dualRole + "存活时狼方不能屠边。" : "";
     const rules = '<details><summary>活动编号与规则</summary><label>活动编号<input data-field="event_id" maxlength="16" value="' +
       escape(state.event_id) + '"' + (eventId ? " readonly" : "") + "></label>" +
       (mechanical ? caption(deck().狼人 + " 普狼、1 机械狼、" + deck().平民 + " 民，通灵师、女巫、猎人" +
@@ -707,7 +724,13 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
         (deck().猎人 ? "猎人中毒禁枪。" : "")) +
       caption("每夜依次叫" + preset.night.join("、") + "，出局后仍保持口令与停顿。") +
       (deck().白狼王 ? caption("白狼王与狼人相认。竞选只能普通自爆，公布死讯后可在讨论或放逐 PK 发言时自爆带人。") : "") +
-      (deck().守墓人 ? caption("守墓人只得知昨日被投票放逐者的阵营，首夜或无人放逐时无结果。") : "")) +
+      (deck().守墓人 ? caption("守墓人只得知昨日被投票放逐者的阵营，首夜或无人放逐时无结果。") : "") +
+      (deck().白痴 ? caption("白痴被投票放逐时翻牌免死、保留发言，失去投票权与原警徽。") : "") +
+      (deck().狼美人 ? caption("狼美人随狼队刀人后单独魅惑一人，不能自爆。非骑士决斗死亡时被魅者殉情。") : "") +
+      (deck().骑士 ? caption("骑士在公布死讯后的讨论阶段可决斗一次，中狼直接入夜并废除殉情，中好人自毙。") : "") +
+      (deck().石像鬼 ? caption("石像鬼不进狼窝、不能自爆，普狼存活时查具体身份，普狼全灭后接刀。") : "") +
+      (deck().摄梦人 ? caption("摄梦人每晚必选梦游者，免疫夜伤；连梦两晚出局，摄梦人夜死时梦游者殉情。") : "") +
+      (deck().魔术师 ? caption("魔术师每晚可交换两名未换过玩家的号码牌，当夜行动互换生效。") : "")) +
       (hasBadge ? caption("全员上警或无人上警流警，一人上警直接当选。" +
         (preset.explosions === 2 ? "双爆" : "单爆") + "吞警徽。") : "") +
       "</details>";
@@ -748,12 +771,18 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   const living = () => seats.filter(i => !state.dead.includes(i));
   const byRole = role => seats.find(i => state.role[i] === role);
   const numberOf = role => living().filter(i => role === "狼人" ? camp(i) === "狼人" : state.role[i] === role).length;
-  const camp = i => isPackRole(state.role[i]) || state.role[i] === "机械狼" ? "狼人" : "好人";
+  const camp = i => isPackRole(state.role[i]) || state.role[i] === "机械狼" || state.role[i] === "石像鬼" ? "狼人" : "好人";
   const stageRole = () => (state.phase === "deal" ? dealRoles : roles)[state.step];
+  const mapTarget = i => {
+    const swap = state.night.magicSwap;
+    if (!i || !swap) return i;
+    return i === swap[0] ? swap[1] : i === swap[1] ? swap[0] : i;
+  };
   function edges() {
     const wolves = numberOf("狼人"), civilians = numberOf("平民");
-    // Only the actual guard can count on both sides. A learner stays a wolf.
-    const dual = preset.dualGuard && numberOf("守卫");
+    // Only the actual dual-side role can count on both sides. A learner stays a wolf.
+    const dualRole = preset.dualRole || (preset.dualGuard ? "守卫" : "");
+    const dual = dualRole ? numberOf(dualRole) : 0;
     return {wolves, gods:living().length - wolves - civilians, villagers:civilians + Number(dual)};
   }
   const hint = () => {
@@ -778,16 +807,29 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       if (state.day === 1) {
         for (const i of seats) state.role[i] ||= "平民";
       }
-      const {guard,kill,save,poison,shield,pierce,toxin} = state.night;
+      const {guard,kill,save,poison,shield,pierce,toxin,dream} = state.night;
+      const actualKill = mapTarget(kill), actualGuard = mapTarget(guard), actualPoison = mapTarget(poison);
       state.lastGuard = guard;
       const victims = [];
-      if (kill && (guard === kill || shield === kill) === (save === kill)) victims.push(kill);
+      if (actualKill && actualKill !== dream &&
+          (actualGuard === actualKill || shield === actualKill) === (save === actualKill)) victims.push(actualKill);
       if (pierce && save !== pierce) victims.push(pierce);
-      for (const i of [poison,toxin]) if (i && poisoned(i) && !victims.includes(i)) victims.push(i);
-      if (mechanical) victims.sort((a,b) => a-b);
+      for (const i of [actualPoison,toxin]) if (i && i !== dream && poisoned(i) && !victims.includes(i)) victims.push(i);
+      const dreamKill = Boolean(dream && dream === state.lastDream);
+      if (dreamKill && !victims.includes(dream)) victims.push(dream);
+      const dreamerDead = Boolean(deck().摄梦人 && victims.includes(byRole("摄梦人")));
+      if (dreamerDead && dream && !victims.includes(dream)) victims.push(dream);
+      const beautyDead = Boolean(deck().狼美人 && victims.includes(byRole("狼美人")));
+      const charmed = beautyDead && state.lastCharm && !state.dead.includes(state.lastCharm) ? state.lastCharm : 0;
+      if (charmed && !victims.includes(charmed)) victims.push(charmed);
+      if (deck().摄梦人) state.lastDream = dream || 0;
+      if (mechanical || deck().魔术师 || deck().摄梦人 || deck().狼美人) victims.sort((a,b) => a-b);
       state.night.victims = victims;
       state.dead.push(...victims);
-      for (const i of victims) if (!poisoned(i)) queueGun(i);
+      for (const i of victims) {
+        const noGun = poisoned(i) || ((dreamKill || dreamerDead) && i === dream) || i === charmed;
+        if (!noGun) queueGun(i);
+      }
       if (victims.includes(state.sheriff)) state.pending.push("badge");
       if (state.election !== false && (state.day === 1 || state.reelect) && !hint()) {
         state.candidates = [];
@@ -814,7 +856,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 
   function poisoned(i) {
     const n = state.night;
-    return i && i !== n.shield && [n.poison,n.toxin].includes(i);
+    return i && i !== n.shield && [mapTarget(n.poison),n.toxin].includes(i);
   }
 
   function learned() {
@@ -917,7 +959,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 
   function rescueTargets() {
     if (!state.save) return [];
-    return [state.night.kill,state.night.pierce].filter(i =>
+    return [mapTarget(state.night.kill),state.night.pierce].filter(i =>
       i && (i !== byRole("女巫") || state.day === 1)).sort((a,b) => a-b);
   }
 
@@ -970,14 +1012,48 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
         "第" + check.day + "夜 " + label(check.seat) + " " + check.role).join("、"));
       labelText = "已告知查验结果";
     }
+    if (role === "魔术师") {
+      const used = state.magicUsed || [];
+      pool = pool.filter(i => !used.includes(i));
+      tip = "每名玩家整局至多被交换一次。可选择两位玩家互换号码牌，或不选直接跳过。" +
+        (used.length ? "已换过：" + seatList(used) + "。" : "");
+      labelText = state.selected.length === 2 ? "交换 " + label(state.selected[0]) + " 与 " + label(state.selected[1]) :
+        state.selected.length === 1 ? "请再选一位交换对象" : "今晚不交换";
+    }
+    if (role === "摄梦人") {
+      pool = pool.filter(i => i !== actor);
+      tip = "必须选择一名梦游者（免疫夜伤）。" + (state.lastDream ? "上夜摄梦 " + label(state.lastDream) + "，连梦将使其出局。" : "");
+      labelText = selected ? "摄梦 " + label(selected) : "请选择梦游者";
+    }
+    if (role === "狼美人") {
+      const alt = pool.filter(i => i !== actor && i !== state.lastCharm);
+      pool = alt.length ? alt : pool.filter(i => i !== actor);
+      tip = "选择今晚魅惑对象，非骑士决斗死亡时对方殉情。" + (state.lastCharm ? "上夜魅惑 " + label(state.lastCharm) + "，不可连魅。" : "");
+      labelText = selected ? "魅惑 " + label(selected) : "请选择魅惑目标";
+    }
+    if (role === "石像鬼") {
+      const inherited = state.night.kill === undefined;
+      if (inherited) {
+        tip = "全部普狼已出局，石像鬼接替狼刀。可落刀或空刀。";
+        labelText = selected ? "石像鬼落刀 " + label(selected) : "石像鬼空刀";
+      } else {
+        pool = pool.filter(i => i !== actor);
+        tip = "向石像鬼示意目标的具体身份。";
+        if (selected) controls = panel(label(selected) + " · " + escape(state.role[selected]));
+        if (state.gargoyleChecks?.length) controls += caption("石像鬼已验 · " + state.gargoyleChecks.map(c =>
+          "第" + c.day + "夜 " + label(c.seat) + " " + c.role).join("、"));
+        labelText = "已告知查验结果";
+      }
+    }
     if (role === "预言家") {
       pool = pool.filter(i => i !== actor);
-      tip = "点头像查验，向预言家示意阵营。";
+      tip = "点头像查验，向预言家示意阵营。" + (state.night.magicSwap ? "（魔术师已交换 " + seatList(state.night.magicSwap) + "）" : "");
+      const eff = selected ? mapTarget(selected) : 0;
       if (selected) controls = '<div class="judge-lamp"><b>' + label(selected) + " · " +
-        escape(state.names[selected-1]) + '</b><strong class="' + (camp(selected) === "狼人" ? "wolf" : "role") +
-        '">' + camp(selected) + "阵营</strong></div>";
+        escape(state.names[selected-1]) + '</b><strong class="' + (camp(eff) === "狼人" ? "wolf" : "role") +
+        '">' + camp(eff) + "阵营</strong></div>";
       if (state.inspections?.length) controls += caption("已验 · " + state.inspections.map(check =>
-        pad(check.seat) + " " + camp(check.seat)).join("、"));
+        pad(check.seat) + " " + (check.camp || camp(check.seat))).join("、"));
       labelText = "已告知查验结果";
     }
     if (role === "守墓人") {
@@ -989,17 +1065,21 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       return title + panel(label(actor) + " · " + gun) + caption("向猎人示意技能状态，天亮后按出局情况处理。") +
         row(next(mechanical ? "已示意，继续" : "天亮，请睁眼"));
     }
-    const needsTarget = ["预言家","通灵师"].includes(role) || state.skill === "poison" ||
-      state.skill === "save" && savable.length > 1;
-    const target = selected && role !== "预言家" ?
+    const needsTarget = ["预言家","通灵师","摄梦人","狼美人"].includes(role) ||
+      (role === "石像鬼" && state.night.kill !== undefined) ||
+      (role === "魔术师" && state.selected.length === 1) ||
+      state.skill === "poison" || state.skill === "save" && savable.length > 1;
+    const target = selected && role !== "预言家" && role !== "魔术师" ?
       caption("已选 " + label(selected) + " · " + state.names[selected-1]) : "";
     return title + panel(escape(tip)) + controls + (pool.length ? choices(pool, state.selected, i => {
       if (role === "守卫" && i === state.lastGuard) return "上夜已守";
+      if (role === "摄梦人" && i === state.lastDream) return "上夜已梦";
+      if (role === "狼美人" && i === state.lastCharm) return "上夜已魅";
       if (role === "预言家" && state.inspections?.some(check => check.seat === i)) return camp(i);
       if (savable.includes(i)) return "刀口";
       return "";
     }) : "") + target +
-      button("next",labelText,"primary full","",needsTarget && !selected);
+      button("next",labelText,"primary full","",needsTarget && (role === "魔术师" ? true : !selected));
   }
 
   function graveResult() {
@@ -1020,6 +1100,30 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       if (role === "通灵师") {
         state.inspections.push({day:state.day,seat:target,role:inspected(target)});
         log("通灵师查验 " + label(target) + "，结果为" + inspected(target));
+      }
+      if (role === "魔术师") {
+        if (state.selected.length === 2) {
+          n.magicSwap = [...state.selected];
+          (state.magicUsed ??= []).push(...state.selected);
+          log("魔术师交换 " + label(state.selected[0]) + " 与 " + label(state.selected[1]));
+        } else log("魔术师未交换");
+      }
+      if (role === "摄梦人") {
+        n.dream = target;
+        log("摄梦人摄梦 " + label(target));
+      }
+      if (role === "狼美人") {
+        n.charm = state.lastCharm = target;
+        log("狼美人魅惑 " + label(target));
+      }
+      if (role === "石像鬼") {
+        if (n.kill === undefined) {
+          n.kill = target;
+          log(target ? "石像鬼落刀 " + label(target) : "石像鬼空刀");
+        } else {
+          (state.gargoyleChecks ??= []).push({day:state.day,seat:target,role:state.role[target]});
+          log("石像鬼查验 " + label(target) + "，结果为" + state.role[target]);
+        }
       }
       if (role === "守卫") {
         n.guard = target;
@@ -1043,8 +1147,10 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
         } else log("女巫未用药");
       }
       if (role === "预言家") {
-        (state.inspections ??= []).push({day:state.day,seat:target});
-        log("预言家查验 " + label(target) + "，结果为" + camp(target));
+        const eff = mapTarget(target);
+        const result = camp(eff);
+        (state.inspections ??= []).push({day:state.day,seat:target,camp:result});
+        log("预言家查验 " + label(target) + "，结果为" + result);
       }
     }
     if (role === "守墓人") delete state.exile;
@@ -1122,15 +1228,23 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
   function resolve(nextPhase) {
     state.after = nextPhase;
     if (hint()) {
+      delete state.resumeSpeechIndex;
       go("end");
     } else if (state.pending.length) {
       go(state.pending.shift());
     } else if (nextPhase === "night") {
+      delete state.resumeSpeechIndex;
       state.day++;
       delete state.exploded;
       state.night = {};
       nightStep(0);
-    } else go(nextPhase);
+    } else {
+      go(nextPhase);
+      if (nextPhase === "runoffWords" && Number.isInteger(state.resumeSpeechIndex)) {
+        state.speechIndex = state.resumeSpeechIndex;
+        delete state.resumeSpeechIndex;
+      }
+    }
   }
 
   function killPlayer(i, reason) {
@@ -1261,11 +1375,20 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 
   function discussion() {
     const sh = state.sheriff ? label(state.sheriff) + "警长投 1.5 票" : "每名玩家 1 票";
+    const knightBtn = deck().骑士 && living().includes(byRole("骑士")) && !state.knightDueled ?
+      button("duel","骑士决斗","warn") : "";
     return heading("白天讨论",sh + "。平票先 PK，复投再平或全员弃票无人出局。") +
       timer() + row(button("ballots","记录放逐票型","primary"),button("manual","直接记录结果")) +
-      row(button("explode","狼人自爆"),state.election !== false ? button("electNow","调整警徽") : "") +
+      row(button("explode","狼人自爆"),knightBtn,state.election !== false ? button("electNow","调整警徽") : "") +
       '<details><summary>添加复盘笔记</summary><input id="memo" maxlength="90" placeholder="例如 7 号跳预言家，报 4 号查杀">' +
       button("memo","记下这一条","full") + "</details>";
+  }
+
+  function duelPage() {
+    const knight = byRole("骑士"), target = state.selected[0];
+    return heading("骑士决斗", label(knight) + "翻牌骑士，选择决斗目标。中狼立刻入夜并废除狼美人殉情，中好人骑士自毙。") +
+      choices(living().filter(i => i !== knight)) +
+      row(button("undo","返回"),button("confirmDuel",target ? "确认决斗 " + label(target) : "请选择目标","warn","",!target));
   }
 
   function selectionPage() {
@@ -1284,9 +1407,10 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     }
     const eligible = state.raceBoom ? electorate(state) : living();
     const king = explode && state.role[target] === "白狼王";
+    const pool = explode ? eligible.filter(i => canExplodeRole(state.role[i])) :
+      badge ? living() : living().filter(i => !(state.idiotRevealed && state.role[i] === "白痴"));
     return heading(title, king && state.raceBoom ? "竞选中只能普通自爆。" : "") +
-      choices(explode ? eligible.filter(i => isPackRole(state.role[i])) : living(),
-        state.selected, () => "", "seat", Boolean(state.raceBoom)) +
+      choices(pool, state.selected, () => "", "seat", Boolean(state.raceBoom)) +
       (king && !state.raceBoom ? button("pickVictim","自爆并选择带走的人","warn full") : "") +
       row(button("undo","返回"),button("applyDay",king ? label(target) + "普通自爆" :
         target ? chosen + label(target) : empty,"primary","",explode && !target));
@@ -1330,13 +1454,14 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     const election = s.poll === "election";
     if ((!election && s.poll !== "vote") || typeof s.pk !== "boolean") return false;
     const live = seats.filter(i => !s.dead.includes(i));
+    const voting = live.filter(i => !(s.idiotRevealed && s.role[i] === "白痴"));
     if (election && ((!s.reelect && s.day !== 1) || !Array.isArray(s.night.victims) ||
         new Set(s.candidates).size !== s.candidates.length || s.candidates.some(i => !electorate(s).includes(i)) ||
         s.withdrawn.some(i => !s.candidates.includes(i)))) return false;
     if (!Array.isArray(s.targets)) return false;
     const voters = election ? electorate(s).filter(i => !s.candidates.includes(i)) :
-      live.filter(i => !s.pk || !s.targets.includes(i));
-    const allowed = election ? s.candidates.filter(i => !s.withdrawn.includes(i)) : live;
+      voting.filter(i => !s.pk || !s.targets.includes(i));
+    const allowed = election ? s.candidates.filter(i => !s.withdrawn.includes(i)) : voting;
     if ((!voters.length && s.phase !== "runoffWords") || s.targets.length < (election || s.pk ? 2 : 1) ||
         (!s.pk && s.targets.length !== allowed.length) ||
         s.targets.some(i => !allowed.includes(i)) || new Set(s.targets).size !== s.targets.length ||
@@ -1388,7 +1513,8 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       panel('<strong class="pk-seat">' + label(speaker) + '</strong>' +
         caption(state.names[speaker-1]) + caption(upcoming ? "下一位 · " + label(upcoming) : runoff ? "发言后由其余在场玩家复投" : "全员平票，无人可复投")) +
       timer() + next(upcoming ? "下一位发言" : runoff ? "发言结束，开始复投" : "发言结束，无人放逐") +
-      button("explode","狼人自爆","warn full");
+      row(button("explode","狼人自爆","warn"),
+          deck().骑士 && living().includes(byRole("骑士")) && !state.knightDueled ? button("duel","骑士决斗","warn") : "");
   }
 
   function reviewVote() {
@@ -1443,7 +1569,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     } else if (tied.length > 1 && !state.pk) {
       const order = tied.sort((a,b) => a-b);
       log(seatList(order) + "平票，进入放逐 PK");
-      startVote("vote",order,living().filter(i => !order.includes(i)),true);
+      startVote("vote",order,living().filter(i => !order.includes(i) && !(state.idiotRevealed && state.role[i] === "白痴")),true);
       go("runoffWords");
       state.speechIndex = 0;
     } else {
@@ -1455,8 +1581,20 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 
   // Includes a judge-recorded vote outcome, never a gun, knife or explosion.
   function exilePlayer(target) {
+    if (state.role[target] === "白痴") {
+      if (state.idiotRevealed) return;
+      state.idiotRevealed = true;
+      if (state.sheriff === target) {
+        state.sheriff = 0;
+        log(label(target) + "翻牌白痴，免除放逐，失去投票权与警徽");
+      } else log(label(target) + "翻牌白痴，免除放逐并失去投票权");
+      return;
+    }
     if (deck().守墓人) state.exile = {day:state.day,seat:target};
     killPlayer(target,"被放逐");
+    if (state.role[target] === "狼美人" && !hint() && state.lastCharm && living().includes(state.lastCharm)) {
+      killPlayer(state.lastCharm,"殉情出局");
+    }
   }
 
   function raceExplosion(wolf) {
@@ -1480,7 +1618,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
 
   function recordDay() {
     const target = state.selected[0] || 0;
-    if (state.phase === "explode" && (!isPackRole(state.role[target]) ||
+    if (state.phase === "explode" && (!canExplodeRole(state.role[target]) ||
         !(state.raceBoom ? electorate(state) : living()).includes(target))) return;
     if (state.phase === "explode" && state.raceBoom) {
       raceExplosion(target);
@@ -1491,6 +1629,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       log(target ? "警长改为 " + label(target) : "警徽销毁");
       go("discussion");
     } else {
+      if (target && state.phase !== "explode" && state.idiotRevealed && state.role[target] === "白痴") return;
       if (target) {
         if (state.phase === "explode") {
           state.lastWolf = target;
@@ -1535,7 +1674,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       panel('<div class="eyebrow">按场上存活身份推算</div><h2>' +
         (suggestion ? suggestion + "阵营胜利" : "待法官裁定") + "</h2>" +
         caption("狼 " + wolves + "　神 " + gods + "　民 " + villagers +
-          (preset.dualGuard ? "（守卫双边）" : ""))) +
+          (preset.dualRole ? "（" + preset.dualRole + "双边）" : preset.dualGuard ? "（守卫双边）" : ""))) +
       row(...["好人","狼人"].map(team => button("winner",team + "胜",state.winner === team ? "chosen" : "",team))) +
       (state.winner && suggestion && state.winner !== suggestion ? caption("选择与推算不一致，将以法官裁定为准。") : "") +
       row(button("undo","返回"),button("finish","确认结算","primary","",!state.winner));
@@ -1581,7 +1720,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     const pages = {
       setup, register, deal:register, action, election, morning, wolfWords: words, firstWords: words,
       shot:deathAction, mechShot:deathAction, badge:deathAction,
-      discussion, record: selectionPage, explode: selectionPage, take: takePage, ballot, runoffWords, end: ending, report: finalPage
+      discussion, record: selectionPage, explode: selectionPage, take: takePage, duel: duelPage, ballot, runoffWords, end: ending, report: finalPage
     };
     const playing = !["setup","report"].includes(state.phase);
     $("pause").hidden = digital || !playing;
@@ -1651,7 +1790,8 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       toggle(state.skill === "withdraw" ? state.withdrawn : state.candidates, i);
     } else {
       const isPack = ["register","deal"].includes(state.phase) && stageRole() === "狼人";
-      toggle(state.selected, i, isPack ? deck().狼人 : 1);
+      const isMagic = state.phase === "action" && stageRole() === "魔术师";
+      toggle(state.selected, i, isPack ? deck().狼人 : isMagic ? 2 : 1);
     }
   }
 
@@ -1936,10 +2076,64 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       case "confirmTake":
         if (canTake(state) && state.selected.length === 1 && value === takeKey()) act(takePlayer);
         return;
+      case "duel":
+        if (!["discussion", "runoffWords"].includes(state.phase) || !deck().骑士 || state.knightDueled) return;
+        act(() => {
+          const resume = state.phase === "runoffWords"
+            ? {phase: "runoffWords", speechIndex: state.speechIndex}
+            : {phase: "discussion"};
+          go("duel");
+          state.duelResume = resume;
+        });
+        return;
+      case "confirmDuel": {
+        const knight = byRole("骑士"), target = state.selected[0];
+        if (state.phase !== "duel" || !target || target === knight || !living().includes(knight) || !living().includes(target)) return;
+        act(() => {
+          const resume = state.duelResume;
+          delete state.duelResume;
+          state.knightDueled = true;
+          log(label(knight) + "翻牌骑士，决斗 " + label(target));
+          if (camp(target) === "狼人") {
+            killPlayer(target,"被骑士决斗出局");
+            resolve("night");
+          } else {
+            killPlayer(knight,"骑士决斗好人，以死谢罪");
+            if (resume?.phase === "runoffWords") {
+              const idx = state.targets.indexOf(knight);
+              let nextIndex = resume.speechIndex;
+              if (idx >= 0) {
+                state.targets.splice(idx, 1);
+                if (idx < nextIndex) nextIndex--;
+              }
+              state.ballots = state.ballots.filter(i => i !== knight);
+              if (state.targets.length < 2) {
+                log("平票候选不足，返回白天讨论");
+                resolve("discussion");
+              } else if (nextIndex < state.targets.length) {
+                state.resumeSpeechIndex = nextIndex;
+                resolve("runoffWords");
+              } else if (state.ballots.length) {
+                resolve("ballot");
+              } else {
+                log("平票后无人可复投，无人放逐");
+                resolve("night");
+              }
+            } else {
+              resolve("discussion");
+            }
+          }
+        });
+        return;
+      }
       case "applyDay":
         if (["record","explode"].includes(state.phase)) act(recordDay);
         return;
-      case "ballots": act(() => startVote("vote",living(),living())); return;
+      case "ballots": {
+        const voting = living().filter(seat => !(state.idiotRevealed && state.role[seat] === "白痴"));
+        act(() => startVote("vote", voting, voting));
+        return;
+      }
       case "target":
         if (state.phase !== "ballot" || !(i === 0 || state.targets.includes(i))) return;
         state.target = i;

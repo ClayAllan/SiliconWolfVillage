@@ -51,7 +51,7 @@ assert all(v is view for v in views) and view is not old
 from engine import club_boards as updated
 from service import club as now, club_codec as codec, club_meetings as meetings
 from ui import club_desk as desk
-assert len(updated.READ_PRESETS) == 15 and not club_boards.READ_PRESETS
+assert len(updated.READ_PRESETS) == 21 and not club_boards.READ_PRESETS
 assert codec.NEUTRAL_AVATAR_READER and desk.club_table.NEUTRAL_AVATAR_READER
 assert sys.modules['engine.game_engine'] is game_engine
 assert sys.modules['storage.club_store'] is club_store

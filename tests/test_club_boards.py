@@ -51,7 +51,7 @@ class ClubBoardTests(TestCase):
                 roles_for(n, board)
 
     def test_mechanical_presets_and_new_archives_round_trip(self):
-        self.assertEqual(len(set(PRESETS)), 15)
+        self.assertEqual(len(set(PRESETS)), 21)
         for size, wolves, villagers in [(9, 2, 3), (10, 2, 4), (11, 3, 3), (12, 3, 4)]:
             with self.subTest(size=size):
                 self.assertIn((size, MECHANICAL), PRESETS)

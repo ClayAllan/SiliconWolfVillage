@@ -48,7 +48,7 @@ class GuideTests(TestCase):
                 self.assertTrue(on["election"])
                 self.assertFalse(off["election"])
                 self.assertEqual(off["tags"][0], "不竞选警长")
-                double = size == 12 or (size == 11 and board == MECHANICAL)
+                double = rules_for(size, board).wolves == 4
                 self.assertEqual(on["tags"][0], "双爆吞警徽" if double else "单爆吞警徽")
                 self.assertEqual("守卫双边" in highlights(size, board, True), size == 11 and board == MECHANICAL)
                 if board is None:

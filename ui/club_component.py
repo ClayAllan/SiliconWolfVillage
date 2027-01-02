@@ -50,6 +50,8 @@ def _judge_presets():
         rules = rules_for(size, board)
         preset = dict(size=size, board=board_name(size, board), deck=Counter(rules.roles),
                       night=rules.night_order, explosions=rules.badge_explosions, dualGuard=rules.dual_guard)
+        if rules.dual_role and not rules.dual_guard:
+            preset["dualRole"] = rules.dual_role
         entries.append(json.dumps(preset, ensure_ascii=False, separators=(",", ":")))
     return ("[\n" + ",\n".join(entries) + "\n]").replace("<", r"\u003c").replace("&", r"\u0026")
 
