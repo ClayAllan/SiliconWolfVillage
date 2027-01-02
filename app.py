@@ -17,7 +17,7 @@ import streamlit as st
 from agent import buaa
 from ui import moonlight, moon_cards, moon_recap
 
-MEETING_LAYOUT = 11
+MEETING_LAYOUT = 12
 # Route before loading archives, AI clients, owner state or diagnostic panels.
 if "remote" in st.query_params.get_all("play"):
     st.set_page_config(page_title="远程联机 · 硅基狼村", page_icon="🐺", layout="centered")
