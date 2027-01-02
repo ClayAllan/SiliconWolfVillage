@@ -38,8 +38,9 @@ _FIXED = {
     "石像鬼请闭眼。": "gargoyleOff",
     "狼美人请睁眼，选择今晚魅惑的对象。": "beauty",
     "狼美人请闭眼。": "beautyOff",
-    # These transitions have different predecessors on the mechanical board.
+    # These transitions have different predecessors on the mechanical or trial boards.
     # Match the combined classic prompts above before individual sentences.
+    "守卫请闭眼。": "guardOff",
     "狼人请闭眼。": "wolfOff",
     "机械狼请睁眼，确认状态并行动。": "mech",
     "机械狼请闭眼。": "mechOff",
@@ -90,6 +91,14 @@ _NUMBERED = {
     "#自爆，白天结束。": "# explode",
     "#出局。": "# out",
     "#狼人自爆。": "# boomElection",
+    "#翻牌白痴，免除放逐并失去投票权。": "# idiotFlip",
+    "#翻牌白痴，免除放逐，失去投票权与警徽。": "# idiotFlipBadge",
+    "#殉情出局。": "# martyr",
+    "#翻牌骑士，决斗#。": "# knightDuel #",
+    "#出局，白天结束。": "# duelEnd",
+    "#以死谢罪。": "# duelFail",
+    "请#继续白天发言，说完请点结束发言。": "# resumeSpeak",
+    "请#继续放逐 PK 发言，说完请点结束发言。": "# resumeSpeak",
 }
 # Separate eye-closing from the next role's instructions. A resumed night
 # calls only the current role and a small board never calls an absent guard.
