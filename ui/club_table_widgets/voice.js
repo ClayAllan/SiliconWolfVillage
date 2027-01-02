@@ -31,6 +31,8 @@ function mount(root) {
           <label><input type="checkbox" checked>氛围音效</label>
         </div>
         ${levels()}
+        ${paceRow()}
+        ${root.id === "judge-audio" ? soundboardRow() : ""}
         <div class="hint" role="status"></div>
       </div>
     </details>`;
@@ -41,6 +43,7 @@ function mount(root) {
   const level = root.querySelector(".ambient input");
   const speechLevel = root.querySelector(".speech input");
   let speechBus;
+  let pace = readPace();
   const cues = {
     closing:["closing","对局即将暂停，请保持闭眼，放下手机。"],
     rest:["rest","对局已暂停，大家可以睁眼休息了。"],
@@ -51,8 +54,11 @@ function mount(root) {
   };
   const accentsByClip = {
     guard:"fxGuard", wolf:"fxWolf", witch:"fxWitch", seer:"fxSeer", hunter:"fxHunter",
+    grave:"fxSeer", magician:"fxWitch", dreamer:"fxGuard", gargoyle:"fxWolf", beauty:"fxWolf",
     mech:"fxMech", medium:"fxMedium", mechCheck:"fxMech", fire:"gun",
-    dawn:"birds", dead:"bell", shoot:"gun", boom:"blast", boomElection:"blast", explode:"blast",
+    dawn:"birds", dead:"bell", martyr:"bell", idiotFlip:"bell", idiotFlipBadge:"bell",
+    knightDuel:"gun", duelEnd:"bell", duelFail:"bell",
+    shoot:"gun", boom:"blast", boomElection:"blast", explode:"blast",
   };
   const synth = window.speechSynthesis;
   const local = () => {
@@ -211,6 +217,9 @@ function mount(root) {
     const source = ctx.createBufferSource(), gain = ctx.createGain();
     source.buffer = reminder ? reminderBank : extra ? extraBank : bank;
     const accent = id === "howl" || Object.values(accentsByClip).includes(id);
+    const rate = (!loop && !accent && !reminder) ? pace : 1;
+    source.playbackRate.value = rate;
+    const effective = length / rate;
     if (!loop && !accent && !speechBus) {
       speechBus = ctx.createGain();
       speechBus.gain.value = Number(speechLevel.value) / 100;
@@ -221,8 +230,8 @@ function mount(root) {
       // Short fades prevent clicks at cuts within a word.
       gain.gain.setValueAtTime(0, time);
       gain.gain.linearRampToValueAtTime(volume, time + .007);
-      gain.gain.setValueAtTime(volume, time + length - .007);
-      gain.gain.linearRampToValueAtTime(0, time + length);
+      gain.gain.setValueAtTime(volume, time + effective - .007);
+      gain.gain.linearRampToValueAtTime(0, time + effective);
     } else gain.gain.setValueAtTime(volume, time);
     if (loop) {
       source.loop = true;
@@ -242,7 +251,7 @@ function mount(root) {
       };
       source.start(time, offset, length);
     }
-    return length;
+    return effective;
   }
   function ambience() {
     if (!active() || !data.night || !fx()) stopBed();
@@ -276,7 +285,7 @@ function mount(root) {
     const u = spoken = new SpeechSynthesisUtterance(script.slice(0, cut));
     u.voice = voice;
     u.lang = voice.lang;
-    u.rate = .94;
+    u.rate = Math.max(.75, Math.min(1.25, .92 * pace));
     u.volume = Number(speechLevel.value) / 100;
     u.onend = () => {
       if (spoken !== u || !valid(token)) return;
@@ -415,6 +424,17 @@ function mount(root) {
   };
   replay.onclick = () => play();
   test.onclick = () => play("preview");
+  bindPace(root, next => { pace = next; });
+  async function triggerCue(id) {
+    if (syncing || eyeLock || !data?.clips?.[id]) return;
+    await prepare();
+    if (!bank || ctx.state !== "running") return;
+    const accent = id === "howl" || Object.values(accentsByClip).includes(id);
+    sound(id, ctx.currentTime + .03, accent ? .55 : 1);
+  }
+  for (const btn of root.querySelectorAll(".soundboard button[data-sfx]")) {
+    btn.onclick = () => { triggerCue(btn.dataset.sfx); };
+  }
   bindMixer(root, () => {
     if (speechBus) speechBus.gain.setTargetAtTime(Number(speechLevel.value) / 100, ctx.currentTime, .02);
     if (!effects.checked) for (const source of accents) source.stop();
@@ -482,7 +502,52 @@ function mount(root) {
     window.removeEventListener("online", visibility);
     ctx?.close().catch(() => {});
   }
-  return {update, destroy};
+  return {update, destroy, triggerCue};
+}
+
+const PACE_KEY = "swv.club.pace.v1";
+const PACES = [[.92, "沉稳"], [1, "标准"], [1.12, "紧凑"]];
+
+function readPace() {
+  try {
+    const v = Number(localStorage.getItem(PACE_KEY));
+    if (PACES.some(([p]) => p === v)) return v;
+  } catch {}
+  return 1;
+}
+
+function paceRow() {
+  return '<div class="pace" role="group" aria-label="播报语速"><span>语速</span>' +
+    PACES.map(([v, label]) => `<button type="button" data-pace="${v}">${label}</button>`).join("") +
+    "</div>";
+}
+
+function bindPace(root, changed) {
+  const buttons = [...root.querySelectorAll(".pace button[data-pace]")];
+  if (!buttons.length) return;
+  let current = readPace();
+  const paint = () => {
+    for (const b of buttons) b.setAttribute("aria-pressed", String(Number(b.dataset.pace) === current));
+  };
+  for (const b of buttons) {
+    b.onclick = () => {
+      current = Number(b.dataset.pace);
+      paint();
+      changed(current);
+      try { localStorage.setItem(PACE_KEY, String(current)); } catch {}
+    };
+  }
+  paint();
+}
+
+function soundboardRow() {
+  const items = [
+    ["howl", "狼嚎"], ["birds", "晨鸟"], ["bell", "敲钟"],
+    ["gun", "开枪"], ["blast", "自爆"], ["clock", "剩10秒"],
+  ];
+  return '<div class="soundboard" role="group" aria-label="快捷音效">' +
+    items.map(([id, label]) => `<button type="button" data-sfx="${id}">${label}</button>`).join("") +
+    "</div>";
 }
 
 function levels() {
@@ -532,13 +597,14 @@ function bindMixer(root, changed) {
 
 function preferences(root) {
   root.innerHTML = '<div class="preferences broadcast">' +
-    '<div class="mix"><label><input type="checkbox" checked>氛围音效</label></div>' + levels() +
+    '<div class="mix"><label><input type="checkbox" checked>氛围音效</label></div>' + levels() + paceRow() +
     '<p class="hint">声音设置保存在本机浏览器。每桌仅需一台设备手动开启语音。</p>' +
     '<label class="manual"><input type="checkbox">隐私保护模式</label>' +
     '<label class="dim"><input type="checkbox">夜间暗光模式</label>' +
     '<p class="hint">隐私和暗光仅在当前标签页的电子牌桌生效。开启隐私保护后，需点「本席操作」查看自己的行动。</p>' +
     '<p role="status" class="session-tip hint"></p></div>';
   bindMixer(root, () => {});
+  bindPace(root, () => {});
   const warn = () => { root.querySelector(".session-tip").textContent = "未能保存偏好，请在牌桌内再次核对。"; };
   for (const [cls, key] of [["manual","swv.club.manualActions"], ["dim","swv.club.dimNight"]]) {
     const input = root.querySelector("." + cls + " input");
