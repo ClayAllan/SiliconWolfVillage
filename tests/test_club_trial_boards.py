@@ -4,8 +4,9 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from engine.club_boards import (
-    BEAUTY_KNIGHT, GARGOYLE_GRAVE, GUARD_ONLY, IDIOT_BOARD, MAGICIAN_WHITE,
-    MECHANICAL, PRESETS, READ_PRESETS, WHITE_DREAM, WHITE_GRAVE, WHITE_GUARD,
+    BEAUTY_KNIGHT, DREAM_GHOST, GARGOYLE_GRAVE, GUARD_ONLY, IDIOT_BOARD,
+    MAGICIAN_WHITE, MECHANICAL, MERCHANT_BOARD, NIGHTMARE_BOARD, PRESETS,
+    READ_PRESETS, WHITE_DREAM, WHITE_GRAVE, WHITE_GUARD,
     board_name, boards_for, require_playable, roles_for, rules_for,
 )
 from engine.club_referee import Referee
@@ -21,6 +22,7 @@ TRIALS = (
 NEW_TRIALS = (
     (12, IDIOT_BOARD), (11, IDIOT_BOARD), (12, BEAUTY_KNIGHT),
     (12, GARGOYLE_GRAVE), (12, WHITE_DREAM), (12, MAGICIAN_WHITE),
+    (12, DREAM_GHOST), (12, NIGHTMARE_BOARD), (12, MERCHANT_BOARD),
 )
 
 

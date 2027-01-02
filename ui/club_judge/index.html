@@ -1011,17 +1011,28 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
     if (role === "机械狼") return machinePanel(title, actor);
     let pool = living();
     let tip = "", controls = "", labelText = "确认行动";
+    const isFeared = seat => Boolean(seat && state.night.feared === seat);
+    const wolfFeared = Boolean(state.day === 1 && deck().噩梦之影 && state.night.feared && pack().includes(state.night.feared));
     if (role === "守卫") {
+      if (isFeared(actor)) {
+        return title + panel("守卫今晚被噩梦之影恐惧，守护失效。") + next("继续下一步");
+      }
       tip = (state.lastGuard ? "上夜守了 " + label(state.lastGuard) + "，本夜不能连守。" : "上一夜空守，可守自己。");
       pool = pool.filter(i => i !== state.lastGuard);
       labelText = selected ? "守护 " + label(selected) : "空守";
     }
     if (role === "狼人") {
+      if (wolfFeared) {
+        return title + panel("首夜狼队友被噩梦之影误恐，狼队今晚无法落刀。") + next("确认空刀");
+      }
       tip = (state.lastWolf ? label(state.lastWolf) + "自爆后可参与本夜最后一次落刀。" : "") +
         "请统一今晚的刀口。可选择自刀或空刀。";
       labelText = selected ? "落刀 " + label(selected) : "空刀";
     }
     if (role === "女巫") {
+      if (isFeared(actor)) {
+        return title + panel("女巫今晚被噩梦之影恐惧，无法使用药剂。") + next("继续下一步");
+      }
       const knife = !state.save ? "解药已用，隐藏刀口" : savable.length ? "刀口 " + seatList(savable) :
         "今晚没有可救的目标，仅首夜可自救";
       tip = knife + "。解药" + (state.save ? "可用" : "已用") + "，毒药" + (state.poison ? "可用" : "已用") + "。每晚最多用一种。";
@@ -1114,6 +1125,9 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
       }
     }
     if (role === "预言家") {
+      if (isFeared(actor)) {
+        return title + panel("预言家今晚被噩梦之影恐惧，无法查验。") + next("继续下一步");
+      }
       pool = pool.filter(i => i !== actor);
       tip = "点头像查验，向预言家示意阵营。" + (state.night.magicSwap ? "（魔术师已交换 " + seatList(state.night.magicSwap) + "）" : "");
       const eff = selected ? mapTarget(selected) : 0;
@@ -1129,7 +1143,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
         next("守墓人已确认");
     }
     if (role === "猎人") {
-      const gun = poisoned(actor) ? "中毒，禁止开枪" : "枪可用";
+      const gun = isFeared(actor) ? "被恐惧，禁止开枪" : poisoned(actor) ? "中毒，禁止开枪" : "枪可用";
       return title + panel(label(actor) + " · " + gun) + caption("向猎人示意技能状态，天亮后按出局情况处理。") +
         row(next(mechanical ? "已示意，继续" : "天亮，请睁眼"));
     }
@@ -1200,43 +1214,7 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
         state.inspections.push({day:state.day,seat:target,role:inspected(target)});
         log("通灵师查验 " + label(target) + "，结果为" + inspected(target));
       }
-      if (role === "噩梦之影") {
-      pool = pool.filter(i => i !== actor && i !== state.lastFear);
-      tip = "选择今晚恐惧对象（技能失效，不可连恐），或跳过。" +
-        (state.day === 1 ? "首夜独醒，若误恐狼队友则狼队今晚无法落刀。" : "") +
-        (state.lastFear ? "上夜恐惧 " + label(state.lastFear) + "。" : "");
-      labelText = selected ? "恐惧 " + label(selected) : "今晚不恐惧";
-    }
-    if (role === "奇迹商人") {
-      if (state.merchantUsed) {
-        return title + panel("奇迹商人技能已使用，保持相同停顿后继续。") + next("继续下一步");
-      }
-      pool = pool.filter(i => i !== actor);
-      tip = "全局一次，赋予一名存活玩家查验/毒药/守护技能。若给到狼人则技能作废且奇迹商人当夜反噬出局。";
-      controls = row(
-        button("drug","今晚不发动",state.skill ? "" : "chosen",""),
-        button("drug","赋予查验",state.skill === "seer" ? "chosen" : "","seer"),
-        button("drug","赋予毒药",state.skill === "poison" ? "chosen" : "","poison"),
-        button("drug","赋予守护",state.skill === "guard" ? "chosen" : "","guard"));
-      if (!state.skill) pool = [];
-      labelText = !state.skill ? "今晚不发动" : selected ? "确认赋予 " + label(selected) : "请选择目标玩家";
-    }
-    if (role === "幸运儿") {
-      const lucky = state.luckySeat;
-      if (!lucky || state.luckyUsed || !living().includes(lucky)) {
-        return title + panel("当前无可用幸运儿技能，保持相同停顿后继续。") + next("继续下一步");
-      }
-      const sk = state.luckySkill;
-      const skCn = {seer:"查验", poison:"毒药", guard:"守护"}[sk];
-      if (sk !== "guard") pool = pool.filter(i => i !== lucky);
-      tip = "幸运儿为 " + label(lucky) + "（一次性" + skCn + "），可选目标立即使用或留待后夜。";
-      if (sk === "seer" && selected) {
-        controls = '<div class="judge-lamp"><b>' + label(selected) + " · " + escape(state.names[selected-1]) +
-          '</b><strong class="' + (camp(selected) === "狼人" ? "wolf" : "role") + '">' + camp(selected) + "阵营</strong></div>";
-      }
-      labelText = selected ? "使用幸运" + skCn + " · " + label(selected) : "留待后夜";
-    }
-    if (role === "魔术师") {
+      if (role === "魔术师") {
         if (state.selected.length === 2) {
           n.magicSwap = [...state.selected];
           (state.magicUsed ??= []).push(...state.selected);
@@ -1260,17 +1238,31 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
           log("石像鬼查验 " + label(target) + "，结果为" + state.role[target]);
         }
       }
+      const isFeared = seat => Boolean(seat && n.feared === seat);
+      const wolfFeared = Boolean(state.day === 1 && deck().噩梦之影 && n.feared && pack().includes(n.feared));
       if (role === "守卫") {
-        n.guard = target;
-        log(target ? "守卫守护 " + label(target) : "守卫空守");
+        if (isFeared(byRole("守卫"))) {
+          n.guard = 0;
+          log("守卫被恐惧，今晚空守");
+        } else {
+          n.guard = target;
+          log(target ? "守卫守护 " + label(target) : "守卫空守");
+        }
       }
       if (role === "狼人") {
-        n.kill = target;
         delete state.lastWolf;
-        log(target ? "狼人落刀 " + label(target) : "狼人空刀");
+        if (wolfFeared) {
+          n.kill = 0;
+          log("首夜狼队友被恐惧，狼队空刀");
+        } else {
+          n.kill = target;
+          log(target ? "狼人落刀 " + label(target) : "狼人空刀");
+        }
       }
       if (role === "女巫") {
-        if (state.skill === "save") {
+        if (isFeared(byRole("女巫"))) {
+          log("女巫被恐惧，今晚未用药");
+        } else if (state.skill === "save") {
           const targets = rescueTargets();
           n.save = targets.length === 1 ? targets[0] : target;
           state.save = false;
@@ -1282,11 +1274,15 @@ body.dim .stage.night{--sky:#1d3151;--orb:#b6c6d4}
         } else log("女巫未用药");
       }
       if (role === "预言家") {
-        const eff = mapTarget(target);
-        const result = camp(eff);
-        n.seerTarget = target;
-        (state.inspections ??= []).push({day:state.day,seat:target,camp:result});
-        log("预言家查验 " + label(target) + "，结果为" + result);
+        if (isFeared(byRole("预言家"))) {
+          log("预言家被恐惧，今晚未查验");
+        } else {
+          const eff = mapTarget(target);
+          const result = camp(eff);
+          n.seerTarget = target;
+          (state.inspections ??= []).push({day:state.day,seat:target,camp:result});
+          log("预言家查验 " + label(target) + "，结果为" + result);
+        }
       }
     }
     if (role === "守墓人") delete state.exile;
