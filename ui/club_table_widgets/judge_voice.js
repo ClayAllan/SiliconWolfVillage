@@ -2,11 +2,11 @@
 // decisions never enter the player, including in the self-contained download.
 const script = {
   guard:["guard", "守卫请睁眼，选择守护对象。"],
-  magician:["", "魔术师请睁眼，选择交换两名玩家或不交换。"],
-  dreamer:["", "摄梦人请睁眼，选择今晚的梦游者。"],
+  magician:["magician", "魔术师请睁眼，选择交换两名玩家或不交换。"],
+  dreamer:["dreamer", "摄梦人请睁眼，选择今晚的梦游者。"],
   wolf:["wolf", "狼人请睁眼，共同决定袭击目标。"],
-  beauty:["", "狼美人请睁眼，选择今晚魅惑的对象。"],
-  gargoyle:["", "石像鬼请睁眼，确认状态并行动。"],
+  beauty:["beauty", "狼美人请睁眼，选择今晚魅惑的对象。"],
+  gargoyle:["gargoyle", "石像鬼请睁眼，确认状态并行动。"],
   witch:["witch", "女巫请睁眼，确认是否使用药剂。"],
   seer:["seer", "预言家请睁眼，选择查验对象。"],
   grave:["grave", "守墓人请睁眼，确认放逐结果。"],

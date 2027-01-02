@@ -30,6 +30,14 @@ _FIXED = {
     "预言家请闭眼。": "seerOff",
     "守墓人请睁眼，查看昨日报告。": "grave",
     "守墓人请闭眼。": "graveOff",
+    "魔术师请睁眼，选择交换两名玩家或不交换。": "magician",
+    "魔术师请闭眼。": "magicianOff",
+    "摄梦人请睁眼，选择今晚的梦游者。": "dreamer",
+    "摄梦人请闭眼。": "dreamerOff",
+    "石像鬼请睁眼，确认状态并行动。": "gargoyle",
+    "石像鬼请闭眼。": "gargoyleOff",
+    "狼美人请睁眼，选择今晚魅惑的对象。": "beauty",
+    "狼美人请闭眼。": "beautyOff",
     # These transitions have different predecessors on the mechanical board.
     # Match the combined classic prompts above before individual sentences.
     "狼人请闭眼。": "wolfOff",
@@ -140,23 +148,9 @@ def public_cue(view):
     }
 
 
-# Reuse the original Mandarin recordings, including on devices without TTS.
-# (source, start, end, leading silence), relative to the host.json clip.
-# 守 from 守卫, 墓 from the homophone in 屏幕, 人 from 狼人.
-_GRAVE_NAME = (("guard", .060, .430, 0), ("look", 1.181, 1.398, 0), ("wolfOff", .404, .833, 0))
-_SPLICED = {
-    "grave": (*_GRAVE_NAME, ("guard", 1.267, 2.140, .15)),
-    "graveOff": (*_GRAVE_NAME, ("guardOff", 1.294, 2.200, .19)),
-    "explode": (("boom", .861, 3.280, 0),),
-}
-
-
 @lru_cache(maxsize=1)
 def _bank():
     clips = json.loads((_ASSETS / "host.json").read_text(encoding="utf-8"))
-    for name, slices in _SPLICED.items():
-        clips[name] = [[round(clips[source][0] + start, 6), round(end - start, 6), gap]
-                       for source, start, end, gap in slices]
     return (_ASSETS / "host.mp3").read_bytes(), clips
 
 

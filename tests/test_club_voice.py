@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from engine.club_referee import Referee
 from ui.club_table import _voice
-from ui.club_voice import _bank, _mechanical_bank, _FIXED, _NUMBERED, _LEAD, _SPLICED, public_cue
+from ui.club_voice import _bank, _mechanical_bank, _FIXED, _NUMBERED, _LEAD, public_cue
 
 
 def cue(prompt, **extra):
@@ -155,7 +155,7 @@ class VoiceTests(unittest.TestCase):
         self.assertTrue(more.startswith((b"ID3", b"\xff")))
         self.assertLess(len(more), 240_000)
         self.assertFalse(set(clips) & set(offsets))
-        self.assertEqual(required | {"fxMech", "fxMedium"}, set(clips) | set(offsets))
+        self.assertEqual(required | {"fxMech", "fxMedium", "idiotFlip", "knightDuel"}, set(clips) | set(offsets))
         end = 0
         for start, duration in sorted(offsets.values()):
             self.assertGreater(start, end)
@@ -164,17 +164,13 @@ class VoiceTests(unittest.TestCase):
         self.assertLess(end, len(more) / 8000)
         for clip in ("closing", "resuming"):
             self.assertLess(clips[clip][1], 5)
-        for name, parts in _SPLICED.items():
-            for (off, length, gap), (source, start, end, pause) in zip(clips[name], parts, strict=True):
-                self.assertGreaterEqual(start, 0)
-                self.assertLessEqual(end, clips[source][1])
-                self.assertGreater(length, .1)
-                self.assertAlmostEqual(off, clips[source][0] + start)
-                self.assertAlmostEqual(length, end - start)
-                self.assertEqual(gap, pause)
-                self.assertGreaterEqual(pause, 0)
+        for clip in ("grave", "graveOff", "explode", "magician", "magicianOff",
+                     "dreamer", "dreamerOff", "gargoyle", "gargoyleOff",
+                     "beauty", "beautyOff", "idiotFlip", "knightDuel"):
+            self.assertIn(clip, clips)
+            self.assertIsInstance(clips[clip][0], (int, float))
         previous_end = 0
-        for offset, duration in sorted(v for k, v in clips.items() if k not in _SPLICED):
+        for offset, duration in sorted(clips.values()):
             self.assertGreater(offset, previous_end)
             self.assertGreater(duration, .2)
             previous_end = offset + duration
