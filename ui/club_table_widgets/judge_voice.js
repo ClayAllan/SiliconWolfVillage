@@ -2,7 +2,11 @@
 // decisions never enter the player, including in the self-contained download.
 const script = {
   guard:["guard", "守卫请睁眼，选择守护对象。"],
+  magician:["", "魔术师请睁眼，选择交换两名玩家或不交换。"],
+  dreamer:["", "摄梦人请睁眼，选择今晚的梦游者。"],
   wolf:["wolf", "狼人请睁眼，共同决定袭击目标。"],
+  beauty:["", "狼美人请睁眼，选择今晚魅惑的对象。"],
+  gargoyle:["", "石像鬼请睁眼，确认状态并行动。"],
   witch:["witch", "女巫请睁眼，确认是否使用药剂。"],
   seer:["seer", "预言家请睁眼，选择查验对象。"],
   grave:["grave", "守墓人请睁眼，确认放逐结果。"],
@@ -42,12 +46,12 @@ window.addEventListener("club-cue", ({detail}) => {
     const prior = script[last?.phase];
     if (script[phase]) {
       if (prior && last.phase !== "dawn") {
-        const close = last.phase === "mechCheck" ? "mechOff" : prior[0] + "Off";
-        lines.push({text:prior[1].split("请")[0] + "请闭眼。", clips:[close]});
-      } else if (phase === "guard" || phase === "wolf") {
+        const close = last.phase === "mechCheck" ? "mechOff" : prior[0] ? prior[0] + "Off" : "";
+        lines.push({text:prior[1].split("请")[0] + "请闭眼。", clips:close ? [close] : []});
+      } else if (["guard","wolf","magician","dreamer"].includes(phase)) {
         lines.push({text:"天黑请闭眼。", clips:["dark"]});
       }
-      lines.push({text:script[phase][1], clips:[script[phase][0]]});
+      lines.push({text:script[phase][1], clips:script[phase][0] ? [script[phase][0]] : []});
     }
   }
   last = detail;

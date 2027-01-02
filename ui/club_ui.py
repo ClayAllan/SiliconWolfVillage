@@ -24,7 +24,7 @@ from ui import club_personal as personal, club_meeting, club_seating, club_serie
 from ui.club_seat_editor import seating_editor
 from ui.club_component import judge_html, judge_widget
 
-MEETING_LAYOUT = 10
+MEETING_LAYOUT = 11
 CLUB_URL = "https://siliconwolfvillage.streamlit.app/?play=club"
 CST = timezone(timedelta(hours=8))
 
@@ -386,7 +386,7 @@ def _entry(club):
         source = "store" if remote else "override"
         release += f' data-profile-source="{source}" data-profile-stage="{stage}"'
     # Report the real registry and write fence, independent of the lobby marker.
-    board_reader = (len(getattr(club_boards, "READ_PRESETS", ())) == 15
+    board_reader = (len(getattr(club_boards, "READ_PRESETS", ())) == 21
                     and hasattr(club_service, "require_playable") and hasattr(club_reports, "WOLF_ROLES"))
     release += f' data-board-reader="{int(board_reader)}" data-boards="{len(club_boards.PRESETS)}"'
     # Probe the loaded modules, since a rolling worker can retain an older reader.

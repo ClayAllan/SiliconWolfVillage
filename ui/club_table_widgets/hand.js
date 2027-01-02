@@ -65,7 +65,8 @@ export default function ({parentElement, data, setTriggerValue}) {
   const peek = button("本席操作", "", () => state.manual ? hide() : open(true));
   const shield = button("收起", "conceal", hide);
   const special = new Set(["guard","wolf","seer","poison","antidote","learn","mechanic_kill","pierce",
-                            "shoot","transfer","vote","recommend","explode_take"]);
+                            "gargoyle_check","gargoyle_kill","charm","dream","magic_first","magic_second",
+                            "duel","shoot","transfer","vote","recommend","explode_take"]);
   let pending = false, privacyDelay, releaseDelay, coverDelay, showDelay;
   let dismissal;
   const number = n => String(n).padStart(2, "0");
@@ -94,7 +95,7 @@ export default function ({parentElement, data, setTriggerValue}) {
   }
   const result = data.result;
   const info = data.roleInfo;
-  const myTurn = data.actions.some(a => !["explode","explode_take"].includes(a.action));
+  const myTurn = data.actions.some(a => !["explode","explode_take","duel"].includes(a.action));
   const canAct = data.actions.length > 0;
   const hasPrompt = canAct || result || (data.phase === "witch" && !data.submitted && data.notes?.length);
   const autoOpen = data.playing && !manualOnly && hasPrompt;
@@ -169,8 +170,12 @@ export default function ({parentElement, data, setTriggerValue}) {
       portrait.append(node("small", "", n));
       const wolf = state.open && info?.wolves?.find(w => w.seat === n);
       const mark = state.open && (wolf ? "狼队" :
-        info?.previous === n ? "昨守" : (info?.kills?.includes(n) || info?.kill === n) ? "刀口" :
-        (state.manual || info?.kind === "seer" || info?.kind === "mechanic" || data.phase === "wolf" ||
+        info?.kind === "guard" && info.previous === n ? "昨守" :
+        info?.kind === "beauty" && info.previous === n ? "昨魅" :
+        info?.kind === "dreamer" && info.previous === n ? "昨梦" :
+        (info?.kills?.includes(n) || info?.kill === n) ? "刀口" :
+        (state.manual || info?.kind === "seer" || info?.kind === "mechanic" || info?.kind === "gargoyle" ||
+          info?.kind === "magician" || data.phase === "wolf" ||
           (result?.kind === "seer" && result.target === n)) && data.marks?.[n]);
       if (n === data.seat) {
         tile.classList.add("mine");
@@ -295,12 +300,22 @@ export default function ({parentElement, data, setTriggerValue}) {
       if (info.learned === "狼人") identity.append(node("div", "", info.pierce ? "破盾刀 ×1" : "破盾刀已用"));
       if (info.learned === "女巫") identity.append(node("div", "", info.poison ? "毒药 ×1" : "毒药已用"));
       if (info.previous) identity.append(node("div", "", "昨守 " + number(info.previous) + " 号"));
+    } else if (info.kind === "gargoyle") {
+      identity.append(node("div", "pack-count", info.hasKnife ? "已接刀 · 今晚落刀" : "未接刀 · 查验身份"));
+    } else if (info.kind === "magician") {
+      identity.append(node("div", "pack-count", info.first ? "已选 " + number(info.first) + " 号 · 请选第二位" :
+        "已换过 · " + (info.used?.length ? info.used.map(number).join("、") + " 号" : "无")));
+    } else if (info.kind === "beauty" && info.previous) {
+      identity.append(node("div", "", "昨夜魅惑 " + number(info.previous) + " 号 · 不可连魅"));
+    } else if (info.kind === "dreamer" && info.previous) {
+      identity.append(node("div", "", "昨夜摄梦 " + number(info.previous) + " 号 · 再选将使其出局"));
     }
-    if ((info.kind === "seer" || info.kind === "mechanic") && info.checks?.length) {
+    if ((info.kind === "seer" || info.kind === "mechanic" || info.kind === "gargoyle") && info.checks?.length) {
       const checks = new Map(info.checks.map(c => [c.target, c.camp]));
       const wolves = [...checks.values()].filter(v => v === "狼人").length;
       const recap = node("details", "checks");
-      recap.append(node("summary", "", data.board === "机械狼通灵师" ?
+      const exact = data.board === "机械狼通灵师" || info.kind === "gargoyle";
+      recap.append(node("summary", "", exact ?
         "查验记录 · " + info.checks.length + " 次" : "已验 " + checks.size + " 人 · " + (checks.size - wolves) + " 好 " + wolves + " 狼"));
       for (const c of info.checks) recap.append(node("div", "", "第 " + c.round + " 夜 · " + number(c.target) + " 号 · " + c.camp));
       identity.append(recap);
@@ -341,6 +356,7 @@ export default function ({parentElement, data, setTriggerValue}) {
       const check = {
         explode: "确认自爆",
         explode_take: "确认自爆并带走 " + value + " 号",
+        duel: "确认翻牌骑士并决斗 " + value + " 号",
         learn: value ? "确认学习 " + value + " 号" : null,
         pierce: value ? "确认破盾 " + value + " 号" : null,
         shoot: value ? "确认向 " + value + " 号开枪" : "确认不开枪",
@@ -369,13 +385,22 @@ export default function ({parentElement, data, setTriggerValue}) {
           data.seats.find(s => s.n === selected.value).name : selected?.label;
         instruction.textContent = selected ? "已选 " + label : onBoard ?
           ({poison:"点头像选毒药目标", antidote:"点亮起的头像救人", wolf:"商定后由一人点头像落刀",
-            explode_take:"点头像选要带走的玩家", learn:"选择学习对象 · 仅一次", mechanic_kill:"选择普通刀目标", pierce:"选择另一人 · 破盾刀仅一次"}[spec.action] || "点头像选择对象") : "请选择";
+            explode_take:"点头像选要带走的玩家", duel:"点头像选要决斗的玩家 · 全局一次",
+            charm:"点头像选今晚魅惑的对象", dream:"点头像选今晚的梦游者",
+            gargoyle_check:"点头像查验具体身份", gargoyle_kill:"选择落刀目标或空刀",
+            magic_first:"选第一位交换对象，或今晚不交换", magic_second:"选第二位交换对象",
+            learn:"选择学习对象 · 仅一次", mechanic_kill:"选择普通刀目标", pierce:"选择另一人 · 破盾刀仅一次"}[spec.action] || "点头像选择对象") : "请选择";
         commit.disabled = !selected;
         if (spec.action === "explode_take") {
           commit.className = "danger";
           commit.textContent = selected ? "带走 " + selected.value + " 号" : "请选择目标";
         }
-        if (spec.action === "wolf") commit.textContent = selected?.value === 0 ? "确认空刀" : spec.label;
+        if (spec.action === "duel") {
+          commit.className = "danger";
+          commit.textContent = selected ? "决斗 " + selected.value + " 号" : "请选择目标";
+        }
+        if (spec.action === "wolf" || spec.action === "gargoyle_kill") commit.textContent = selected?.value === 0 ? "确认空刀" : spec.label;
+        if (spec.action === "magic_first") commit.textContent = selected?.value === 0 ? "确认不交换" : selected ? "已选 " + selected.value + " 号 · 下一步" : "请选择";
         for (const pick of [...board.querySelectorAll("button"), ...grid.children]) {
           const value = Number(pick.dataset.value ?? pick.dataset.seat);
           pick.setAttribute("aria-pressed", String(value === selectedValue()));
@@ -423,8 +448,9 @@ export default function ({parentElement, data, setTriggerValue}) {
       card.append(node("b", "", "已学习 · " + name), node("strong", "", outcome.role));
     } else if (outcome.kind === "seer") {
       card.classList.add("vision");
-      card.classList.toggle("negative", ["狼人","机械狼"].includes(outcome.camp));
-      card.append(node("b", "", name), node("strong", "", outcome.camp + (data.board === "机械狼通灵师" ? "" : "阵营")));
+      const exact = data.board === "机械狼通灵师" || info?.kind === "gargoyle";
+      card.classList.toggle("negative", ["狼人","机械狼","石像鬼","白狼王","狼美人"].includes(outcome.camp));
+      card.append(node("b", "", name), node("strong", "", outcome.camp + (exact ? "" : "阵营")));
     } else if (outcome.kind === "hunter") {
       card.classList.toggle("negative", !outcome.canShoot);
       card.append(node("span", "rifle"), node("strong", "", outcome.canShoot ? "可开枪" : "不可开枪"));
@@ -449,12 +475,14 @@ export default function ({parentElement, data, setTriggerValue}) {
     instruction.classList.toggle("submitted", !!data.submitted && !result);
     instruction.textContent = result ? "" : data.submitted ? "本轮已提交" :
       data.actions.length || data.notes?.length ? "" : "当前无需操作";
-    // Only the server can offer self-destruct. In privacy mode this panel
+    // Only the server can offer self-destruct or duel. In privacy mode this panel
     // and all role markers still require an explicit tap.
     const take = data.actions.find(a => a.action === "explode_take");
+    const duel = data.actions.find(a => a.action === "duel");
     const taking = take && state.mode === "explode_take";
-    const visible = taking ? [take] : data.actions.filter(a => a !== take);
-    wrap.classList.toggle("taking", !!taking);
+    const dueling = duel && state.mode === "duel";
+    const visible = taking ? [take] : dueling ? [duel] : data.actions.filter(a => a !== take && a !== duel);
+    wrap.classList.toggle("taking", !!(taking || dueling));
     const messages = manual ? data.private : data.notes || [];
     if (result) history.append(resultCard(result));
     else if (messages.length) history.append(node("div", "message", messages.at(-1)));
@@ -494,7 +522,14 @@ export default function ({parentElement, data, setTriggerValue}) {
       }
       (spec.action === "explode" ? blast : panel).append(controls);
     }
-    if (taking) {
+    if (duel && !dueling) {
+      blast.append(button("骑士决斗", "danger begin-take", () => {
+        state.choices.clear();
+        state.mode = "duel";
+        open(state.manual);
+      }));
+    }
+    if (taking || dueling) {
       panel.append(button("返回", "wide exit-take", () => {
         state.choices.clear();
         state.mode = null;

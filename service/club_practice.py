@@ -34,7 +34,7 @@ def choose_role(club, eid, rid, role):
 def _bot_choice(seat, view):
     """Choose from this actor's own projection without inspecting the full deal."""
     legal = {a["action"]: a["choices"] for a in view["actions"]
-             if a["action"] not in ("explode", "explode_take")}
+             if a["action"] not in ("explode", "explode_take", "duel")}
     if not legal:
         return None
     if "skip" in legal:
@@ -50,10 +50,10 @@ def _bot_choice(seat, view):
     if action == "order":
         return action, 2
     choices = [v for v in values if v]
-    if action in ("wolf", "mechanic_kill"):
+    if action in ("wolf", "mechanic_kill", "gargoyle_kill"):
         # Pick only among non-teammates. Leave the learner their first dawn.
         choices = [v for v in choices if v != seat and v not in view["marks"]]
-    if action in ("wolf", "mechanic_kill", "shoot", "vote") and view["round"] == 1:
+    if action in ("wolf", "mechanic_kill", "gargoyle_kill", "shoot", "vote") and view["round"] == 1:
         choices = [v for v in choices if v != 1] or choices
     if not choices:
         return action, 0
@@ -85,7 +85,7 @@ def practice_step(club, eid, rid, *, fast=False):
         if "wolf" in available:
             return  # One pack submission would otherwise preempt the learner.
         wait = 1 if fast else 3
-        if "explode_take" in available:
+        if "explode_take" in available or "duel" in available:
             # Allow time to choose a target and check the second prompt.
             wait = 8 if fast else 12
         elif "explode" in available:

@@ -52,15 +52,15 @@ def exercise(page, url, folder):
     frame = visit(page, url, "身份图鉴 · 全部板子")
     root = frame.locator(".swv-library")
     cards = root.locator(".sl-card")
-    expect(cards).to_have_count(16, timeout=20000)
+    expect(cards).to_have_count(18, timeout=20000)
     for index in range(2):
         expect(root).to_have_attribute("data-sheet-sl-sheet-" + str(index), "ready", timeout=15000)
         decode(cards.nth(index * 8).locator(".sl-art"), [1024, 512])
     capture("library", root)
-    for label, count in [("AI 对局", 14), ("线下俱乐部", 10)]:
+    for label, count in [("AI 对局", 14), ("线下俱乐部", 16)]:
         root.get_by_role("button", name=label, exact=True).click()
         expect(cards).to_have_count(count)
-        expect(root.get_by_role("button", name="查看机械狼")).to_have_count(int(count == 10))
+        expect(root.get_by_role("button", name="查看机械狼")).to_have_count(int(count == 16))
     root.get_by_role("button", name="查看机械狼").click()
     expect(root.locator(".sl-detail")).to_contain_text("机械狼通灵师")
     capture("mechanical", root)

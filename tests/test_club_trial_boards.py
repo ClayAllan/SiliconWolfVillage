@@ -4,7 +4,8 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from engine.club_boards import (
-    GUARD_ONLY, MECHANICAL, PRESETS, READ_PRESETS, WHITE_GRAVE, WHITE_GUARD,
+    BEAUTY_KNIGHT, GARGOYLE_GRAVE, GUARD_ONLY, IDIOT_BOARD, MAGICIAN_WHITE,
+    MECHANICAL, PRESETS, READ_PRESETS, WHITE_DREAM, WHITE_GRAVE, WHITE_GUARD,
     board_name, boards_for, require_playable, roles_for, rules_for,
 )
 from engine.club_referee import Referee
@@ -17,11 +18,15 @@ TRIALS = (
     (8, GUARD_ONLY, 2, 3), (9, GUARD_ONLY, 3, 3), (10, GUARD_ONLY, 3, 4),
     (12, WHITE_GUARD, 3, 4), (11, WHITE_GUARD, 2, 4), (12, WHITE_GRAVE, 3, 4),
 )
+NEW_TRIALS = (
+    (12, IDIOT_BOARD), (11, IDIOT_BOARD), (12, BEAUTY_KNIGHT),
+    (12, GARGOYLE_GRAVE), (12, WHITE_DREAM), (12, MAGICIAN_WHITE),
+)
 
 
 class TrialReaderTests(TestCase):
     def test_both_archives_and_all_six_decks(self):
-        self.assertEqual(READ_PRESETS, LEGACY + tuple((n, b) for n, b, *_ in TRIALS))
+        self.assertEqual(READ_PRESETS, LEGACY + tuple((n, b) for n, b, *_ in TRIALS) + NEW_TRIALS)
         self.assertEqual(PRESETS[:9], LEGACY)
         for size, board, wolves, villagers in TRIALS:
             with self.subTest(size=size, board=board):

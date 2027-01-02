@@ -12,7 +12,8 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from engine.club_boards import (
-    GUARD_ONLY, MECHANICAL, PRESETS, WHITE_GRAVE, WHITE_GUARD,
+    BEAUTY_KNIGHT, GARGOYLE_GRAVE, GUARD_ONLY, IDIOT_BOARD, MAGICIAN_WHITE,
+    MECHANICAL, PRESETS, WHITE_DREAM, WHITE_GRAVE, WHITE_GUARD, WOLF_ROLES,
     board_name, boards_for, roles_for,
 )
 from service.club import Club, Identity, empty_v2
@@ -30,6 +31,11 @@ DECKS = {
     GUARD_ONLY: {8: (2, 3), 9: (3, 3), 10: (3, 4)},
     WHITE_GUARD: {11: (2, 4), 12: (3, 4)},
     WHITE_GRAVE: {12: (3, 4)},
+    IDIOT_BOARD: {11: (4, 3), 12: (4, 4)},
+    BEAUTY_KNIGHT: {12: (3, 4)},
+    GARGOYLE_GRAVE: {12: (3, 4)},
+    WHITE_DREAM: {12: (3, 4)},
+    MAGICIAN_WHITE: {12: (3, 4)},
 }
 
 
@@ -39,12 +45,24 @@ def expected_roles(size, board):
     roles.append("通灵师" if board == MECHANICAL else "预言家")
     if board == MECHANICAL:
         roles.append("机械狼")
-    if board in (WHITE_GUARD, WHITE_GRAVE):
+    if board == GARGOYLE_GRAVE:
+        roles.append("石像鬼")
+    if board == BEAUTY_KNIGHT:
+        roles.append("狼美人")
+    if board in (WHITE_GUARD, WHITE_GRAVE, WHITE_DREAM, MAGICIAN_WHITE):
         roles.append("白狼王")
-    if board != GUARD_ONLY:
+    if board not in (GUARD_ONLY, BEAUTY_KNIGHT):
         roles.append("猎人")
-    if board == WHITE_GRAVE:
+    if board in (WHITE_GRAVE, GARGOYLE_GRAVE):
         roles.append("守墓人")
+    elif board == IDIOT_BOARD:
+        roles.append("白痴")
+    elif board == BEAUTY_KNIGHT:
+        roles.extend(["守卫", "骑士"])
+    elif board == WHITE_DREAM:
+        roles.append("摄梦人")
+    elif board == MAGICIAN_WHITE:
+        roles.append("魔术师")
     elif size >= 11 or board == GUARD_ONLY:
         roles.append("守卫")
     return roles
@@ -153,12 +171,16 @@ class ClubMatrixTests(TestCase):
                 view = self.view(player)
                 hand = view["game"]
                 moves = {a["action"]: a["choices"] for a in hand["actions"]
-                         if a["action"] not in ("explode", "explode_take")}
+                         if a["action"] not in ("explode", "explode_take", "duel")}
                 if not moves:
                     continue
                 action = "skip" if "skip" in moves else next(iter(moves))
                 target = min(hand["alive"])
-                value = {"guard": 0, "wolf": 0, "learn": 0, "mechanic_kill": 0, "seer": target,
+                choices = [c["value"] for c in moves[action]]
+                value = {"guard": 0, "wolf": 0, "learn": 0, "mechanic_kill": 0, "gargoyle_kill": 0,
+                         "magic_first": 0, "seer": target, "gargoyle_check": choices[0] if choices else None,
+                         "charm": choices[-1] if choices else None,
+                         "dream": choices[hand["round"] % len(choices)] if choices else None,
                          "join": int(seat == size), "order": 2, "recommend": 0,
                          "vote": 0 if seat == target else target}.get(action)
                 self.submit(player, "game:" + action, value, view)
@@ -169,9 +191,13 @@ class ClubMatrixTests(TestCase):
             self.fail(f"Unfinished automatic game: {size} {board} {election} {game['phase']}")
         self.assertEqual("join" in phases, election)
         self.assertEqual("order" in phases, election)
-        self.assertEqual("grave" in phases, board == WHITE_GRAVE)
-        self.assertEqual("hunter" in phases, board != GUARD_ONLY)
+        self.assertEqual("grave" in phases, board in (WHITE_GRAVE, GARGOYLE_GRAVE))
+        self.assertEqual("hunter" in phases, board not in (GUARD_ONLY, BEAUTY_KNIGHT))
         self.assertEqual("mechanic" in phases, board == MECHANICAL)
+        self.assertEqual("gargoyle" in phases, board == GARGOYLE_GRAVE)
+        self.assertEqual("beauty" in phases, board == BEAUTY_KNIGHT)
+        self.assertEqual("dreamer" in phases, board == WHITE_DREAM)
+        self.assertEqual("magician" in phases, board == MAGICIAN_WHITE)
 
     def check_archive(self, size, board, mode, election):
         self.assertEqual(self.event()["status"], "已归档")
@@ -191,7 +217,7 @@ class ClubMatrixTests(TestCase):
         stats = statistics(list(data["reports"].values()), gatherings=data["gatherings"], ids=data["ids"])
         for p in record["players"]:
             result = stats["players"][data["ids"][p["name"]]]
-            side = "狼人" if p["role"] in ("狼人", "白狼王", "机械狼") else "好人"
+            side = "狼人" if p["role"] in WOLF_ROLES else "好人"
             self.assertEqual(result["sides"][side]["games"], 1)
             self.assertEqual(result["roles"][p["role"]]["wins"], int(side == record["winner"]))
         if mode != "auto":
@@ -212,7 +238,7 @@ class ClubMatrixTests(TestCase):
                     self.human_game(size, board, mode, election)
                 self.check_archive(size, board, mode, election)
                 completed.add((size, board, mode, election))
-        self.assertEqual(len(completed), 90)
+        self.assertEqual(len(completed), 126)
 
     def test_reconfigure_while_preserving_first_report_and_reject_stale_board(self):
         self.create(12, WHITE_GUARD, "paper", True)

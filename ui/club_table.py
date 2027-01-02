@@ -10,7 +10,9 @@ import streamlit as st
 import streamlit.components.v2 as components
 from streamlit import runtime
 
-from engine.club_boards import MECHANICAL, WHITE_GRAVE, WHITE_GUARD, board_name
+from engine.club_boards import (
+    MAGICIAN_WHITE, MECHANICAL, WHITE_DREAM, WHITE_GRAVE, WHITE_GUARD, board_name,
+)
 from service.club_preflight import TableLoginRequired, table_view
 from service.club_table import demo_focus, table_action
 from storage.club_store import ClubStoreError, MemoryStore
@@ -41,7 +43,7 @@ def _registered_widget(name, _runtime):
         script += "\n" + (ASSETS / "avatars.js").read_text(encoding="utf-8")
     component = components.component(
         # A previous worker may still have the old widget definitions registered.
-        {"hand": "club_trial_hand", "voice": "club_variant_voice"}[name],
+        {"hand": "club_v2_hand", "voice": "club_variant_voice"}[name],
         html='<div class="table-widget"></div>',
         css=(ASSETS / "widgets.css").read_text(encoding="utf-8")
         + (stylesheet() + _seats_css() if name == "hand" else (ASSETS / "voice.css").read_text(encoding="utf-8")),
@@ -146,8 +148,8 @@ def _club_face(role, seat, board):
     card = face_html(role, seat)
     if role == "白狼王":
         return card.replace("白天自爆时可以带走一名玩家。", "竞选只能普通自爆。公布死讯后，可在讨论时自爆带走一人。")
-    if role == "猎人" and board in (WHITE_GUARD, WHITE_GRAVE):
-        return card.replace("被刀或放逐可开枪，被毒时不能开枪。", "被刀、放逐或白狼王带走时，未终局可开枪。被毒不能开枪。")
+    if role == "猎人" and board in (WHITE_GUARD, WHITE_GRAVE, WHITE_DREAM, MAGICIAN_WHITE):
+        return card.replace("被刀或放逐可开枪，被毒时不能开枪。", "被刀、放逐或白狼王带走时，未终局可开枪。被毒或摄梦连带不能开枪。" if board == WHITE_DREAM else "被刀、放逐或白狼王带走时，未终局可开枪。被毒不能开枪。")
     return card
 
 

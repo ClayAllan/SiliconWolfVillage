@@ -10,8 +10,10 @@ from ui.moon_cards import role_art
 PORTRAITS = (
     "狼人", "机械狼", "通灵师", "预言家", "女巫", "猎人", "守卫", "平民",
     "白狼王", "狼美人", "守墓人", "骑士", "丘比特", "摄梦人", "恶灵骑士", "魔术师",
+    "白痴", "石像鬼",
 )
 _FILES = ("club_roles.jpg", "extra_roles.jpg")
+SHEET_COUNT = (len(PORTRAITS) + 7) // 8
 
 
 @lru_cache(maxsize=2)
@@ -20,6 +22,8 @@ def _atlas(index):
 
 
 def atlas_url(index=0):
+    if index >= len(_FILES):
+        return fallback_url(index)
     sheet = _atlas(index)
     if runtime.exists():
         path = runtime.get_instance().media_file_mgr.add(sheet, "image/jpeg", f"club-role-art-{index}")
@@ -27,7 +31,7 @@ def atlas_url(index=0):
     return "data:image/jpeg;base64," + b64encode(sheet).decode("ascii")
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=4)
 def fallback_url(index=0):
     # Use the same 4×2 geometry as the JPEG so fallback never changes roles.
     cells = "".join(
